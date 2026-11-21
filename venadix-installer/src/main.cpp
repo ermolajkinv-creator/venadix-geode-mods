@@ -45,8 +45,8 @@ namespace {
                 {1,6,2}, {5,0,0}, "0fc01ef702aaf8c1f06084f57814f9c7f9d1f757dd9e17bc60973bef26741a79", false, {187,149,255}},
         Package{"venadix.image-importer", "Image Importer", "Turn PNG and JPEG images into objects",
                 {1,2,0}, {5,0,0}, "c7cb601f89d397951c87faa2b9935293d24a23146d94b273864246d053ffb50b", true, {111,205,246}},
-        Package{"venadix.nine-circles", "Nine Circles", "Animated bands with a custom pulse color",
-                {1,0,0}, {5,0,0}, "73d69b0a2d8c6c7f11ee6b5d070f377b97a68d3022cdae948c37fdafccf3fc77", true, {255,174,66}},
+        Package{"venadix.nine-circles", "Nine Circles", "Original light blocks and pulsing ramps",
+                {1,1,0}, {5,0,0}, "0b41a301542ff9d937504638158fbfe20e54cbea95ec9b6440fca0bbd8dd279b", true, {255,174,66}},
         Package{"venadix.background-maker", "Background Maker", "Generate mountains, city skylines and planets",
                 {1,1,0}, {5,0,0}, "0bd4077f721dd6d81f10b375f6e0e1bde1368f71b32b05c419678f6d1687fa6d", true, {139,211,225}}
     };

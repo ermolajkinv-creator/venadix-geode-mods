@@ -6,6 +6,7 @@
 #include <Geode/ui/ColorPickPopup.hpp>
 #include <Geode/ui/Notification.hpp>
 #include <bitset>
+#include <map>
 #include <set>
 #include <unordered_set>
 
@@ -15,7 +16,7 @@ namespace {
 constexpr int backingOrder=870, bandOrder=871;
 constexpr int square=3638, wedge=693, tooth=3628;
 using circles::Point;
-using circles::Polygon;
+using circles::Face;
 using circles::Size;
 
 Size sprite(int id) {
@@ -27,6 +28,7 @@ Size sprite(int id) {
 }
 
 int maskID(GameObject* obj) {
+    if(circles::isLightFace(obj->m_objectID))return obj->m_objectID==circles::blockFace?square:wedge;
     if(obj->m_objectType==GameObjectType::Solid)return square;
     if(obj->m_objectType==GameObjectType::Slope)return wedge;
     if(obj->m_objectType==GameObjectType::Hazard) {
@@ -41,7 +43,8 @@ int maskID(GameObject* obj) {
 Size dimensions(GameObject* obj,int mask) {
     auto size=obj->getContentSize();
     Size native{size.width,size.height};
-    if(mask==wedge)native={obj->m_width,obj->m_height};
+    if(circles::isLightFace(obj->m_objectID))native=sprite(obj->m_objectID);
+    else if(mask==wedge)native={obj->m_width,obj->m_height};
     if(obj->m_objectID==1)native={30,30};
     if(mask==tooth) {
         native=sprite(obj->m_objectID);
@@ -52,7 +55,9 @@ Size dimensions(GameObject* obj,int mask) {
 
 std::optional<Point> filePoint(GameObject* obj,LevelEditorLayer* ed) {
     auto data=obj->getSaveString(ed);
-    auto fields=geode::utils::string::split(std::string(data.c_str(),data.size()),",");
+    std::string_view record(data.c_str(),data.size());
+    if(record.ends_with(';'))record.remove_suffix(1);
+    auto fields=geode::utils::string::split(record,",");
     if(fields.size()<2)return {};
     Point p{};
     for(size_t i=0;i+1<fields.size();i+=2) {
@@ -66,25 +71,14 @@ std::optional<Point> filePoint(GameObject* obj,LevelEditorLayer* ed) {
 
 struct Source {
     int mask,layer,layer2;
-    Point center;
-    Size size;
-    float angle;
-    bool flipX,flipY;
+    Face face;
     std::string groups;
-    Polygon hull() const {
-        Polygon points{{-.5f,-.5f},{.5f,-.5f}};
-        if(mask==tooth)points.push_back({0,.5f});
-        else {
-            points.push_back({.5f,.5f});
-            if(mask==square)points.push_back({-.5f,.5f});
-        }
-        float a=-angle*std::numbers::pi_v<float>/180.f;
-        for(auto& p:points) {
-            float x=p.x*size.width*(flipX?-1:1),y=p.y*size.height*(flipY?-1:1);
-            p={center.x+x*std::cos(a)-y*std::sin(a),center.y+x*std::sin(a)+y*std::cos(a)};
-        }
-        if(flipX!=flipY)std::reverse(points.begin(),points.end());
-        return points;
+
+    void includeIn(circles::Bounds& bounds) const {
+        bounds.include(face.point(-.5f,-.5f));
+        bounds.include(face.point(.5f,-.5f));
+        bounds.include(face.point(mask==tooth?0.f:.5f,.5f));
+        if(mask==square)bounds.include(face.point(-.5f,.5f));
     }
 };
 
@@ -110,7 +104,7 @@ struct Plan {
 
     std::string read(LevelEditorLayer* ed,CCArray* selection) {
         auto* world=ed->getAllObjects();
-        if(!world || !selection || !selection->count())return "Select blocks, slopes or spikes first.";
+        if(!world || !selection || !selection->count())return "Select blocks, slopes, spikes or Nine Circles pieces.";
         using Key=decltype(markerKey(nullptr,0,{}));
         std::set<Key> marked;
         std::unordered_set<GameObject*> live;
@@ -133,21 +127,40 @@ struct Plan {
             }
         }
         bool covered=false;
+        std::vector<GameObject*> targets;
         for(auto* o:CCArrayExt<GameObject*>(selection)) {
-            if(!live.erase(o))continue;
+            if(!o || !live.erase(o))continue;
+            if(circles::isLightFace(o->m_objectID) && o->getObjectZLayer()==ZLayer::T3 && o->m_zOrder==bandOrder) {
+                covered=true;
+                continue;
+            }
+            if(maskID(o))targets.push_back(o);
+        }
+        // A hand-placed Light 04 may sit directly on its matching collision block.
+        // Prefer the explicit face, even if its width was stretched in the editor.
+        std::stable_partition(targets.begin(),targets.end(),[](GameObject* o){return circles::isLightFace(o->m_objectID);});
+        for(auto* o:targets) {
             int mask=maskID(o);
-            if(!mask)continue;
             auto size=dimensions(o,mask);
             auto point=filePoint(o,ed);
             if(!point || !std::isfinite(size.width) || !std::isfinite(size.height) ||
                !std::isfinite(o->getRotation()))return "Could not read the selected geometry.";
             if(size.width<.02f || size.height<.02f)continue;
             if(!marked.insert(markerKey(o,mask,size)).second){covered=true;continue;}
-            Source src{mask,o->m_editorLayer,o->m_editorLayer2,*point,size,o->getRotation(),o->isFlipX(),o->isFlipY(),memberships(o)};
-            for(auto p:src.hull())bounds.include(p);
+            int id=o->m_objectID;
+            if(!circles::isLightFace(id)) {
+                if(mask==square)id=circles::blockFace;
+                else {
+                    Size native{size.width/std::abs(o->m_scaleX),size.height/std::abs(o->m_scaleY)};
+                    if(mask==tooth)native.width*=.5f;
+                    id=circles::slopeFace(native);
+                }
+            }
+            Source src{mask,o->m_editorLayer,o->m_editorLayer2,{id,*point,size,o->getRotation(),o->isFlipX(),o->isFlipY()},memberships(o)};
+            src.includeIn(bounds);
             sources.push_back(std::move(src));
         }
-        if(sources.empty())return covered?"Already decorated. Undo to change this effect.":"Select blocks, slopes or spikes first.";
+        if(sources.empty())return covered?"Already decorated. Undo to change this effect.":"Select blocks, slopes, spikes or Nine Circles pieces.";
 
         // The level's saved color table includes channels set up by the creator
         // even when no object currently uses them, including copy-color sources.
@@ -177,29 +190,32 @@ struct Plan {
         return circuit.runGroup?"":"Five free groups are needed.";
     }
 
-    void art(Source const& s,int id,Point p,circles::Pose pose,int channel,int order,bool flipY=false) {
+    void art(Source const& s,Face const& f,Size spriteSize,int channel,int order) {
         auto str=fmt::format("1,{},2,{:.4f},3,{:.4f},6,{:.3f},20,{},61,{},24,{},25,{},21,{},22,{},128,{:.5f},129,{:.5f},64,1,67,1",
-            id,p.x,p.y,pose.angle,s.layer,s.layer2,int(ZLayer::T3),order,channel,channel,pose.sx,pose.sy);
-        if(pose.flipX)str+=",4,1";
-        if(flipY)str+=",5,1";
+            f.id,f.center.x,f.center.y,f.angle,s.layer,s.layer2,int(ZLayer::T3),order,channel,channel,
+            f.size.width/spriteSize.width,f.size.height/spriteSize.height);
+        if(f.flipX)str+=",4,1";
+        if(f.flipY)str+=",5,1";
         if(!s.groups.empty())str+=",57,"+s.groups;
         records.push_back(str+";");
     }
 
     std::string draw(circles::RGB color,float step) {
-        Size tri=sprite(wedge),rect=sprite(square),spike=sprite(tooth);
-        if(tri.width<=0 || rect.width<=0 || spike.width<=0)return "Missing a native decoration sprite.";
-        Point origin{(bounds.left+bounds.right)*.5f,(bounds.bottom+bounds.top)*.5f};
+        std::map<int,Size> sprites;
+        for(int id:{square,wedge,tooth,circles::blockFace,circles::steepFace,circles::shallowFace}) {
+            auto sz=sprite(id);
+            if(sz.width<=0 || sz.height<=0)return "Missing a native Nine Circles sprite.";
+            sprites.emplace(id,sz);
+        }
         for(auto const& s:sources) {
-            Size native=s.mask==wedge?tri:s.mask==square?rect:spike;
-            art(s,s.mask,s.center,{s.size.width/native.width,s.size.height/native.height,s.angle,s.flipX},1010,backingOrder,s.flipY);
-            if(!circles::bands(s.hull(),origin,[&](int band,Point a,Point b,Point c) {
-                for(auto [p,pose]:geometry::trianglePieces<circles::Pose>(a,b,c,tri)) {
-                    if(pose.sx*tri.width<.016f || pose.sy*tri.height<.016f)continue;
-                    art(s,wedge,p,pose,circuit.channels[band],bandOrder);
-                }
-                return records.size()<80000;
-            }))return "This selection makes over 80,000 decorations. Apply in sections.";
+            auto backing=s.face;
+            backing.id=s.mask;
+            art(s,backing,sprites.at(s.mask),1010,backingOrder);
+            int channel=circuit.channels[circles::phaseAt(s.face.center)];
+            circles::faces(s.face,s.mask==tooth,[&](Face const& f) {
+                art(s,f,sprites.at(f.id),channel,bandOrder);
+            });
+            if(records.size()>80000)return "This selection makes over 80,000 decorations. Apply in sections.";
         }
         float entry=std::max(1.f,bounds.left-90.f);
         for(auto t:circles::sequence(circuit,color,step,entry,std::max(entry+120.f,bounds.right+120.f),std::max(0.f,bounds.bottom-90.f))) {

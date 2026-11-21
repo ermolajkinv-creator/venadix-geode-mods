@@ -18,31 +18,41 @@ static std::map<int,std::string> parse(std::string record) {
     return out;
 }
 
-static float area(Polygon const& hull,Point origin) {
-    float sum=0;
-    bool ok=bands(hull,origin,[&](int ring,Point a,Point b,Point c) {
-        assert(ring>=0 && ring<4);
-        for(auto p:{a,b,c})for(size_t i=0;i<hull.size();++i)
-            assert(geometry::cross(hull[i],hull[(i+1)%hull.size()],p)>-.02f);
-        float total=0;
-        for(auto [p,pose]:geometry::trianglePieces<Pose>(a,b,c,Size{30,30})) {
-            assert(std::isfinite(p.x+p.y+pose.angle));
-            total+=.5f*pose.sx*pose.sy*900;
-        }
-        assert(std::abs(total-.5f*geometry::cross(a,b,c))<.03f);
-        sum+=total;return true;
-    });
-    assert(ok);
-    return sum;
-}
+static bool near(Point a,Point b) {return std::hypot(a.x-b.x,a.y-b.y)<.001f;}
 
 int main() {
-    Point origin{1437,21};
-    Polygon tile{{1410,-30},{1470,-30},{1470,30},{1410,30}};
-    float full=area(tile,origin);
-    float halves=area({tile[0],tile[1],tile[2]},origin)+area({tile[0],tile[2],tile[3]},origin);
-    assert(full>1400 && full<2200 && std::abs(full-halves)<.03f);
-    assert(area({{0,4},{20,0},{16,35}},origin)>80);
+    static_assert(isLightFace(266) && isLightFace(699) && isLightFace(700));
+    static_assert(!isLightFace(693) && !isLightFace(3638));
+    assert(slopeFace({30,30})==699 && slopeFace({60,30})==700);
+    for(int cell=-12;cell<=12;++cell) {
+        Point p{30.f*cell+15,45};
+        auto phase=phaseAt(p);
+        assert(phase>=0 && phase<4);
+        assert(phase!=phaseAt({p.x+30,p.y}) && phase!=phaseAt({p.x,p.y+30}));
+        assert(phase==phaseAt({p.x+240,p.y}));
+    }
+    for(bool fx:{false,true})for(bool fy:{false,true})for(float angle:{0.f,90.f,217.f}) {
+        for(int id:{266,699,700}) {
+            Face face{id,{135,-45},{id==700?90.f:33.f,24},angle,fx,fy};
+            int count=0;
+            faces(face,false,[&](Face const& f) {
+                assert(f.id==id && near(f.center,face.center) && f.angle==angle);
+                assert(f.size.width==face.size.width && f.size.height==24 && f.flipX==fx && f.flipY==fy);
+                ++count;
+            });
+            assert(count==1);
+        }
+        Face spike{699,{30,45},{48,27},angle,fx,fy};
+        int halves=0;
+        faces(spike,true,[&](Face const& half) {
+            assert(half.id==699 && half.size.width==24 && half.size.height==27);
+            assert(near(half.point(.5f,.5f),spike.point(0,.5f)));
+            assert(near(half.point(-.5f,-.5f),spike.point(halves==0?-.5f:.5f,-.5f)));
+            assert(near(half.point(.5f,-.5f),spike.point(0,-.5f)));
+            ++halves;
+        });
+        assert(halves==2);
+    }
     Circuit ids{{973,971,970,967},{4,8,9,15},16};
     for(float step:{.18f,.105f,.07f}) {
         auto triggers=sequence(ids,{255,128,47},step,30,630,150);

@@ -5,7 +5,6 @@
 
 namespace circles {
     using geometry::Point;
-    using geometry::Polygon;
     struct Bounds {
         float left=std::numeric_limits<float>::max(), right=-left;
         float bottom=left, top=-left;
@@ -15,40 +14,51 @@ namespace circles {
         }
     };
 
-    struct Size { float width,height; };
-    struct Pose { float sx,sy,angle; bool flipX; };
+    // The three colorable, non-solid Light 04 sprites in the editor.
+    constexpr int blockFace=266, steepFace=699, shallowFace=700;
+    constexpr bool isLightFace(int id) {
+        return id==blockFace || id==steepFace || id==shallowFace;
+    }
 
-    // Mirror each quadrant of the same diamond lattice. Adjacent blocks and
-    // reflected slopes share one continuous set of bands in level coordinates.
-    template<class Emit>
-    bool bands(Polygon const& hull, Point origin, Emit emit) {
-        constexpr float quadrant=60.f, pitch=15.f, thickness=7.5f;
-        Bounds b;
-        for (auto p:hull) b.include(p);
-        int x0=int(std::floor((b.left-origin.x)/quadrant));
-        int x1=int(std::ceil((b.right-origin.x)/quadrant));
-        int y0=int(std::floor((b.bottom-origin.y)/quadrant));
-        int y1=int(std::ceil((b.top-origin.y)/quadrant));
-        for (int x=x0;x<x1;++x) for (int y=y0;y<y1;++y) {
-            bool mirrorX=x%2!=0, mirrorY=y%2!=0;
-            auto world=[&](float u,float v) -> Point {
-                return {origin.x+x*quadrant+(mirrorX?quadrant-u:u),
-                        origin.y+y*quadrant+(mirrorY?quadrant-v:v)};
-            };
-            for(int ring=0;ring<8;++ring) {
-                float inner=ring*pitch+2.f, outer=inner+thickness;
-                Polygon strip{{0,inner},{inner,0},{outer,0},{0,outer}};
-                static const Polygon square{{0,0},{quadrant,0},{quadrant,quadrant},{0,quadrant}};
-                strip=geometry::clip(std::move(strip),square);
-                for(auto& p:strip)p=world(p.x,p.y);
-                if(mirrorX!=mirrorY)std::reverse(strip.begin(),strip.end());
-                strip=geometry::clip(std::move(strip),hull);
-                for(size_t i=2;i<strip.size();++i) {
-                    if(geometry::cross(strip[0],strip[i-1],strip[i])<.002f)continue;
-                    if(!emit(ring%4,strip[0],strip[i-1],strip[i]))return false;
-                }
-            }
+    struct Size { float width,height; };
+    inline int slopeFace(Size unscaled) {
+        return unscaled.width>=1.5f*unscaled.height ? shallowFace : steepFace;
+    }
+
+    struct Face {
+        int id;
+        Point center;
+        Size size;
+        float angle;
+        bool flipX,flipY;
+
+        Point point(float u,float v) const {
+            float a=-angle*std::numbers::pi_v<float>/180.f;
+            float x=u*size.width*(flipX?-1:1), y=v*size.height*(flipY?-1:1);
+            return {center.x+x*std::cos(a)-y*std::sin(a),center.y+x*std::sin(a)+y*std::cos(a)};
         }
-        return true;
+    };
+
+    template<class Emit>
+    void faces(Face const& source,bool spike,Emit emit) {
+        if(!spike) {emit(source);return;}
+        // The two native ramps meet at the spike tip, also after an editor flip or rotation.
+        for(int side : {-1,1}) {
+            auto half=source;
+            half.center=source.point(.25f*side,0);
+            half.size.width*=.5f;
+            if(side>0)half.flipX=!half.flipX;
+            emit(half);
+        }
+    }
+
+    // Four color channels travel through a repeating diamond on the editor grid.
+    // Anchor it to world coordinates so applying to a later section keeps the same phase.
+    inline int phaseAt(Point p) {
+        auto folded=[](float coord) {
+            int cell=int(std::floor(std::fmod(double(coord)/30.,8.)));
+            return std::abs((cell+8)%8-4);
+        };
+        return (folded(p.x)+folded(p.y))%4;
     }
 }
