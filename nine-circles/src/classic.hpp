@@ -1,7 +1,6 @@
 #pragma once
 
 #include "modern.hpp"
-#include <numeric>
 
 namespace circles::classic {
 using geometry::Polygon;
@@ -15,47 +14,17 @@ struct Frame {
 // Each connected structure has its own fold axis. The two tips at the sides
 // locate the baseline of a hill, the top of a ceiling, or the middle of a diamond.
 inline std::vector<Frame> frames(std::vector<Polygon> const& hulls) {
-    using Vertex=std::pair<long long,long long>;
-    struct Contact {float low,high;size_t owner;};
-    std::vector<size_t> parent(hulls.size());
-    std::iota(parent.begin(),parent.end(),size_t{0});
-    auto root=[&](size_t i) {
-        while(parent[i]!=i) {parent[i]=parent[parent[i]];i=parent[i];}
-        return i;
-    };
-    std::map<Vertex,size_t> vertices;
-    std::map<modern::Edge::Key,std::vector<Contact>> edges;
-    for(size_t i=0;i<hulls.size();++i) {
-        auto const& poly=hulls[i];
-        for(size_t j=0;j<poly.size();++j) {
-            auto a=poly[j];
-            auto [v,added]=vertices.emplace(Vertex{std::llround(a.x*100.),std::llround(a.y*100.)},i);
-            if(!added)parent[root(i)]=root(v->second);
-            auto e=modern::edge(a,poly[(j+1)%poly.size()]);
-            float low=e.coordinate-(e.reversed?e.length:0);
-            edges[e.key].push_back({low,low+e.length,i});
-        }
-    }
-    for(auto& [line,contacts]:edges) {
-        std::sort(contacts.begin(),contacts.end(),[](Contact a,Contact b){return a.low<b.low;});
-        auto run=contacts.front();
-        for(auto const& c:contacts) {
-            if(c.low<=run.high+.01f) {
-                parent[root(c.owner)]=root(run.owner);
-                run.high=std::max(run.high,c.high);
-            } else run=c;
-        }
-    }
+    auto component=modern::components(hulls);
     std::vector<Bounds> bounds(hulls.size()),tips(hulls.size());
-    for(size_t i=0;i<hulls.size();++i)for(auto p:hulls[i])bounds[root(i)].include(p);
+    for(size_t i=0;i<hulls.size();++i)for(auto p:hulls[i])bounds[component[i]].include(p);
     for(size_t i=0;i<hulls.size();++i) {
-        auto id=root(i);
+        auto id=component[i];
         for(auto p:hulls[i])if(p.x<=bounds[id].left+.015f || p.x>=bounds[id].right-.015f)tips[id].include(p);
     }
     std::vector<Frame> result;
     result.reserve(hulls.size());
     for(size_t i=0;i<hulls.size();++i) {
-        auto id=root(i);
+        auto id=component[i];
         auto b=bounds[id],t=tips[id];
         Point center{(b.left+b.right)*.5f,(t.bottom+t.top)*.5f};
         float rx=(b.right-b.left)*.5f,ry=std::max(b.top-center.y,center.y-b.bottom);

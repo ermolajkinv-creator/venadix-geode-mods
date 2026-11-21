@@ -1,4 +1,5 @@
 #include "classic.hpp"
+#include "slope-ribbons.hpp"
 #include "hill-fill.hpp"
 #include "sequence.hpp"
 #include "trigger-record.hpp"
@@ -246,24 +247,40 @@ struct Plan {
         }
         std::map<Surface,circles::modern::Borders> borders;
         std::vector<circles::classic::Frame> classicFrames;
+        std::vector<size_t> ribbonOwner;
+        std::map<size_t,circles::modern::SlopeProfile> profiles;
         if(modernStyle) {
             auto glow=sprite(circles::modern::glowSprite);
             if(glow.width<=0 || glow.height<=0)return "Missing the inward glow sprite.";
             sprites.emplace(circles::modern::glowSprite,glow);
-            for(auto const& s:sources)
-                borders[surface(s)].add(circles::modern::outline(s.face,s.mask==tooth));
-            for(auto& [key,border]:borders)border.finish();
-        } else {
-            std::map<Surface,std::vector<size_t>> surfaces;
-            for(size_t i=0;i<sources.size();++i)surfaces[surface(sources[i])].push_back(i);
-            classicFrames.resize(sources.size());
-            for(auto const& [surfaceId,indices]:surfaces) {
-                std::vector<geometry::Polygon> hulls;
-                for(auto i:indices)hulls.push_back(circles::modern::outline(sources[i].face,sources[i].mask==tooth));
+            ribbonOwner.resize(sources.size());
+        } else classicFrames.resize(sources.size());
+
+        std::map<Surface,std::vector<size_t>> surfaces;
+        for(size_t i=0;i<sources.size();++i)surfaces[surface(sources[i])].push_back(i);
+        for(auto const& [surfaceId,indices]:surfaces) {
+            std::vector<geometry::Polygon> hulls;
+            for(auto i:indices)hulls.push_back(circles::modern::outline(sources[i].face,sources[i].mask==tooth));
+            if(!modernStyle) {
                 auto frames=circles::classic::frames(hulls);
                 for(size_t j=0;j<indices.size();++j)classicFrames[indices[j]]=frames[j];
+                continue;
+            }
+            auto& border=borders[surfaceId];
+            for(auto const& h:hulls)border.add(h);
+            border.finish();
+            auto component=circles::modern::components(hulls);
+            for(size_t j=0;j<indices.size();++j) {
+                auto i=indices[j],owner=indices[component[j]];
+                ribbonOwner[i]=owner;
+                if(sources[i].mask==wedge)profiles[owner].observe(sources[i].face,border);
+            }
+            for(size_t j=0;j<indices.size();++j) {
+                auto profile=profiles.find(ribbonOwner[indices[j]]);
+                if(profile!=profiles.end())profile->second.add(hulls[j],border);
             }
         }
+        for(auto& [owner,profile]:profiles)profile.finish();
         constexpr std::string_view graphite="0a0.75a0.29a0a0", soft="0a0.78a0.70a0a0";
         for(size_t i=0;i<sources.size();++i) {
             auto const& s=sources[i];
@@ -279,14 +296,23 @@ struct Plan {
                 });
                 if(!fits)return "This selection makes over 80,000 decorations. Apply in sections.";
             } else {
-                int channel=circuit.channels[circles::phaseAt(s.face.center)];
-                circles::faces(s.face,s.mask==tooth,[&](Face const& f) {
-                    art(s,f,sprites.at(f.id),channel,bandOrder,graphite);
-                });
-                bool fits=circles::modern::ribbons(hull,wedge,[&](Face const& f,int phase,bool filament) {
+                auto profile=profiles.find(ribbonOwner[i]);
+                bool followsSlope=profile!=profiles.end() && profile->second.active();
+                int rimPhase=followsSlope?0:circles::phaseAt(s.face.center);
+                int channel=circuit.channels[rimPhase];
+                if(followsSlope) {
+                    // A seamless dark panel lets the parallel lines carry across the fill tiles.
+                    art(s,backing,sprites.at(s.mask),circuit.channels[0],bandOrder,"0a0.75a0.14a0a0");
+                } else {
+                    circles::faces(s.face,s.mask==tooth,[&](Face const& f) {
+                        art(s,f,sprites.at(f.id),channel,bandOrder,graphite);
+                    });
+                }
+                auto ribbon=[&](Face const& f,int phase,bool filament) {
                     art(s,f,sprites.at(wedge),circuit.channels[phase],bandOrder+1,filament?soft:std::string_view{});
                     return records.size()<=80000;
-                });
+                };
+                bool fits=followsSlope?profile->second.draw(hull,wedge,ribbon):circles::modern::ribbons(hull,wedge,ribbon);
                 if(!fits)return "This selection makes over 80,000 decorations. Apply in sections.";
                 auto const& border=borders.at(surface(s));
                 float depth=std::min({3.8f,s.face.size.width*.12f,s.face.size.height*.12f});
@@ -304,7 +330,7 @@ struct Plan {
                             float length=span.hi-span.lo;
                             auto start=span.lo+length*(circles::phaseAt(e.at(span.lo,0))%2?.62f:.17f);
                             strip(square,{start,start+std::min(7.f,length*.20f)},depth*.87f,
-                                depth*.23f,3,circuit.channels[(circles::phaseAt(s.face.center)+1)%4]);
+                                depth*.23f,3,circuit.channels[(rimPhase+1)%4]);
                         }
                     });
                 }

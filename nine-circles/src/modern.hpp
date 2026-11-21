@@ -2,6 +2,7 @@
 
 #include "pattern.hpp"
 #include <map>
+#include <numeric>
 #include <optional>
 
 namespace circles::modern {
@@ -41,6 +42,42 @@ inline Edge edge(Point a,Point b) {
     auto offset=std::llround(dot(a,{-axis.y,axis.x})*10.);
     return {a,along,{-along.y,along.x},length,{angle,offset},dot(along,axis)<0,dot(a,axis)};
 }
+inline std::vector<size_t> components(std::vector<Polygon> const& hulls) {
+    using Vertex=std::pair<long long,long long>;
+    struct Contact {float low,high;size_t owner;};
+    std::vector<size_t> parent(hulls.size());
+    std::iota(parent.begin(),parent.end(),size_t{0});
+    auto root=[&](size_t i) {
+        while(parent[i]!=i) {parent[i]=parent[parent[i]];i=parent[i];}
+        return i;
+    };
+    std::map<Vertex,size_t> vertices;
+    std::map<Edge::Key,std::vector<Contact>> edges;
+    for(size_t i=0;i<hulls.size();++i) {
+        auto const& poly=hulls[i];
+        for(size_t j=0;j<poly.size();++j) {
+            auto a=poly[j];
+            auto [v,added]=vertices.emplace(Vertex{std::llround(a.x*100.),std::llround(a.y*100.)},i);
+            if(!added)parent[root(i)]=root(v->second);
+            auto e=edge(a,poly[(j+1)%poly.size()]);
+            float low=e.coordinate-(e.reversed?e.length:0);
+            edges[e.key].push_back({low,low+e.length,i});
+        }
+    }
+    for(auto& [line,contacts]:edges) {
+        std::sort(contacts.begin(),contacts.end(),[](Contact a,Contact b){return a.low<b.low;});
+        auto run=contacts.front();
+        for(auto const& c:contacts) {
+            if(c.low<=run.high+.01f) {
+                parent[root(c.owner)]=root(run.owner);
+                run.high=std::max(run.high,c.high);
+            } else run=c;
+        }
+    }
+    for(size_t i=0;i<parent.size();++i)parent[i]=root(i);
+    return parent;
+}
+
 struct Span {float lo,hi;};
 
 class Borders {
@@ -108,43 +145,54 @@ inline std::optional<Face> rail(Polygon const& p,Edge const& e,Span span,float i
 
 struct Pose {float sx,sy,angle;bool flipX;};
 
-// World-aligned double ribbons continue across tile boundaries. Each thin
-// trailing filament uses the following pulse phase, including on a single tile.
+// Draw parallel stripes in one vertical slab. Heights at the two x limits
+// describe the guide. The same row and filament always use the same channels.
+template<class Emit>
+bool ribbonSlab(Polygon const& slice,int triangle,float x0,float x1,float a,float b,
+                int inward,float inset,Emit& emit) {
+    if(slice.size()<3 || x1-x0<.001f)return true;
+    float area=0;
+    for(size_t i=2;i<slice.size();++i)area+=geometry::cross(slice[0],slice[i-1],slice[i]);
+    if(area<.0001f)return true;
+    float low=std::numeric_limits<float>::max(),high=-low;
+    for(auto p:slice) {
+        float guide=std::lerp(a,b,(p.x-x0)/(x1-x0));
+        float depth=(p.y-guide)*inward-inset;
+        low=std::min(low,depth);high=std::max(high,depth);
+    }
+    constexpr float pitch=28;
+    auto bottom=static_cast<long long>(std::floor((low-9.f)/pitch));
+    auto top=static_cast<long long>(std::ceil(high/pitch));
+    if(top-bottom>80000)return false;
+    for(auto row=bottom;row<=top;++row)for(int filament:{0,1}) {
+        float depth=inset+float(row*pitch)+(filament?7.2f:0.f),width=filament?1.15f:4.7f;
+        float y=inward>0?depth:-depth-width;
+        auto patch=geometry::clip({{x0,y+a},{x1,y+b},{x1,y+b+width},{x0,y+a+width}},slice);
+        int phase=int(((row+filament)%4+4)%4);
+        for(size_t i=2;i<patch.size();++i) {
+            for(auto [c,pose]:geometry::trianglePieces<Pose>(patch[0],patch[i-1],patch[i],Size{1,1})) {
+                if(pose.sx<.018f || pose.sy<.018f)continue;
+                if(!emit(Face{triangle,c,{pose.sx,pose.sy},pose.angle,pose.flipX,false},phase,filament!=0))return false;
+            }
+        }
+    }
+    return true;
+}
+
 template<class Emit>
 bool ribbons(Polygon const& hull,int triangle,Emit emit) {
     Bounds bounds;
     for(auto p:hull)bounds.include(p);
-    constexpr float fold=75, pitch=28;
+    constexpr float fold=75;
     auto first=static_cast<long long>(std::floor(bounds.left/fold));
     auto last=static_cast<long long>(std::ceil(bounds.right/fold));
-    // Even the narrowest crossed fold/row would produce input to the renderer.
-    if(last-first>80000 || (bounds.top-bounds.bottom)/pitch>80000)return false;
+    if(last-first>80000)return false;
     for(auto lane=first;lane<last;++lane) {
         float x0=std::max(bounds.left,float(lane*fold)),x1=std::min(bounds.right,float((lane+1)*fold));
         float sign=lane%2==0?1.f:-1.f;
         auto crest=[&](float x){return (sign<0?45.f:0.f)+sign*.6f*(x-float(lane*fold));};
-        float a=crest(x0),b=crest(x1);
-        Polygon slab{{x0,bounds.bottom},{x1,bounds.bottom},{x1,bounds.top},{x0,bounds.top}};
-        auto slice=geometry::clip(hull,slab);
-        if(slice.size()<3)continue;
-        float low=std::numeric_limits<float>::max(),high=-low;
-        for(auto p:slice) {
-            float intercept=p.y-crest(p.x);
-            low=std::min(low,intercept);high=std::max(high,intercept);
-        }
-        auto bottom=static_cast<long long>(std::floor((low-9.f)/pitch));
-        auto top=static_cast<long long>(std::ceil(high/pitch));
-        for(auto row=bottom;row<=top;++row)for(int filament:{0,1}) {
-            float y=float(row*pitch)+(filament?7.2f:0.f),width=filament?1.15f:4.7f;
-            auto patch=geometry::clip({{x0,y+a},{x1,y+b},{x1,y+b+width},{x0,y+a+width}},hull);
-            int phase=int(((row+filament)%4+4)%4);
-            for(size_t i=2;i<patch.size();++i) {
-                for(auto [c,pose]:geometry::trianglePieces<Pose>(patch[0],patch[i-1],patch[i],Size{1,1})) {
-                    if(pose.sx<.018f || pose.sy<.018f)continue;
-                    if(!emit(Face{triangle,c,{pose.sx,pose.sy},pose.angle,pose.flipX,false},phase,filament!=0))return false;
-                }
-            }
-        }
+        auto slice=geometry::clip(hull,{{x0,bounds.bottom},{x1,bounds.bottom},{x1,bounds.top},{x0,bounds.top}});
+        if(!ribbonSlab(slice,triangle,x0,x1,crest(x0),crest(x1),1,0,emit))return false;
     }
     return true;
 }

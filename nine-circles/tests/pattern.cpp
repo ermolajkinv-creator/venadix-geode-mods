@@ -1,4 +1,5 @@
 #include "../src/classic.hpp"
+#include "../src/slope-ribbons.hpp"
 #include "../src/hill-fill.hpp"
 #include "../src/trigger-record.hpp"
 #include <cassert>
@@ -83,6 +84,109 @@ static void testModern() {
             for(float u:{-.5f,.5f})for(float v:{-.5f,.5f})inside(strip->point(u,v));
         }
     }
+}
+
+static void testSlopeRibbons() {
+    using namespace circles::modern;
+    struct Piece {Polygon hull;int phase;bool filament;};
+    auto paint=[](std::vector<Face> const& faces) {
+        Borders border;
+        for(auto f:faces)border.add(outline(f,false));
+        border.finish();
+        SlopeProfile profile;
+        for(auto f:faces)if(f.id!=blockFace)profile.observe(f,border);
+        for(auto f:faces)profile.add(outline(f,false),border);
+        profile.finish();
+        assert(profile.active());
+        std::vector<Piece> result;
+        for(auto f:faces) {
+            auto hull=outline(f,false);
+            assert(profile.draw(hull,693,[&](Face const& piece,int phase,bool filament) {
+                auto tri=outline(piece,false);
+                for(auto v:tri)for(size_t i=0;i<hull.size();++i)
+                    assert(geometry::cross(hull[i],hull[(i+1)%hull.size()],v)>-.015f);
+                result.push_back({std::move(tri),phase,filament});
+                return true;
+            }));
+        }
+        return result;
+    };
+    auto phaseAtSample=[](auto const& pieces,Point p) {
+        for(auto const& piece:pieces)if(classic::inside(piece.hull,p))
+            return piece.phase+(piece.filament?4:0);
+        return -1;
+    };
+    auto expect=[&](auto const& pieces,Point p,int row,bool filament) {
+        assert(phaseAtSample(pieces,p)==(row+int(filament))%4+(filament?4:0));
+    };
+
+    // Equivalent to the screenshot: shallow ramps and several rows of separate fill blocks.
+    std::vector<Face> pieces;
+    for(int i=0;i<5;++i) {
+        pieces.push_back({shallowFace,{30.f+60*i,15.f+30*i},{60,30},0,false,false});
+        for(int j=0;j<i;++j)for(int k:{0,1})
+            pieces.push_back({blockFace,{15.f+30*k+60*i,15.f+30*j},{30,30},0,false,false});
+    }
+    auto tiled=paint(pieces);
+    auto plain=paint({Face{shallowFace,{150,75},{300,150},0,false,false}});
+    for(float x:{45.f,59.93f,60.07f,74.6f,119.7f,151.9f,221.1f,295.f}) {
+        for(int row=0;28*row+16<x*.5f;++row) {
+            for(bool thread:{false,true}) {
+                Point p{x,x*.5f-28*row-(thread?10.75f:5.3f)};
+                expect(tiled,p,row,thread);expect(plain,p,row,thread);
+            }
+            assert(phaseAtSample(tiled,{x,x*.5f-28*row-14})==-1);
+        }
+    }
+    // The only fold occurs at the actual apex, even with different flank angles.
+    for(bool ceiling:{false,true}) {
+        auto pair=paint({{shallowFace,{-120,0},{240,120},0,false,ceiling},
+                         {steepFace,{60,0},{120,120},0,true,ceiling}});
+        float sign=ceiling?-1:1;
+        for(float x:{-174.2f,-.4f,.4f,80.2f}) {
+            float roof=x<0?60+x*.5f:60-x;
+            expect(pair,{x,sign*(roof-5.3f)},0,false);
+            expect(pair,{x,sign*(roof-10.75f)},0,true);
+        }
+    }
+    for(bool fx:{false,true})for(bool fy:{false,true}) {
+        auto steep=paint({Face{steepFace,{0,0},{120,240},0,fx,fy}});
+        for(float y:{-47.f,2.5f,68.f}) {
+            float slopeX=(fy?-y:y)*.5f;
+            expect(steep,{(fx?-1.f:1.f)*(slopeX+5.3f),y},0,false);
+            expect(steep,{(fx?-1.f:1.f)*(slopeX+10.75f),y},0,true);
+        }
+    }
+    // Two active contours can meet inside a tile. Follow the nearest face on
+    // either side of the centerline, including at the diamond's widest point.
+    auto diamond=paint({{steepFace,{-60,60},{120,120},0,false,false},
+                        {steepFace,{60,60},{120,120},0,true,false},
+                        {steepFace,{-60,-60},{120,120},0,false,true},
+                        {steepFace,{60,-60},{120,120},0,true,true}});
+    for(float x:{-65.f,-.3f,.3f,78.f})for(int side:{-1,1}) {
+        float h=120-std::abs(x);
+        expect(diamond,{x,side*(h-5.3f)},0,false);
+        expect(diamond,{x,side*(h-38.75f)},1,true);
+    }
+    // A quarter turn, or a freely rotated ramp, must use the transformed diagonal.
+    for(float angle:{33.f,90.f,201.f}) {
+        Face f{shallowFace,{135,91},{120,60},angle,false,false};
+        auto rotated=paint({f});
+        auto a=f.point(-.5f,-.5f),b=f.point(.5f,.5f),corner=f.point(.5f,-.5f);
+        for(float u:{.35f,.69f}) {
+            auto p=a+delta(b,a)*u;
+            if(std::abs(b.x-a.x)>=std::abs(b.y-a.y))
+                p.y+=std::copysign(5.3f,corner.y-(a.y+(corner.x-a.x)*(b.y-a.y)/(b.x-a.x)));
+            else p.x+=std::copysign(5.3f,corner.x-(a.x+(corner.y-a.y)*(b.x-a.x)/(b.y-a.y)));
+            expect(rotated,p,0,false);
+        }
+    }
+    // An internal diagonal shared by two triangles is not an exposed guide.
+    Face a{steepFace,{0,0},{30,30},0,false,false},b=a;b.flipX=b.flipY=true;
+    Borders border;border.add(outline(a,false));border.add(outline(b,false));border.finish();
+    SlopeProfile buried;buried.observe(a,border);buried.observe(b,border);
+    buried.add(outline(a,false),border);buried.add(outline(b,false),border);buried.finish();
+    assert(!buried.active());
 }
 
 static void testHillFill() {
@@ -195,6 +299,7 @@ static void testClassic() {
 int main() {
     testClassic();
     testModern();
+    testSlopeRibbons();
     testHillFill();
     static_assert(isLightFace(266) && isLightFace(699) && isLightFace(700));
     static_assert(!isLightFace(693) && !isLightFace(3638));

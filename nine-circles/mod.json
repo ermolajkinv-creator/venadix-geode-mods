@@ -3,7 +3,7 @@
   "gd": {"win":"2.2081","android":"2.2081","ios":"2.2081"},
   "id": "venadix.nine-circles",
   "name": "Venadix Nine Circles",
-  "version": "v1.4.0",
+  "version": "v1.4.1",
   "developer": "Venadix",
-  "description": "Fill slope hills and passable fake paths with Classic pulsing chevrons and diamond rings or Modern neon ribbons."
+  "description": "Fill slope hills and passable fake paths with Classic pulsing chevrons and diamond rings or slope-aligned Modern neon ribbons."
 }
