@@ -48,7 +48,7 @@ namespace {
         Package{"venadix.nine-circles", "Nine Circles", "Animated bands with a custom pulse color",
                 {1,0,0}, {5,0,0}, "73d69b0a2d8c6c7f11ee6b5d070f377b97a68d3022cdae948c37fdafccf3fc77", true, {255,174,66}},
         Package{"venadix.background-maker", "Background Maker", "Generate mountains, city skylines and planets",
-                {1,0,0}, {5,0,0}, "2d45a1bd4f903afa135d0cd800cce74f606ff2feb6fc84cde3dd77ee2636985f", true, {139,211,225}}
+                {1,1,0}, {5,0,0}, "0bd4077f721dd6d81f10b375f6e0e1bde1368f71b32b05c419678f6d1687fa6d", true, {139,211,225}}
     };
     constexpr size_t count = packages.size();
     constexpr std::array<size_t, 8> catalogPackages{0, 1, 3, 4, 5, 6, 7, 8};

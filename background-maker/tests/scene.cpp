@@ -3,6 +3,16 @@
 #include <set>
 
 using namespace background;
+void checkFootprint(Piece const& p,float width,float height) {
+    float a=-p.angle*std::numbers::pi_v<float>/180.f;
+    for(float u:{-.5f,.5f})for(float v:{-.5f,.5f}) {
+        if(v>0 && ((p.shape==Shape::Rise && u<0) || (p.shape==Shape::Fall && u>0)))continue;
+        float x=p.x+p.w*u*std::cos(a)-p.h*v*std::sin(a);
+        float y=p.y+p.w*u*std::sin(a)+p.h*v*std::cos(a);
+        assert(x>=-.02f && x<=width+.02f && y>=-.02f && y<=height+.02f);
+    }
+}
+
 int main() {
     Bounds small=frame({30,30,60,60},false);
     assert(small.width()==510 && small.height()==390);
@@ -15,7 +25,7 @@ int main() {
 
     for(Theme t:{Theme::Alpine,Theme::City,Theme::Orbit}) {
         auto palette=palettes[int(t)];
-        for(unsigned seed:{0u,23u,41u,999999u}) {
+        for(unsigned seed:{0u,1u,23u,41u,999999u}) {
             Scene scene(t,palette,seed);
             auto single=scene.generate(1), whole=scene.generate(3);
             assert(!single.empty() && !whole.empty());
@@ -29,19 +39,25 @@ int main() {
             for(auto const& p:whole) {
                 assert(p.depth>=previous);previous=p.depth;depths.insert(p.depth);
                 assert(p.w>0 && p.h>0 && std::isfinite(p.x) && std::isfinite(p.y));
-                assert(p.x-p.w*.5f>=-.01f && p.x+p.w*.5f<=1440.01f);
-                assert(p.y-p.h*.5f>=-.01f && p.y+p.h*.5f<=240.01f);
+                assert(std::isfinite(p.angle) && p.depth<=lastDepth);
+                checkFootprint(p,1440,240);
                 if(p.depth==0){assert(p.w==480 && p.h==240 && p.y==120 && p.x==240+480*tiles);++tiles;}
                 if(p.x<480)prefix.push_back(p);
             }
             assert(tiles==3 && prefix==single && depths.size()>=7);
+            assert(std::any_of(single.begin(),single.end(),[](auto& p){return p.shape==Shape::Wash;}));
+            assert(std::any_of(single.begin(),single.end(),[](auto& p){return p.shape==Shape::Halo;}));
+            assert(std::any_of(single.begin(),single.end(),[](auto& p){return std::abs(p.angle)>5.f;}));
+            auto stretched=Scene(t,palette,seed,2.f,.75f).generate(3);
+            assert(!stretched.empty());
+            for(auto& p:stretched)checkFootprint(p,2880,180);
             auto alt=Scene(t,{{12,149,40},{130,30,200}},seed).generate(1);
             assert(alt.size()==single.size() && alt!=single && alt.front().color==(Color{12,149,40}));
         }
     }
     // Check the join between two independently drawn mountain panels across every ridge layer.
     auto range=Scene(Theme::Alpine,palettes[0],2).generate(2);
-    for(int depth:{6,9,11}) {
+    for(int depth:{4,11,14}) {
         float fromLeft=-1,fromRight=-2;
         for(auto const& p:range)if(p.depth==depth && (p.shape==Shape::Rise || p.shape==Shape::Fall)) {
             bool rises=p.shape==Shape::Rise;

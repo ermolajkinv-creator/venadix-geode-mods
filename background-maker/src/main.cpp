@@ -12,10 +12,10 @@ namespace {
 using namespace background;
 constexpr int backOrder=-870;
 constexpr std::array names{"Alpine","City","Orbit"};
-constexpr std::array<int,4> ids{3638,3637,693,693};
+constexpr auto& ids=nativeIDs;
 
 bool generated(GameObject* o) {
-    return o->getObjectZLayer()==ZLayer::B5 && o->m_zOrder>=backOrder && o->m_zOrder<=backOrder+11 &&
+    return o->getObjectZLayer()==ZLayer::B5 && o->m_zOrder>=backOrder && o->m_zOrder<=backOrder+lastDepth &&
         std::find(ids.begin(),ids.end(),o->m_objectID)!=ids.end();
 }
 
@@ -31,7 +31,7 @@ struct Area {
     int tiles=0;
     std::string scope;
 };
-using Sizes=std::array<CCSize,4>;
+using Sizes=std::array<CCSize,ids.size()>;
 
 // Positions in a level string and the editor's object layer can have different origins.
 std::optional<CCPoint> fileOffset(LevelEditorLayer* ed,GameObject* anchor) {
@@ -145,7 +145,6 @@ public:
         if(!world || world->count()!=initial+count())return false;
         size_t first=count(), end=std::min(first+192,total());
         auto b=area.bounds;
-        float sx=b.width()/(480*area.tiles), sy=b.height()/240.f;
         std::string batch;
         batch.reserve((end-first)*160);
         for(size_t i=first;i<end;++i) {
@@ -153,11 +152,11 @@ public:
             auto kind=static_cast<size_t>(p.shape);
             auto hsv=tint(p.color);
             fmt::format_to(std::back_inserter(batch),
-                "1,{},2,{:.4f},3,{:.4f},4,{},20,{},24,{},25,{},128,{:.5f},129,{:.5f},"
+                "1,{},2,{:.4f},3,{:.4f},6,{:.4f},4,{},20,{},24,{},25,{},128,{:.5f},129,{:.5f},"
                 "21,1011,22,1011,41,1,42,1,43,{},44,{},96,1,64,1,67,1;",
-                ids[kind],b.left+area.fileOffset.x+p.x*sx,b.bottom+area.fileOffset.y+p.y*sy,
+                ids[kind],b.left+area.fileOffset.x+p.x,b.bottom+area.fileOffset.y+p.y,p.angle,
                 int(p.shape==Shape::Fall),layer,int(ZLayer::B5),backOrder+p.depth,
-                p.w*sx/sizes[kind].width,p.h*sy/sizes[kind].height,hsv,hsv);
+                p.w/sizes[kind].width,p.h/sizes[kind].height,hsv,hsv);
         }
         auto* inserted=editor->createObjectsFromString(batch.c_str(),true,false);
         if(!inserted)return false;
@@ -186,7 +185,7 @@ class BackgroundPopup final : public Popup {
     Theme theme=Theme::Alpine;
     Palette palette=palettes[0];
     uint32_t seed=23;
-    std::array<CCSpriteFrame*,4> frames{};
+    std::array<CCSpriteFrame*,ids.size()> frames{};
     Sizes sizes{};
     CCNode* preview=nullptr;
     CCLabelBMFont* status=nullptr;
@@ -204,6 +203,7 @@ class BackgroundPopup final : public Popup {
             s->setScaleX(.5f*p.w/sizes[k].width);
             s->setScaleY(.5f*p.h/sizes[k].height);
             s->setPosition({p.x*.5f,p.y*.5f});
+            s->setRotation(p.angle);
             s->setFlipX(p.shape==Shape::Fall);
             s->setColor(ccc3(p.color.r,p.color.g,p.color.b));
             preview->addChild(s);
@@ -252,7 +252,7 @@ class BackgroundPopup final : public Popup {
         std::string error=ed->isLayerLocked(layer)?"Unlock the current editor layer first.":locate(ed.data(),area,sizes[0]);
         std::vector<Piece> art;
         if(error.empty()) {
-            art=Scene(theme,palette,seed).generate(area.tiles);
+            art=Scene(theme,palette,seed,area.bounds.width()/(480.f*area.tiles),area.bounds.height()/240.f).generate(area.tiles);
             if(art.empty())error="This design needs over 12,000 objects. Select a shorter section.";
         }
         if(!error.empty()){FLAlertLayer::create("Background Maker",error,"OK")->show();return;}
