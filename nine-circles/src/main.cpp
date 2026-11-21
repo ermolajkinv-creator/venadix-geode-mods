@@ -17,7 +17,7 @@ using namespace geode::prelude;
 
 namespace {
 constexpr int backingOrder=870, bandOrder=871, fillOffset=-10;
-constexpr int outlineOrder=backingOrder+fillOffset-1;
+constexpr int legacyOutlineOrder=backingOrder+fillOffset-1, outlineOrder=legacyOutlineOrder-1;
 constexpr int square=3638, wedge=693, tooth=3628;
 using circles::Point;
 using circles::Face;
@@ -88,9 +88,9 @@ struct Source {
     }
 };
 
-std::string memberships(GameObject* obj) {
+std::string memberships(GameObject* obj,int omit=0) {
     std::set<int> ids;
-    for(int i=0;i<obj->m_groupCount;++i)ids.insert(obj->getGroupID(i));
+    for(int i=0;i<obj->m_groupCount;++i)if(obj->getGroupID(i)!=omit)ids.insert(obj->getGroupID(i));
     return fmt::format("{}",fmt::join(ids,"."));
 }
 
@@ -114,31 +114,39 @@ auto markerKey(Source const& s) {
 
 // Saved object positions and scales are decimal. Match nearby vertices rather
 // than requiring the enlarged tip of a slope to round to the same tenth twice.
-class OutlineIndex {
-    using Key=std::tuple<Surface,int,int,int>;
-    std::multimap<Key,geometry::Polygon> shapes;
+class EdgeIndex {
+    using Key=std::tuple<int,int,int,int,int,int>;
+    struct Shape {geometry::Polygon hull; std::string groups; GameObject* object;};
+    std::multimap<Key,Shape> shapes;
     static int cell(float coordinate) {return int(std::floor(coordinate/4.f));}
 public:
-    void add(Source const& s) {
+    void add(Source const& s,GameObject* o) {
         auto p=s.face.center;
-        shapes.emplace(Key{surface(s),s.mask,cell(p.x),cell(p.y)},circles::modern::outline(s.face,s.mask==tooth));
+        shapes.emplace(Key{s.layer,s.layer2,s.mask,o->m_zOrder,cell(p.x),cell(p.y)},
+            Shape{circles::modern::outline(s.face,s.mask==tooth),s.groups,o});
     }
-    bool contains(Source const& s,Face const& rim) const {
-        if(shapes.empty())return false;
+    bool empty() const {return shapes.empty();}
+    GameObject* find(Source const& s,Face const& face,int spriteID,int order) const {
+        if(shapes.empty())return nullptr;
         constexpr float tolerance=.15f;
-        auto p=rim.center;
-        auto hull=circles::modern::outline(rim,s.mask==tooth);
+        auto p=face.center;
+        auto hull=circles::modern::outline(face,spriteID==tooth);
         for(int x=cell(p.x-tolerance);x<=cell(p.x+tolerance);++x)
         for(int y=cell(p.y-tolerance);y<=cell(p.y+tolerance);++y) {
-            auto [it,end]=shapes.equal_range({surface(s),s.mask,x,y});
+            auto [it,end]=shapes.equal_range({s.layer,s.layer2,spriteID,order,x,y});
             for(;it!=end;++it) {
                 auto const& saved=it->second;
-                if(std::all_of(hull.begin(),hull.end(),[&](Point a) {
-                    return std::any_of(saved.begin(),saved.end(),[&](Point b){return std::hypot(a.x-b.x,a.y-b.y)<=tolerance;});
-                }))return true;
+                if(!std::all_of(hull.begin(),hull.end(),[&](Point a) {
+                    return std::any_of(saved.hull.begin(),saved.hull.end(),[&](Point b){return std::hypot(a.x-b.x,a.y-b.y)<=tolerance;});
+                }))continue;
+                if(saved.groups==s.groups)return saved.object;
+                // New rims inherit one extra Alpha group. Its opacity and its
+                // trigger may be edited later without invalidating this match.
+                if(order==outlineOrder)for(int i=0;i<saved.object->m_groupCount;++i)
+                    if(memberships(saved.object,saved.object->getGroupID(i))==s.groups)return saved.object;
             }
         }
-        return false;
+        return nullptr;
     }
 };
 
@@ -153,7 +161,7 @@ std::string outlineTint(circles::RGB color) {
     }
     // Built-in White plus additive HSV keeps the rim visible between pulses.
     return fmt::format("{:.3f}a{:.5f}a{:.5f}a1a1",std::remainder(hue*60.,360.),
-        high?.58*range/high:0.,(.17+.16*high/255.)-1.);
+        high?.72*range/high:0.,std::max(.90,high/255.)-1.);
 }
 
 struct Plan {
@@ -161,14 +169,19 @@ struct Plan {
     circles::Bounds bounds;
     circles::Circuit circuit{};
     bool outlineOnly=false;
+    int alphaGroup=0;
+    EdgeIndex legacyRails;
+    std::set<GameObject*> replaced;
+    LevelEditorLayer* editor=nullptr; // read, draw and paste run in one editor callback.
     std::vector<std::string> records;
 
     std::string read(LevelEditorLayer* ed,CCArray* selection,circles::hills::Fill fill=circles::hills::Fill::Hills,Style style=Style::Classic) {
+        editor=ed;
         auto* world=ed->getAllObjects();
         if(!world || !selection || !selection->count())return "Select blocks, slopes, spikes or Nine Circles pieces.";
         using Key=decltype(markerKey(std::declval<Source const&>()));
         std::set<Key> marked,selected;
-        OutlineIndex outlined;
+        EdgeIndex outlined;
         std::map<GameObject*,Source> backings;
         std::unordered_set<GameObject*> live;
         std::bitset<1000> used;
@@ -183,21 +196,25 @@ struct Plan {
                 reserve(e->m_copyColorID);
                 if(o->m_objectID==1006 && e->m_pulseTargetType==0)reserve(e->m_targetGroupID);
             }
-            if(o->getObjectZLayer()==ZLayer::T3 && (o->m_zOrder==outlineOrder || o->m_zOrder==backingOrder || o->m_zOrder==backingOrder+fillOffset) &&
-               (o->m_objectID==square || o->m_objectID==wedge || o->m_objectID==tooth)) {
-                auto s=sprite(o->m_objectID);
-                auto p=filePoint(o,ed);
-                if(!p)continue;
-                Size size{s.width*std::abs(o->m_scaleX),s.height*std::abs(o->m_scaleY)};
-                if(size.width<.02f || size.height<.02f)continue;
-                int id=o->m_objectID==square?circles::blockFace:circles::slopeFace(size);
-                Source saved{o->m_objectID,o->m_editorLayer,o->m_editorLayer2,
-                    {id,*p,size,o->getRotation(),o->isFlipX(),o->isFlipY()},memberships(o),false,o->m_zOrder==backingOrder+fillOffset};
-                if(o->m_zOrder==outlineOrder)outlined.add(saved);
-                else {
-                    marked.insert(markerKey(saved));
-                    backings.emplace(o,std::move(saved));
-                }
+            if(o->getObjectZLayer()!=ZLayer::T3)continue;
+            int order=o->m_zOrder,id=o->m_objectID;
+            bool rim=order==outlineOrder || order==legacyOutlineOrder;
+            bool backing=order==backingOrder || order==backingOrder+fillOffset;
+            bool rail=(id==circles::modern::glowSprite && (order==bandOrder+2 || order==bandOrder+fillOffset+2)) ||
+                      (id==square && (order==bandOrder+3 || order==bandOrder+fillOffset+3));
+            if(!rail && (!(rim || backing) || (id!=square && id!=wedge && id!=tooth)))continue;
+            auto native=sprite(id);
+            auto p=filePoint(o,ed);
+            Size size{native.width*std::abs(o->m_scaleX),native.height*std::abs(o->m_scaleY)};
+            if(!p || size.width<.02f || size.height<.02f)continue;
+            int shape=(rail || id==square)?circles::blockFace:circles::slopeFace(size);
+            Source saved{id,o->m_editorLayer,o->m_editorLayer2,
+                {shape,*p,size,o->getRotation(),o->isFlipX(),o->isFlipY()},memberships(o),false,order==backingOrder+fillOffset};
+            if(rim)outlined.add(saved,o);
+            else if(rail)legacyRails.add(saved,o);
+            else {
+                marked.insert(markerKey(saved));
+                backings.emplace(o,std::move(saved));
             }
         }
         bool covered=false;
@@ -264,13 +281,21 @@ struct Plan {
                 if(!fits)return "This hill is too large. Apply the effect in smaller sections.";
             }
         }
-        for(auto& s:sources)
-            s.addOutline=!outlined.contains(s,circles::outlineBacking(s.face,s.mask==tooth));
-        outlineOnly=std::none_of(sources.begin(),sources.end(),[](Source const& s){return s.paint;});
-        if(outlineOnly) {
-            if(std::any_of(sources.begin(),sources.end(),[](Source const& s){return s.addOutline;}))return {};
-            return "Already decorated. Undo to change this effect.";
+        for(auto& s:sources) {
+            auto rim=circles::outlineBacking(s.face,s.mask==tooth);
+            s.addOutline=!outlined.find(s,rim,s.mask,outlineOrder);
+            if(s.addOutline)if(auto* old=outlined.find(s,rim,s.mask,legacyOutlineOrder))replaced.insert(old);
         }
+        outlineOnly=std::none_of(sources.begin(),sources.end(),[](Source const& s){return s.paint;});
+        gd::unordered_set<int> reserved;
+        auto group=[&] {
+            int id=ed->getNextFreeGroupID(reserved);
+            return id>0 && id<=9999 && reserved.insert(id).second?id:0;
+        };
+        if(outlineOnly && std::none_of(sources.begin(),sources.end(),[](Source const& s){return s.addOutline;}))
+            return "Already decorated. Edit the Alpha trigger to change edge opacity.";
+        if(!(alphaGroup=group()))return "One free group is needed for the edge Alpha trigger.";
+        if(outlineOnly)return {};
 
         // The level's saved color table includes channels set up by the creator
         // even when no object currently uses them, including copy-color sources.
@@ -290,25 +315,44 @@ struct Plan {
             if(!next)return style==Style::Classic?"Three free color channels are needed.":"Four free color channels are needed.";
             circuit.channels[i]=next--;
         }
-        gd::unordered_set<int> reserved;
-        auto group=[&] {
-            int id=ed->getNextFreeGroupID(reserved);
-            return id>0 && id<=9999 && reserved.insert(id).second?id:0;
-        };
-        for(int& id:circuit.phases)if(!(id=group()))return "Five free groups are needed.";
+        for(int& id:circuit.phases)if(!(id=group()))return "Six free groups are needed for the pulses and edge Alpha.";
         circuit.runGroup=group();
-        return circuit.runGroup?"":"Five free groups are needed.";
+        return circuit.runGroup?"":"Six free groups are needed for the pulses and edge Alpha.";
     }
 
-    void art(Source const& s,Face const& f,Size spriteSize,int channel,int order,std::string_view hsv={}) {
+    void art(Source const& s,Face const& f,Size spriteSize,int channel,int order,std::string_view hsv={},bool edge=false) {
         auto str=fmt::format("1,{},2,{:.4f},3,{:.4f},6,{:.3f},20,{},61,{},24,{},25,{},21,{},22,{},128,{:.5f},129,{:.5f},64,1,67,1",
             f.id,f.center.x,f.center.y,f.angle,s.layer,s.layer2,int(ZLayer::T3),order+(s.interior && order!=outlineOrder?fillOffset:0),channel,channel,
             f.size.width/spriteSize.width,f.size.height/spriteSize.height);
         if(!hsv.empty())str+=fmt::format(",41,1,42,1,43,{0},44,{0}",hsv);
         if(f.flipX)str+=",4,1";
         if(f.flipY)str+=",5,1";
-        if(!s.groups.empty())str+=",57,"+s.groups;
+        if(edge)str+=fmt::format(",57,{}{}",s.groups.empty()?"":s.groups+".",alphaGroup);
+        else if(!s.groups.empty())str+=",57,"+s.groups;
         records.push_back(str+";");
+    }
+
+    template<class Emit>
+    void edgeDetails(Source const& s,geometry::Polygon const& hull,circles::modern::Borders const& border,Emit emit) {
+        float depth=std::min({3.8f,s.face.size.width*.12f,s.face.size.height*.12f});
+        for(size_t i=0;i<hull.size();++i) {
+            auto e=circles::modern::edge(hull[i],hull[(i+1)%hull.size()]);
+            border.exposed(e,[&](circles::modern::Span span) {
+                auto strip=[&](int id,circles::modern::Span part,float inset,float width,int offset,bool next=false) {
+                    if(auto f=circles::modern::rail(hull,e,part,inset,width,id))
+                        emit(*f,bandOrder+offset,next);
+                };
+                strip(circles::modern::glowSprite,span,0,depth,2);
+                strip(square,span,0,depth*.23f,3);
+                // A short inset contact leaves breathing room along the rim.
+                if(span.hi-span.lo>=20 && depth>1.f) {
+                    float length=span.hi-span.lo;
+                    auto start=span.lo+length*(circles::phaseAt(e.at(span.lo,0))%2?.62f:.17f);
+                    strip(square,{start,start+std::min(7.f,length*.20f)},depth*.87f,
+                        depth*.23f,3,true);
+                }
+            });
+        }
     }
 
     std::string draw(circles::RGB color,float step,Style style=Style::Classic) {
@@ -324,10 +368,11 @@ struct Plan {
         for(auto const& s:sources)if(s.addOutline) {
             auto rim=circles::outlineBacking(s.face,s.mask==tooth);
             rim.id=s.mask;
-            art(s,rim,sprites.at(s.mask),1011,outlineOrder,tint);
+            art(s,rim,sprites.at(s.mask),1011,outlineOrder,tint,true);
             if(records.size()>80000)return "This selection makes over 80,000 decorations. Apply in sections.";
         }
-        if(outlineOnly)return {};
+        records.push_back(circles::edgeAlphaRecord(alphaGroup,std::max(15.f,bounds.bottom-60.f),sources.front().layer,sources.front().layer2));
+        if(outlineOnly && legacyRails.empty())return {};
         std::map<Surface,circles::modern::Borders> borders;
         std::vector<circles::classic::Frame> classicFrames;
         std::vector<size_t> ribbonOwner;
@@ -346,14 +391,37 @@ struct Plan {
         for(auto const& [surfaceId,indices]:surfaces) {
             std::vector<geometry::Polygon> hulls;
             for(auto i:indices)hulls.push_back(circles::modern::outline(sources[i].face,sources[i].mask==tooth));
+            bool upgrade=!legacyRails.empty() && std::any_of(indices.begin(),indices.end(),[&](size_t i) {
+                return !sources[i].paint && sources[i].addOutline;
+            });
+            auto& border=borders[surfaceId];
+            if(style!=Style::Classic || upgrade) {
+                for(auto const& h:hulls)border.add(h);
+                border.finish();
+            }
+            if(upgrade)for(size_t j=0;j<indices.size();++j) {
+                auto const& s=sources[indices[j]];
+                if(s.paint || !s.addOutline)continue;
+                bool valid=true;
+                edgeDetails(s,hulls[j],border,[&](Face f,int order,bool) {
+                    int id=f.id;
+                    f.id=circles::blockFace; // Glow and rail sprites both occupy rectangles.
+                    auto* old=legacyRails.find(s,f,id,order+(s.interior?fillOffset:0));
+                    if(!old || !replaced.insert(old).second)return;
+                    auto saved=old->getSaveString(editor);
+                    auto updated=circles::withEdgeAlpha({saved.c_str(),saved.size()},alphaGroup);
+                    if(updated.empty())valid=false;
+                    else records.push_back(std::move(updated));
+                });
+                if(!valid)return "Could not read the existing edge decoration.";
+                if(records.size()>80000)return "This selection makes over 80,000 decorations. Apply in sections.";
+            }
+            if(outlineOnly)continue;
             if(style==Style::Classic) {
                 auto frames=circles::classic::frames(hulls);
                 for(size_t j=0;j<indices.size();++j)classicFrames[indices[j]]=frames[j];
                 continue;
             }
-            auto& border=borders[surfaceId];
-            for(auto const& h:hulls)border.add(h);
-            border.finish();
             auto component=circles::modern::components(hulls);
             if(style!=Style::Modern) {
                 std::vector<size_t> count(hulls.size());
@@ -371,6 +439,7 @@ struct Plan {
                 if(profile!=profiles.end())profile->second.add(hulls[j],border);
             }
         }
+        if(outlineOnly)return {};
         for(auto& [owner,profile]:profiles)profile.finish();
         constexpr std::string_view graphite="0a0.75a0.29a0a0", soft="0a0.78a0.70a0a0";
         for(size_t i=0;i<sources.size();++i) {
@@ -416,26 +485,9 @@ struct Plan {
                 bool fits=followsSlope?profile->second.draw(hull,wedge,ribbon,accents):circles::modern::ribbons(hull,wedge,ribbon,accents);
                 if(!fits)return "This selection makes over 80,000 decorations. Apply in sections.";
                 int channel=circuit.channels[rimPhase];
-                auto const& border=borders.at(surface(s));
-                float depth=std::min({3.8f,s.face.size.width*.12f,s.face.size.height*.12f});
-                for(size_t i=0;i<hull.size();++i) {
-                    auto e=circles::modern::edge(hull[i],hull[(i+1)%hull.size()]);
-                    border.exposed(e,[&](circles::modern::Span span) {
-                        auto strip=[&](int id,circles::modern::Span part,float inset,float width,int offset,int ch,std::string_view shade) {
-                            if(auto f=circles::modern::rail(hull,e,part,inset,width,id))
-                                art(s,*f,sprites.at(id),ch,bandOrder+offset,shade);
-                        };
-                        strip(circles::modern::glowSprite,span,0,depth,2,channel,"0a0.72a0.28a0a0");
-                        strip(square,span,0,depth*.23f,3,channel,"0a0.72a0.34a0a0");
-                        // A short inset contact leaves breathing room along the rim.
-                        if(span.hi-span.lo>=20 && depth>1.f) {
-                            float length=span.hi-span.lo;
-                            auto start=span.lo+length*(circles::phaseAt(e.at(span.lo,0))%2?.62f:.17f);
-                            strip(square,{start,start+std::min(7.f,length*.20f)},depth*.87f,
-                                depth*.23f,3,circuit.channels[(rimPhase+1)%4],"0a0.72a0.40a0a0");
-                        }
-                    });
-                }
+                edgeDetails(s,hull,borders.at(surface(s)),[&](Face const& f,int order,bool next) {
+                    art(s,f,sprites.at(f.id),next?circuit.channels[(rimPhase+1)%4]:channel,order,{},true);
+                });
             }
             if(records.size()>80000)return "This selection makes over 80,000 decorations. Apply in sections.";
         }
@@ -459,6 +511,17 @@ struct Plan {
                 ed->m_editorUI->updateButtons();
                 return false;
             }
+        }
+        if(!replaced.empty()) {
+            auto* old=CCArray::create();
+            for(auto* obj:replaced)old->addObject(obj);
+            auto* undo=UndoObject::createWithArray(old,UndoCommand::DeleteMulti);
+            auto* ui=ed->m_editorUI;
+            for(auto* obj:replaced) {
+                if(ui->m_selectedObject==obj || (ui->m_selectedObjects && ui->m_selectedObjects->containsObject(obj)))ui->deselectObject(obj);
+                ed->removeObject(obj,true);
+            }
+            ed->addToUndoList(undo,false);
         }
         ed->addToUndoList(UndoObject::createWithArray(added,UndoCommand::Paste),false);
         ed->m_editorUI->updateButtons();
@@ -530,7 +593,7 @@ class CirclesPopup final : public Popup {
         Mod::get()->setSavedValue("style",static_cast<int>(style));
         Mod::get()->setSavedValue("hill-fill",static_cast<int>(fill));
         onClose(nullptr);
-        Notification::create(plan.outlineOnly?"Outline added":"Nine Circles added - playtest to see the pulse",NotificationIcon::Success)->show();
+        Notification::create(plan.outlineOnly?"Edge Alpha added":"Nine Circles added - playtest to see the pulse",NotificationIcon::Success)->show();
     }
     bool initWithEditor(EditorUI* ui) {
         if(!Popup::init(304,222,"GJ_square05.png"))return false;

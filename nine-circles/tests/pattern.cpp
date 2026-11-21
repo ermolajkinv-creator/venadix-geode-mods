@@ -370,6 +370,14 @@ static void testClassic() {
 
 int main() {
     testClassic();
+    auto alpha=parse(edgeAlphaRecord(23,45.f,2,7));
+    assert(alpha.at(1)=="1007" && alpha.at(51)=="23" && std::stof(alpha.at(35))==.40f);
+    assert(alpha.at(10)=="0" && alpha.at(2)=="0" && alpha.at(20)=="2" && alpha.at(61)=="7" && !alpha.contains(62));
+    auto migrated=parse(withEdgeAlpha("1,503,57,3.17,21,991,22,11,41,1,42,1,43,old,44,old,6,45,96,1;",23));
+    assert(migrated.at(57)=="3.17.23" && migrated.at(21)=="991" && migrated.at(22)=="11" && migrated.at(96)=="1");
+    assert(!migrated.contains(41) && !migrated.contains(44));
+    assert(parse(withEdgeAlpha("1,503",11)).at(57)=="11");
+    assert(withEdgeAlpha("1,503,6",11).empty());
     testOutlineBacking();
     testModern();
     testSlopeRibbons();
