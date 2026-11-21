@@ -5,7 +5,7 @@
 | Проект | Что делает |
 | --- | --- |
 | [Venadix Installer](venadix-installer/about.md) | Устанавливает и обновляет моды из встроенного офлайн-каталога |
-| [Auto Decorator](auto-decorator/README.md) | Оформляет выделенные блоки, слоупы, шипы, пилы и орбы |
+| [Auto Decorator](auto-decorator/README.md) | Оформляет выделенные блоки, слоупы, шипы, зубчатые гряды, пилы, орбы и порталы |
 | [Clubstep Monster Maker](clubstep-monster-maker/about.md) | Создаёт монстров из галереи и генерирует новые варианты. Для оформления использует Auto Decorator |
 | [Editor Collab Rooms](collab-rooms/about.md) | Синхронизирует редакторы двух игроков по коду комнаты |
 | [Image Importer](image-importer/about.md) | Превращает PNG и JPEG в объекты уровня |

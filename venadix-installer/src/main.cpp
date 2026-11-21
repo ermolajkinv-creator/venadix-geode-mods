@@ -26,8 +26,8 @@ namespace {
     };
 
     const std::array packages{
-        Package{"editortools.auto-decorator", "Auto Decorator", "17 styles including snowy city Depressed",
-                {1,21,0}, {5,0,0}, "be2b513ad26b9f97cc83675c7045a5a72f5a918eef902538bb0eefecc01a2f02",
+        Package{"editortools.auto-decorator", "Auto Decorator", "17 styles for structures, spike strips and portals",
+                {1,22,0}, {5,0,0}, "9a0386a231c602da35c64eb27c59de7387e5af124e84d7597980aefe1b763a94",
                 false, {151, 240, 104}},
         Package{"offline.editor-collab", "Editor Collab", "Code rooms and offline level snapshots",
                 {1,0,0}, {5,9,0}, "793e964c5172ea35cbbc550a5c2ead3dedc640958f86377214be179ab9261932",

@@ -6,6 +6,7 @@
 #include "relief.hpp"
 #include "scenery.hpp"
 #include "accents.hpp"
+#include "ridges.hpp"
 
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
@@ -1428,24 +1429,50 @@ namespace {
 
     constexpr int haloID=3828, flareID=3969, ringID=3636, pulseID=1006;
 
-    enum class RoundSource { None, Orb, Saw };
-    RoundSource roundSource(GameObject* object) {
+    enum class TrimKind { None, Orb, Saw, Portal, Speed, Ridge };
+    struct ObjectTrim {
+        TrimKind kind;
+        ridges::Profile const* ridge = nullptr;
+    };
+    ObjectTrim objectTrim(GameObject* object) {
+        if (auto ridge = ridges::forID(object->m_objectID)) {
+            if (ridge == &ridges::original[0]) {
+                // The editor can select any of three native frames for the full pit.
+                constexpr char const* names[] = {"pit_01_001.png","pit_02_001.png","pit_03_001.png"};
+                auto* cache = CCSpriteFrameCache::sharedSpriteFrameCache();
+                auto const* defaultName = ObjectToolbox::sharedState()->intKeyToFrame(object->m_objectID);
+                for (int i=0; i<3; ++i) {
+                    if (defaultName && std::string_view(defaultName) == names[i]) ridge = &ridges::original[i];
+                    auto* frame = cache->spriteFrameByName(names[i]);
+                    if (frame && object->isFrameDisplayed(frame)) { ridge = &ridges::original[i]; break; }
+                }
+            }
+            return {TrimKind::Ridge, ridge};
+        }
         using enum GameObjectType;
         switch (object->m_objectType) {
             case YellowJumpRing: case PinkJumpRing: case GravityRing: case GreenRing:
             case RedJumpRing: case DropRing: case CustomRing: case DashRing:
-            case GravityDashRing: case SpiderOrb: case TeleportOrb: return RoundSource::Orb;
+            case GravityDashRing: case SpiderOrb: case TeleportOrb: return {TrimKind::Orb};
+            case InverseGravityPortal: case NormalGravityPortal: case GravityTogglePortal:
+            case ShipPortal: case CubePortal: case BallPortal: case UfoPortal: case WavePortal:
+            case RobotPortal: case SpiderPortal: case SwingPortal: case TeleportPortal:
+            case InverseMirrorPortal: case NormalMirrorPortal: case RegularSizePortal:
+            case MiniSizePortal: case DualPortal: case SoloPortal: return {TrimKind::Portal};
             default: break;
         }
         // Native saw families, including the black, outlined, scythe and gear blades.
         switch(object->m_objectID) {
+            // Standalone teleport exits can be classified as decorations.
+            case 747: case 749: case 2064: case 2902: return {TrimKind::Portal};
+            case 200: case 201: case 202: case 203: case 1334: return {TrimKind::Speed};
             case 88: case 89: case 98: case 154: case 155: case 156:
             case 183: case 184: case 185: case 186: case 187: case 188:
             case 397: case 398: case 399: case 678: case 679: case 680:
             case 740: case 741: case 742: case 1619: case 1620: case 1702:
             case 1705: case 1706: case 1707: case 1708: case 1709: case 1710:
-            case 1734: case 1735: case 1736: return RoundSource::Saw;
-            default: return RoundSource::None;
+            case 1734: case 1735: case 1736: return {TrimKind::Saw};
+            default: return {TrimKind::None};
         }
     }
 
@@ -1457,6 +1484,14 @@ namespace {
         if(diameter<5.f)diameter=30.f;
         return {diameter*std::abs(source->m_scaleX),diameter*std::abs(source->m_scaleY),
                 source->getRotation(),source->isFlipX(),source->isFlipY()};
+    }
+
+    Slope sourceGeometry(GameObject* source, ObjectTrim trim, bool ramp, bool spike) {
+        if (trim.kind == TrimKind::Orb || trim.kind == TrimKind::Saw) return roundGeometry(source);
+        if (trim.kind == TrimKind::None) return spike ? spikeGeometry(source) : classicGeometry(source,ramp);
+        auto size = spriteSize(source->m_objectID);
+        return {size.width * std::abs(source->m_scaleX), size.height * std::abs(source->m_scaleY),
+                source->getRotation(), source->isFlipX(), source->isFlipY()};
     }
 
     struct Membership {
@@ -1486,10 +1521,10 @@ namespace {
         CCSize strip=spriteSize(glowID);
     };
 
-    void roundTrim(DetailBrush& brush,Slope g,RoundSource kind,LightSprites const& tex,bool glow) {
+    void roundTrim(DetailBrush& brush,Slope g,TrimKind kind,LightSprites const& tex,bool glow) {
         auto const& t=brush.theme;
         float unit=std::min(g.width,g.height);
-        bool orb=kind==RoundSource::Orb;
+        bool orb=kind==TrimKind::Orb;
         float phase=(relief::sample(std::llround(brush.saved.x),std::llround(brush.saved.y),int(t.style))%36)*.017453293f;
         auto polar=[&](float angle,float r){return g.offset(std::cos(angle)*r*g.width,std::sin(angle)*r*g.height);};
         if (orb) {
@@ -1516,6 +1551,87 @@ namespace {
             brush.sprite(haloID,tex.halo,p,unit*.46f,unit*.46f,0,t.glow,4);
             brush.sprite(flareID,tex.flare,p,unit*.23f,unit*.23f,0,t.accent,6);
         }
+    }
+
+    CCPoint ridgePoint(Slope g, ridges::Profile const& ridge, ridges::Point p, float inset) {
+        float x = (p.x + .5f) / ridge.width - .5f;
+        float y = .5f - (std::lerp(float(p.y), float(ridge.base), inset) + .5f) / ridge.height;
+        return g.offset(g.width*x, g.height*y);
+    }
+
+    void ridgeTrim(DetailBrush& brush, Slope g, ridges::Profile const& ridge, LightSprites const& tex, bool glow) {
+        auto const& t = brush.theme;
+        float unit = std::min(g.width, g.height);
+        auto const crest = ridge.crest;
+        auto tallest = std::min_element(crest.begin(),crest.end(),[](auto a,auto b){return a.y < b.y;});
+        for (size_t i=1; i<crest.size(); ++i) {
+            auto a = crest[i-1], b = crest[i];
+            bool rising = a.y > b.y;
+            auto inside = ridgePoint(g,ridge,b,.17f);
+            brush.line(ridgePoint(g,ridge,a,.17f),inside,unit*.025f,rising?t.glow:t.secondary,2);
+            if (!rising || i+1 == crest.size() || b.y >= crest[i+1].y || b.y > ridge.base*.53f) continue;
+            // Inset facets stop above the base and leave the original silhouette visible.
+            auto foot = ridgePoint(g,ridge,{(a.x+2*b.x)/3,b.y},.80f);
+            brush.line(foot,ridgePoint(g,ridge,b,.31f),unit*.043f,t.frame,1);
+            brush.dot(foot,unit*.045f,t.accent,3);
+            if (glow) brush.sprite(haloID,tex.halo,ridgePoint(g,ridge,b,.44f),unit*.41f,unit*.41f,0,t.glow,4);
+            if (&crest[i] == &*tallest) {
+                float width = 2.f*std::min(b.x-a.x,crest[i+1].x-b.x)*g.width/ridge.width;
+                float height = (ridge.base-b.y)*g.height/ridge.height;
+                auto base = ridgePoint(g,ridge,b,.90f);
+                auto at = [&](float x,float y) { return base + g.offset(x*width,y*height*.74f); };
+                auto stroke = [&](float x,float y,float u,float v,float w,std::string_view tint) {
+                    brush.line(at(x,y),at(u,v),w*std::min(width,height),tint,3);
+                };
+                auto dot = [&](float x,float y,float d,std::string_view tint) {
+                    brush.dot(at(x,y),d*std::min(width,height),tint,3);
+                };
+                accents::spike(t,relief::sample(std::llround(brush.saved.x),std::llround(brush.saved.y),unsigned(t.style))%2,stroke,dot);
+            }
+        }
+        brush.line(ridgePoint(g,ridge,crest.front(),1.f),ridgePoint(g,ridge,crest.back(),1.f),unit*.029f,t.secondary,1);
+    }
+
+    void portalTrim(DetailBrush& brush, Slope g, bool speed, LightSprites const& tex, bool glow) {
+        auto const& t = brush.theme;
+        float unit = std::min(g.width,g.height);
+        auto point = [&](float x,float y) { return g.offset(x*g.width,y*g.height); };
+        for (float sign : {-1.f,1.f}) {
+            if (speed) {
+                // Short corner brackets above and below the native speed arrows.
+                brush.line(point(-.43f,sign*.46f),point(-.33f,sign*.58f),unit*.041f,t.frame,1);
+                brush.line(point(-.33f,sign*.58f),point(.14f,sign*.58f),unit*.035f,t.secondary,2);
+                brush.line(point(.20f,sign*.58f),point(.34f,sign*.58f),unit*.025f,t.glow,3);
+            } else {
+                // Two open arcs following the tall portal. Keep the entire center clear.
+                for (float side : {-1.f,1.f}) {
+                    auto shoulder = point(side*.56f,sign*.28f);
+                    auto elbow = point(side*.42f,sign*.46f);
+                    brush.line(shoulder,elbow,unit*.047f,t.frame,1);
+                    brush.line(elbow,point(side*.18f,sign*.548f),unit*.032f,t.glow,2);
+                    brush.line(point(side*.59f,sign*.23f),point(side*.61f,sign*.16f),unit*.022f,t.secondary,2);
+                }
+            }
+            auto lamp = point(speed?.40f:0.f,sign*.56f);
+            brush.dot(lamp,unit*.083f,t.frame,2);
+            brush.dot(lamp,unit*.04f,t.accent,3);
+            if (glow) {
+                brush.sprite(haloID,tex.halo,lamp,unit*.54f,unit*.54f,0,t.glow,4);
+                brush.sprite(flareID,tex.flare,lamp,unit*.22f,unit*.22f,0,t.accent,6);
+            }
+        }
+        // The style emblem fits in the side gap between the two halves of the frame.
+        bool reverse = relief::sample(std::llround(brush.saved.x),std::llround(brush.saved.y),unsigned(t.style))%2;
+        float size = unit*(speed?.34f:.44f);
+        auto center = point(reverse?-.70f:.70f,0);
+        auto at = [&](float x,float y) { return center + g.offset(x*size,y*size); };
+        auto stroke = [&](float x,float y,float u,float v,float w,std::string_view tint,int z=0) {
+            brush.line(at(x,y),at(u,v),w*size,tint,2+z);
+        };
+        auto dot = [&](float x,float y,float d,std::string_view tint,int z=0) {
+            brush.dot(at(x,y),d*size,tint,2+z);
+        };
+        accents::emblem(t,true,reverse,stroke,dot);
     }
 
     // Draw from the exposed contour inward. A thin hot core sits over a wide soft band.
@@ -1578,8 +1694,14 @@ namespace {
         }
     }
 
-    CCPoint passageLamp(Slope g,bool ramp,bool spike,RoundSource round) {
-        if(round!=RoundSource::None)return g.offset((round==RoundSource::Orb?.57f:.20f)*g.width,.06f*g.height);
+    CCPoint passageLamp(Slope g,bool ramp,bool spike,ObjectTrim trim) {
+        if (trim.kind == TrimKind::Ridge) {
+            auto const& profile = *trim.ridge;
+            return ridgePoint(g,profile,profile.crest[profile.crest.size()/2],.72f);
+        }
+        if (trim.kind == TrimKind::Portal || trim.kind == TrimKind::Speed)
+            return g.offset((trim.kind == TrimKind::Speed ? .40f : 0.f)*g.width,.56f*g.height);
+        if (trim.kind != TrimKind::None) return g.offset((trim.kind==TrimKind::Orb?.57f:.20f)*g.width,.06f*g.height);
         if(spike)return g.offset(0,-.22f*g.height);
         if(ramp){
             float r=g.width*g.height/(g.width+g.height+std::hypot(g.width,g.height));
@@ -2001,12 +2123,12 @@ namespace {
         }
 
         void planLamp(GameObject* source) {
-            auto round=roundSource(source);
+            auto trim=objectTrim(source);
             bool ramp=source->m_objectType==GameObjectType::Slope,spike=isSpike(source);
-            if(round==RoundSource::None && !spike && !ramp && source->m_objectType!=GameObjectType::Solid)return;
+            if(trim.kind==TrimKind::None && !spike && !ramp && source->m_objectType!=GameObjectType::Solid)return;
             Membership membership(source);
             if(membership.ids.size()>=10) {fullGroups=true;return;}
-            auto g=round!=RoundSource::None?roundGeometry(source):spike?spikeGeometry(source):classicGeometry(source,ramp);
+            auto g=sourceGeometry(source,trim,ramp,spike);
             if(std::min(g.width,g.height)<.05f)return;
             auto pos=savedPosition(source,editor);
             if(!pos)return; // decorateBlock reports the coordinate error before committing.
@@ -2017,7 +2139,7 @@ namespace {
             if(zone.group)return;
             if(auto prev=savedZones.find(key);prev!=savedZones.end()){zone.group=prev->second;return;}
             // Recover the private group from a saved lamp even if a trigger was moved or deleted.
-            auto p=source->getPosition()+passageLamp(g,ramp,spike,round);
+            auto p=source->getPosition()+passageLamp(g,ramp,spike,trim);
             auto [x,y,l,m]=positionKey(source,p);
             for(int dx:{0,-1,1})for(int dy:{0,-1,1}){
                 auto [first,last]=savedLamps.equal_range({x+dx,y+dy,l,m});
@@ -2047,20 +2169,22 @@ namespace {
             return queue(record);
         }
 
-        void appendEffects(std::string& out,GameObject* source,CCPoint pos,Slope g,bool ramp,bool spike,RoundSource round) {
+        void appendEffects(std::string& out,GameObject* source,CCPoint pos,Slope g,bool ramp,bool spike,ObjectTrim trim) {
             float unit=std::min(g.width,g.height);
-            if(unit<.05f || (round==RoundSource::None && !heavyGlow && !triggerDeco))return;
+            if(unit<.05f || (trim.kind==TrimKind::None && !heavyGlow && !triggerDeco))return;
             Membership groups(source);
             auto ids=groups.serialize();
             DetailBrush brush{out,source,pos,theme,facets,panelWidth,circleWidth,theme.effectOrder(),ids,groups.signature()};
-            if(round!=RoundSource::None)roundTrim(brush,g,round,lightSprites,heavyGlow);
+            if (trim.kind == TrimKind::Ridge) ridgeTrim(brush,g,*trim.ridge,lightSprites,heavyGlow);
+            else if (trim.kind == TrimKind::Speed || trim.kind == TrimKind::Portal) portalTrim(brush,g,trim.kind==TrimKind::Speed,lightSprites,heavyGlow);
+            else if (trim.kind != TrimKind::None) roundTrim(brush,g,trim.kind,lightSprites,heavyGlow);
             else if(heavyGlow)luminousEdges(brush,g,ramp,spike,perimeter,lightSprites);
             if(!triggerDeco || groups.ids.size()>=10)return;
             auto it=zones.find(zoneAt(source,pos.x));if(it==zones.end())return;
             groups.ids.push_back(it->second.group);
             std::sort(groups.ids.begin(),groups.ids.end());
             ids=groups.serialize();brush.groupList=ids;brush.groupKey=groups.signature();
-            auto p=passageLamp(g,ramp,spike,round);
+            auto p=passageLamp(g,ramp,spike,trim);
             // Both sprites are independent of the source's colors and gameplay.
             brush.sprite(haloID,lightSprites.halo,p,.68f*unit,.68f*unit,0,relief::material(theme.style).body,7);
             brush.sprite(flareID,lightSprites.flare,p,.38f*unit,.38f*unit,0,relief::material(theme.style).plane,8);
@@ -2145,15 +2269,15 @@ namespace {
         bool decorateBlock(GameObject* block) {
             bool const slope = block->m_objectType == GameObjectType::Slope;
             bool const spike = isSpike(block);
-            auto const round=roundSource(block);
-            if (round==RoundSource::None && !spike && !slope && block->m_objectType != GameObjectType::Solid) {
+            auto const trim=objectTrim(block);
+            if (trim.kind==TrimKind::None && !spike && !slope && block->m_objectType != GameObjectType::Solid) {
                 return true;
             }
-            auto const geometry = round!=RoundSource::None ? roundGeometry(block) : spike ? spikeGeometry(block) : classicGeometry(block, slope);
+            auto const geometry = sourceGeometry(block,trim,slope,spike);
             auto const sourceCenter = block->getPosition();
             auto const key = panelKey(slope ? slopePanelID : panelID, block, sourceCenter);
             bool const hasPanels = occupied.contains(key);
-            if (round==RoundSource::None && !spike && !visited.insert(key).second) {
+            if (trim.kind==TrimKind::None && !spike && !visited.insert(key).second) {
                 return true;
             }
             auto const saved = savedPosition(block, editor);
@@ -2164,8 +2288,8 @@ namespace {
             auto const position = *saved;
             auto const blockScale = std::abs(block->m_scaleX);
             std::string motif;
-            appendEffects(motif,block,position,geometry,slope,spike,round);
-            if(round!=RoundSource::None)return queue(motif);
+            appendEffects(motif,block,position,geometry,slope,spike,trim);
+            if(trim.kind!=TrimKind::None)return queue(motif);
             if (theme.realistic()) {
                 Membership groups(block);
                 auto ids=groups.serialize();
