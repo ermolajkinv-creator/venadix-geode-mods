@@ -1,4 +1,4 @@
-#include "../src/modern.hpp"
+#include "../src/classic.hpp"
 #include "../src/hill-fill.hpp"
 #include "../src/trigger-record.hpp"
 #include <cassert>
@@ -137,7 +137,63 @@ static void testHillFill() {
     assert(generate(floating,Fill::FakePass).size()==40);
 }
 
+static void testClassic() {
+    using geometry::Polygon;
+    // A peak, a ceiling and a separate diamond in one selection have distinct axes.
+    Polygon hill{{-150,0},{150,0},{0,150}};
+    Polygon ceiling{{250,300},{400,150},{550,300}};
+    Polygon diamond{{600,150},{720,30},{840,150},{720,270}};
+    auto frames=classic::frames({hill,ceiling,diamond});
+    assert(near(frames[0].center,{0,0}) && near(frames[1].center,{400,300}));
+    assert(near(frames[2].center,{720,150}));
+    for(auto const& hull:{hill,ceiling,diamond}) {
+        auto f=classic::frames({hull}).front();
+        std::vector<std::pair<Polygon,int>> light;
+        assert(classic::bands(hull,f,[&](Face const& face,int phase) {
+            assert(phase>=0 && phase<3 && isLightFace(face.id));
+            auto polygon=modern::outline(face,false);
+            for(auto p:polygon)assert(classic::inside(hull,p));
+            light.emplace_back(polygon,phase);return true;
+        }));
+        assert(!classic::bands(hull,f,[](Face const&,int){return false;}));
+        // Raster samples from the serialized triangle geometry must either carry
+        // the whole ring's phase or fall in the black band, on both sides of a fold.
+        for(float u=-4.93f;u<5;u+=.29f)for(float v=-4.82f;v<5;v+=.37f) {
+            float d=std::abs(u)+std::abs(v);
+            if(std::abs(d-std::round(d))<.003f)continue;
+            Point p{f.center.x+u*f.tile.width,f.center.y+v*f.tile.height};
+            if(!classic::inside(hull,p))continue;
+            int band=f.depth-1-int(std::floor(d)),phase=-1;
+            for(auto const& [tri,ch]:light)if(classic::inside(tri,p)){phase=ch;break;}
+            assert(phase==(band%2==0?(band/2%3+3)%3:-1));
+        }
+    }
+    auto tiles=classic::frames({{{0,0},{60,0},{60,30},{0,30}},{{10,30},{30,30},{10,60}}});
+    assert(near(tiles[0].center,tiles[1].center) && tiles[0].depth==tiles[1].depth);
+
+    Circuit circuit{{81,82,83,0},{1,2,3,4},5};
+    for(int speed:{0,1,2}) {
+        float step=pulseStep(speed,false);
+        auto events=sequence(circuit,{255,58,19},step,30,630,120,false);
+        int bases=0,pulses=0,spawns=0;
+        for(auto t:events) {
+            if(t.id==899){++bases;assert(t.color.r==0 && t.color.g==0 && t.color.b==0);}
+            if(t.id==1006) {
+                assert(t.target==81+pulses && t.phaseGroup==1+pulses);
+                constexpr std::array greens{58,121,196};
+                assert(t.color.r==255 && t.color.g==greens[pulses] && t.color.b==19);
+                assert(t.fadeIn==0 && t.hold==0 && std::abs(t.fadeOut-step*4.68f)<.0001f);
+                ++pulses;
+            }
+            if(t.id==1268 && t.phaseGroup) {assert(t.target==t.phaseGroup%4+1 && t.delay==step);++spawns;}
+        }
+        assert(bases==3 && pulses==3 && spawns==4);
+    }
+    assert((shiftHue({77,77,77},35).b==77));
+}
+
 int main() {
+    testClassic();
     testModern();
     testHillFill();
     static_assert(isLightFace(266) && isLightFace(699) && isLightFace(700));

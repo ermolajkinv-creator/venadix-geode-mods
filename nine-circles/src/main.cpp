@@ -1,4 +1,4 @@
-#include "modern.hpp"
+#include "classic.hpp"
 #include "hill-fill.hpp"
 #include "sequence.hpp"
 #include "trigger-record.hpp"
@@ -114,7 +114,7 @@ struct Plan {
     circles::Circuit circuit{};
     std::vector<std::string> records;
 
-    std::string read(LevelEditorLayer* ed,CCArray* selection,circles::hills::Fill fill=circles::hills::Fill::Hills) {
+    std::string read(LevelEditorLayer* ed,CCArray* selection,circles::hills::Fill fill=circles::hills::Fill::Hills,bool modernStyle=false) {
         auto* world=ed->getAllObjects();
         if(!world || !selection || !selection->count())return "Select blocks, slopes, spikes or Nine Circles pieces.";
         using Key=decltype(markerKey(std::declval<Source const&>()));
@@ -211,10 +211,10 @@ struct Plan {
             }
         }
         int next=999;
-        for(int& channel:circuit.channels) {
+        for(int i=0;i<(modernStyle?4:3);++i) {
             while(next>0 && used.test(next))--next;
-            if(!next)return "Four free color channels are needed.";
-            channel=next--;
+            if(!next)return modernStyle?"Four free color channels are needed.":"Three free color channels are needed.";
+            circuit.channels[i]=next--;
         }
         gd::unordered_set<int> reserved;
         auto group=[&] {
@@ -245,6 +245,7 @@ struct Plan {
             sprites.emplace(id,sz);
         }
         std::map<Surface,circles::modern::Borders> borders;
+        std::vector<circles::classic::Frame> classicFrames;
         if(modernStyle) {
             auto glow=sprite(circles::modern::glowSprite);
             if(glow.width<=0 || glow.height<=0)return "Missing the inward glow sprite.";
@@ -252,19 +253,36 @@ struct Plan {
             for(auto const& s:sources)
                 borders[surface(s)].add(circles::modern::outline(s.face,s.mask==tooth));
             for(auto& [key,border]:borders)border.finish();
+        } else {
+            std::map<Surface,std::vector<size_t>> surfaces;
+            for(size_t i=0;i<sources.size();++i)surfaces[surface(sources[i])].push_back(i);
+            classicFrames.resize(sources.size());
+            for(auto const& [surfaceId,indices]:surfaces) {
+                std::vector<geometry::Polygon> hulls;
+                for(auto i:indices)hulls.push_back(circles::modern::outline(sources[i].face,sources[i].mask==tooth));
+                auto frames=circles::classic::frames(hulls);
+                for(size_t j=0;j<indices.size();++j)classicFrames[indices[j]]=frames[j];
+            }
         }
         constexpr std::string_view graphite="0a0.75a0.29a0a0", soft="0a0.78a0.70a0a0";
-        for(auto const& s:sources) {
+        for(size_t i=0;i<sources.size();++i) {
+            auto const& s=sources[i];
             if(!s.paint)continue;
             auto backing=s.face;
             backing.id=s.mask;
             art(s,backing,sprites.at(s.mask),1010,backingOrder);
-            int channel=circuit.channels[circles::phaseAt(s.face.center)];
-            circles::faces(s.face,s.mask==tooth,[&](Face const& f) {
-                art(s,f,sprites.at(f.id),channel,bandOrder,modernStyle?graphite:std::string_view{});
-            });
-            if(modernStyle) {
-                auto hull=circles::modern::outline(s.face,s.mask==tooth);
+            auto hull=circles::modern::outline(s.face,s.mask==tooth);
+            if(!modernStyle) {
+                bool fits=circles::classic::bands(hull,classicFrames[i],[&](Face const& f,int phase) {
+                    art(s,f,sprites.at(f.id),circuit.channels[phase],bandOrder);
+                    return records.size()<=80000;
+                });
+                if(!fits)return "This selection makes over 80,000 decorations. Apply in sections.";
+            } else {
+                int channel=circuit.channels[circles::phaseAt(s.face.center)];
+                circles::faces(s.face,s.mask==tooth,[&](Face const& f) {
+                    art(s,f,sprites.at(f.id),channel,bandOrder,graphite);
+                });
                 bool fits=circles::modern::ribbons(hull,wedge,[&](Face const& f,int phase,bool filament) {
                     art(s,f,sprites.at(wedge),circuit.channels[phase],bandOrder+1,filament?soft:std::string_view{});
                     return records.size()<=80000;
@@ -294,7 +312,7 @@ struct Plan {
             if(records.size()>80000)return "This selection makes over 80,000 decorations. Apply in sections.";
         }
         float entry=std::max(1.f,bounds.left-90.f);
-        for(auto t:circles::sequence(circuit,color,step,entry,std::max(entry+120.f,bounds.right+120.f),std::max(0.f,bounds.bottom-90.f))) {
+        for(auto t:circles::sequence(circuit,color,step,entry,std::max(entry+120.f,bounds.right+120.f),std::max(0.f,bounds.bottom-90.f),modernStyle)) {
             records.push_back(circles::record(t,sources.front().layer,sources.front().layer2));
         }
         return {};
@@ -338,7 +356,7 @@ class CirclesPopup final : public Popup {
         tempo->setString(names[speed]);
         constexpr std::array fillNames{"Hills","Fake pass","Outline"};
         fillButton->setString(fillNames[static_cast<int>(fill)]);
-        styleButton->setString(modernStyle?"Modern":"Original");
+        styleButton->setString(modernStyle?"Modern":"Classic");
     }
     void onColor(CCObject*) {
         auto* picker=ColorPickPopup::create(color);
@@ -354,9 +372,8 @@ class CirclesPopup final : public Popup {
         auto* ed=editor->m_editorLayer;
         if(!ed || ed->m_playbackMode!=PlaybackMode::Not)return;
         Plan plan;
-        auto error=plan.read(ed,editor->getSelectedObjects(),fill);
-        constexpr std::array steps{.18f,.105f,.07f};
-        if(error.empty())error=plan.draw({color.r,color.g,color.b},steps[speed],modernStyle);
+        auto error=plan.read(ed,editor->getSelectedObjects(),fill,modernStyle);
+        if(error.empty())error=plan.draw({color.r,color.g,color.b},circles::pulseStep(speed,modernStyle),modernStyle);
         if(error.empty() && !plan.paste(ed))error="Could not insert the effect.";
         if(!error.empty()){Notification::create(error,NotificationIcon::Warning)->show();return;}
         Mod::get()->setSavedValue("rgb",(color.r<<16)|(color.g<<8)|color.b);
@@ -369,17 +386,17 @@ class CirclesPopup final : public Popup {
     bool initWithEditor(EditorUI* ui) {
         if(!Popup::init(284,185,"GJ_square05.png"))return false;
         editor=ui;setTitle("Nine Circles");
-        int rgb=Mod::get()->getSavedValue<int>("rgb",0xff9b26);
+        modernStyle=Mod::get()->getSavedValue<bool>("modern-style",false);
+        int rgb=Mod::get()->getSavedValue<int>("rgb",modernStyle?0xff9b26:0xff3a13);
         color={static_cast<GLubyte>(rgb>>16),static_cast<GLubyte>(rgb>>8),static_cast<GLubyte>(rgb)};
         speed=std::clamp(Mod::get()->getSavedValue<int>("tempo",1),0,2);
-        modernStyle=Mod::get()->getSavedValue<bool>("modern-style",false);
         fill=static_cast<circles::hills::Fill>(std::clamp(Mod::get()->getSavedValue<int>("hill-fill",0),0,2));
         auto button=[&](char const* label,float x,float y,SEL_MenuHandler action) {
             auto* s=ButtonSprite::create(label,65,0,.55f,true);
             auto* item=CCMenuItemSpriteExtra::create(s,this,action);
             item->setPosition({x,y});m_buttonMenu->addChild(item);return s;
         };
-        styleButton=button("Original",54,109,menu_selector(CirclesPopup::onStyle));
+        styleButton=button("Classic",54,109,menu_selector(CirclesPopup::onStyle));
         button("Color",142,109,menu_selector(CirclesPopup::onColor));
         tempo=button("Classic",230,109,menu_selector(CirclesPopup::onTempo));
         auto caption=[&](char const* text,float x,float y=135) {
