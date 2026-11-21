@@ -150,7 +150,7 @@ public:
     }
 };
 
-std::string outlineTint(circles::RGB color) {
+double colorHue(circles::RGB color) {
     int high=std::max({color.r,color.g,color.b});
     int range=high-std::min({color.r,color.g,color.b});
     double hue=0.;
@@ -159,8 +159,14 @@ std::string outlineTint(circles::RGB color) {
         else if(high==color.g)hue=2.+double(color.b-color.r)/range;
         else hue=4.+double(color.r-color.g)/range;
     }
+    return std::remainder(hue*60.,360.);
+}
+
+std::string outlineTint(circles::RGB color) {
+    int high=std::max({color.r,color.g,color.b});
+    int range=high-std::min({color.r,color.g,color.b});
     // Built-in White plus additive HSV keeps the rim visible between pulses.
-    return fmt::format("{:.3f}a{:.5f}a{:.5f}a1a1",std::remainder(hue*60.,360.),
+    return fmt::format("{:.3f}a{:.5f}a{:.5f}a1a1",colorHue(color),
         high?.72*range/high:0.,std::max(.90,high/255.)-1.);
 }
 
@@ -373,6 +379,15 @@ struct Plan {
         }
         records.push_back(circles::edgeAlphaRecord(alphaGroup,std::max(15.f,bounds.bottom-60.f),sources.front().layer,sources.front().layer2));
         if(outlineOnly && legacyRails.empty())return {};
+        std::string starHighlight;
+        if(style==Style::Stars) {
+            auto size=sprite(circles::motifs::disc);
+            if(size.width<=0 || size.height<=0)return "Missing the Star Map planet sprite.";
+            sprites.emplace(circles::motifs::disc,size);
+            // Star Map uses pale gold guide stars. Keep their value on the pulse
+            // channel, and let the chosen color tint the lines and planetary rings.
+            starHighlight=fmt::format("{:.3f}a0.34a1a0a0",std::remainder(42.-colorHue(color),360.));
+        }
         std::map<Surface,circles::modern::Borders> borders;
         std::vector<circles::classic::Frame> classicFrames;
         std::vector<size_t> ribbonOwner;
@@ -473,12 +488,29 @@ struct Plan {
                 };
                 auto detail=[&](Face const& f,int phase,circles::motifs::Tone tone) {
                     constexpr std::array<std::string_view,3> shades{"0a0.85a0.32a0a0","0a0.75a0.72a0a0","0a0.60a0.94a0a0"};
-                    art(s,f,sprites.at(f.id),circuit.channels[phase],bandOrder+1,shades[static_cast<int>(tone)]);
+                    using circles::motifs::Tone;
+                    std::string_view tint=shades[static_cast<int>(tone)];
+                    int order=bandOrder+1;
+                    if(style==Style::Stars) {
+                        constexpr std::string_view halo="0a0.75a0.66a0a0", link="0a0.50a0.92a0a0";
+                        tint=tone==Tone::Light?std::string_view(starHighlight):tone==Tone::Mid?link:halo;
+                        order+=static_cast<int>(tone);
+                    }
+                    art(s,f,sprites.at(f.id),circuit.channels[phase],order,tint);
                     return records.size()<=80000;
                 };
                 bool single=style!=Style::Modern && badges[i].has_value();
-                if(single && !circles::motifs::accent(style,hull,*badges[i],0,rimPhase,detail))
-                    return "This selection makes over 80,000 decorations. Apply in sections.";
+                if(single) {
+                    auto field=*badges[i];
+                    uint32_t variant=0;
+                    if(style==Style::Stars) {
+                        variant=circles::motifs::seed(std::llround(s.face.center.x/30.),std::llround(s.face.center.y/30.));
+                        if(s.mask==square)variant-=variant%3; // A lone block shows the complete chart.
+                        field.scale*=variant%3==0?.4f:.53f;
+                    }
+                    if(!circles::motifs::accent(style,hull,field,variant,rimPhase,detail))
+                        return "This selection makes over 80,000 decorations. Apply in sections.";
+                }
                 auto accents=[&](geometry::Polygon const& slice,circles::modern::RibbonGuide guide,float low,float high) {
                     return style==Style::Modern || single || circles::motifs::betweenRibbons(style,slice,guide,low,high,detail);
                 };

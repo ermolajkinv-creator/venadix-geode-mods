@@ -108,7 +108,15 @@ static void testModern() {
 static void testMotifs() {
     using geometry::Polygon;
     auto corners=[](Face f) {
-        assert(f.id==motifs::triangle || f.id==motifs::panel);
+        assert(f.id==motifs::triangle || f.id==motifs::panel || f.id==motifs::disc);
+        if(f.id==motifs::disc) {
+            Polygon rim;
+            for(int i=0;i<16;++i) {
+                float a=i*2.f*std::numbers::pi_v<float>/16;
+                rim.push_back(f.point(.5f*std::cos(a),.5f*std::sin(a)));
+            }
+            return rim;
+        }
         f.id=f.id==motifs::panel?blockFace:steepFace;
         return modern::outline(f,false);
     };
@@ -125,12 +133,28 @@ static void testMotifs() {
                 if(depth<0)depth+=modern::ribbonPitch;
                 assert(depth>8.35f && depth<modern::ribbonPitch);
             }
-            ink[phase*3+static_cast<int>(tone)]+=double(f.size.width)*f.size.height*(f.id==motifs::panel?1.:.5);
+            ink[phase*3+static_cast<int>(tone)]+=double(f.size.width)*f.size.height*(f.id==motifs::disc?2.*std::sin(std::numbers::pi/8.):f.id==motifs::panel?1.:.5);
             return true;
         };
         assert(motifs::betweenRibbons(style,hull,guide,-140,140,accent));
         return ink;
     };
+    // A full Star Map has three links, a brighter central star and one planet.
+    // Its ring is tilted, and the planet stays circular even on a sloped guide.
+    Polygon sky{{-60,-60},{60,-60},{60,60},{-60,60}};
+    int links=0,rings=0,planets=0,nodes=0;
+    assert(motifs::accent(Style::Stars,sky,{{0,0},.5f,1,-1},0,1,[&](Face f,int phase,motifs::Tone tone) {
+        if(f.id==motifs::panel && tone==motifs::Tone::Mid)++links;
+        if(f.id==motifs::disc && f.size.width>4*f.size.height) {
+            ++rings;assert(std::abs(f.angle)>.1f && phase==2);
+        }
+        if(f.id==motifs::disc && tone!=motifs::Tone::Shadow) {
+            assert(f.size.width==f.size.height);
+            if(f.size.width>5)++planets;else if(f.size.width>2)++nodes;
+        }
+        return true;
+    }));
+    assert(links==3 && rings==1 && planets==1 && nodes==3);
     Polygon block{{-35,-55},{85,-55},{85,83},{-35,83}};
     Polygon a{block[0],block[1],block[2]},b{block[0],block[2],block[3]};
     for(auto style:{Style::Stars,Style::Circuit,Style::Prism}) {

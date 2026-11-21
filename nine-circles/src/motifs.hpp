@@ -11,7 +11,7 @@ inline constexpr std::array styleNames{"Classic","Modern","Stars","Circuit","Pri
 namespace circles::motifs {
 using geometry::Polygon;
 enum class Tone { Shadow, Mid, Light };
-constexpr int panel=3638, triangle=693;
+constexpr int panel=3638, triangle=693, disc=3637;
 constexpr float spacing=56.f;
 
 // Adjacent source tiles sample the same field, including its color phases.
@@ -87,6 +87,37 @@ public:
             fits=emit(Face{panel,(a+b)*.5f,{length,width},angle,false,false},phase,tone);
         } else clipped(std::move(corners),phase,tone);
     }
+    // Keep planets round on a slope. Only their positions follow the sheared
+    // ribbon field. At a tile boundary clip the same ellipse into native wedges.
+    void ellipse(Point p,Size size,float tilt,int phase,Tone tone) {
+        if(!fits)return;
+        float tangent=std::atan(field.rise)*180.f/std::numbers::pi_v<float>;
+        float angle=std::clamp(tangent+tilt*field.inward,-30.f,30.f);
+        float rad=angle*std::numbers::pi_v<float>/180.f;
+        // Project both ellipse axes onto the ribbon depth coordinate (y - rise*x).
+        float a=std::sin(rad)-field.rise*std::cos(rad), b=std::cos(rad)+field.rise*std::sin(rad);
+        float extent=.5f*std::hypot(size.width*a,size.height*b);
+        float scale=field.scale*std::min(1.f,(8.4f-std::abs(p.y))/extent);
+        Face sprite{disc,world(p),{size.width*scale,size.height*scale},-angle,false,false};
+        if(sprite.size.width<.015f || sprite.size.height<.015f)return;
+        if(inside(sprite.point(-.5f,-.5f)) && inside(sprite.point(.5f,-.5f)) &&
+           inside(sprite.point(.5f,.5f)) && inside(sprite.point(-.5f,.5f))) {
+            fits=emit(sprite,phase,tone);
+            return;
+        }
+        Polygon rim;
+        constexpr int sides=16;
+        for(int i=0;i<sides;++i) {
+            float a=i*(2.f*std::numbers::pi_v<float>/sides);
+            rim.push_back(sprite.point(.5f*std::cos(a),.5f*std::sin(a)));
+        }
+        clipped(std::move(rim),phase,tone);
+    }
+    void chartStar(Point p,int phase) {
+        Point c=world(p);
+        float r=2.55f*field.scale/std::hypot(1.f,field.rise);
+        clipped({{c.x-r,c.y},{c.x,c.y-r},{c.x+r,c.y},{c.x,c.y+r}},phase,Tone::Light);
+    }
     void diamond(Point p,float w,float h,int phase,Tone tone) {
         clipped({world({p.x-w,p.y}),world({p.x,p.y-h}),world({p.x+w,p.y}),world({p.x,p.y+h})},phase,tone);
     }
@@ -98,10 +129,30 @@ bool accent(Style style,Polygon const& hull,Field field,uint32_t bits,int phase,
     int next=(phase+1)%4;
     switch(style) {
         case Style::Stars: {
-            float arm=3.2f+.4f*(bits%4);
-            brush.diamond({0,0},arm,1.f,phase,Tone::Light);
-            brush.diamond({0,0},.85f,arm*1.22f,phase,Tone::Light);
-            if((bits&3)!=1)brush.diamond({7.f,2.f},1.15f,1.65f,next,Tone::Mid);
+            // The four-node path and the ringed planet echo Auto Decorator's Star Map.
+            float xSign=(bits&4)?-1.f:1.f, ySign=(bits&8)?-1.f:1.f;
+            int variant=bits%3;
+            auto point=[&](float x,float y){return Point{x*xSign,y*ySign};};
+            if(variant!=2) {
+                std::array nodes{point(-20,.8f),point(-10,3.3f),point(.5f,-3.3f),point(12,-.7f)};
+                for(size_t i=1;i<nodes.size();++i) {
+                    auto a=nodes[i-1],b=nodes[i];
+                    brush.bar(a*.90f+b*.10f,a*.10f+b*.90f,.72f,phase,Tone::Mid);
+                }
+                brush.ellipse(nodes[1],{6.2f,6.2f},0,next,Tone::Shadow);
+                brush.chartStar(nodes[1],next);
+                for(int i:{0,2,3})brush.ellipse(nodes[i],{2.25f,2.25f},0,(phase+i)%4,Tone::Light);
+            }
+            if(variant!=1) {
+                Point center=variant==2?point(-2,0):point(20,2.1f);
+                brush.ellipse(center,{12.5f,2.15f},22*xSign*ySign,next,Tone::Shadow);
+                brush.ellipse(center,{5.6f,5.6f},0,next,Tone::Mid);
+                brush.ellipse(center+point(.55f,.45f),{1.55f,1.55f},0,next,Tone::Light);
+                if(variant==2) {
+                    brush.diamond(point(-15,-2),1.15f,1.65f,phase,Tone::Light);
+                    brush.ellipse(point(11,2.3f),{1.7f,1.7f},0,next,Tone::Mid);
+                }
+            }
             break;
         }
         case Style::Circuit:
@@ -132,19 +183,22 @@ bool accent(Style style,Polygon const& hull,Field field,uint32_t bits,int phase,
 // is anchored in level coordinates so an accent can straddle two source tiles.
 template<class Emit>
 bool betweenRibbons(Style style,Polygon const& slice,modern::RibbonGuide guide,float low,float high,Emit emit) {
-    constexpr float pitch=modern::ribbonPitch,depth=17.f,margin=10.8f;
-    auto first=static_cast<int64_t>(std::ceil((low-depth-6.f)/pitch));
-    auto last=static_cast<int64_t>(std::floor((high-depth+6.f)/pitch));
+    constexpr float pitch=modern::ribbonPitch,depth=17.f;
+    float margin=style==Style::Stars?27.f:10.8f;
+    float step=style==Style::Stars?74.f:spacing;
+    float reach=style==Style::Stars?8.5f:6.f;
+    auto first=static_cast<int64_t>(std::ceil((low-depth-reach)/pitch));
+    auto last=static_cast<int64_t>(std::floor((high-depth+reach)/pitch));
     if(first>last)return true;
-    if((last-first+1)*((double(guide.right)-guide.left+2*margin)/spacing+1)>80000)return false;
+    if((last-first+1)*((double(guide.right)-guide.left+2*margin)/step+1)>80000)return false;
     auto world=[&](Face f,int phase,Tone tone){return emit(guide.world(f),phase,tone);};
     float rise=(guide.endY-guide.startY)/(guide.right-guide.left);
     for(auto row=first;row<=last;++row) {
-        float offset=(row%2==0?.28f:.78f)*spacing;
-        auto left=static_cast<int64_t>(std::ceil((guide.left-margin-offset)/spacing));
-        auto right=static_cast<int64_t>(std::floor((guide.right+margin-offset)/spacing));
+        float offset=(row%2==0?.28f:.78f)*step;
+        auto left=static_cast<int64_t>(std::ceil((guide.left-margin-offset)/step));
+        auto right=static_cast<int64_t>(std::floor((guide.right+margin-offset)/step));
         for(auto col=left;col<=right;++col) {
-            float x=float(col*double(spacing)+offset);
+            float x=float(col*double(step)+offset);
             float y=guide.height(x)+guide.inward*(guide.inset+row*pitch+depth);
             int phase=int((row%4+4)%4);
             if(!accent(style,slice,{{x,y},rise,1,guide.inward},seed(col,row),phase,world))return false;
