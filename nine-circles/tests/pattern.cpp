@@ -23,6 +23,24 @@ static std::map<int,std::string> parse(std::string record) {
 
 static bool near(Point a,Point b) {return std::hypot(a.x-b.x,a.y-b.y)<.001f;}
 
+static void testOutlineBacking() {
+    for(int shape:{blockFace,steepFace,shallowFace,8})for(bool flipX:{false,true})
+    for(bool flipY:{false,true})for(float angle:{0.f,37.f,90.f,180.f}) {
+        Face face{shape,{75,-130},{shape==shallowFace?84.f:30.f,24},angle,flipX,flipY};
+        auto hull=modern::outline(face,shape==8);
+        auto enlarged=modern::outline(outlineBacking(face,shape==8),shape==8);
+        assert(enlarged.size()==hull.size());
+        for(size_t i=0;i<hull.size();++i) {
+            auto j=(i+1)%hull.size();
+            auto e=modern::edge(hull[i],hull[j]);
+            for(auto p:{enlarged[i],enlarged[j]}) {
+                float distance=modern::dot(modern::delta(p,e.start),e.inward);
+                assert(std::abs(distance+1.25f)<.001f);
+            }
+        }
+    }
+}
+
 static void testModern() {
     using namespace circles::modern;
     Face ramp{700,{0,15},{60,30},0,false,false};
@@ -352,6 +370,7 @@ static void testClassic() {
 
 int main() {
     testClassic();
+    testOutlineBacking();
     testModern();
     testSlopeRibbons();
     testMotifs();

@@ -39,6 +39,24 @@ namespace circles {
         }
     };
 
+    // Expand each edge by the same distance in world units. For triangles the
+    // incenter is the unique scaling origin with equal distance to all edges.
+    inline Face outlineBacking(Face face,bool spike) {
+        auto [w,h]=face.size;
+        float width=std::min(1.25f,.065f*std::min(w,h));
+        if(face.id==blockFace) {
+            face.size={w+2*width,h+2*width};
+            return face;
+        }
+        float perimeter=spike?w+2*std::hypot(w*.5f,h):w+h+std::hypot(w,h);
+        float radius=w*h/perimeter;
+        float ix=spike?0.f:w*.5f-radius, iy=radius-h*.5f;
+        float growth=width/radius;
+        face.center=face.point(-growth*ix/w,-growth*iy/h);
+        face.size={w*(1+growth),h*(1+growth)};
+        return face;
+    }
+
     template<class Emit>
     void faces(Face const& source,bool spike,Emit emit) {
         if(!spike) {emit(source);return;}
