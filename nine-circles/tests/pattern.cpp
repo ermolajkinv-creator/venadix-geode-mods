@@ -1,4 +1,5 @@
 #include "../src/classic.hpp"
+#include "../src/motifs.hpp"
 #include "../src/slope-ribbons.hpp"
 #include "../src/hill-fill.hpp"
 #include "../src/trigger-record.hpp"
@@ -82,6 +83,40 @@ static void testModern() {
             auto strip=rail(p,e,{0,e.length},0,3,glowSprite);
             assert(strip && strip->id==503 && strip->size.width<=e.length+.001f);
             for(float u:{-.5f,.5f})for(float v:{-.5f,.5f})inside(strip->point(u,v));
+        }
+    }
+}
+
+static void testMotifs() {
+    using geometry::Polygon;
+    auto measure=[](Style style,Polygon const& hull,motifs::Field field) {
+        std::array<double,12> ink{};
+        assert(motifs::draw(style,hull,field,[&](Face f,int phase,motifs::Tone tone){
+            assert(phase>=0 && phase<4 && (f.id==motifs::triangle || f.id==motifs::panel));
+            f.id=f.id==motifs::panel?blockFace:steepFace;
+            auto corners=modern::outline(f,false);
+            for(auto p:corners)for(size_t i=0;i<hull.size();++i)
+                assert(geometry::cross(hull[i],hull[(i+1)%hull.size()],p)>-.015f);
+            double area=f.size.width*f.size.height*(f.id==blockFace?1.:.5);
+            ink[phase*3+static_cast<int>(tone)]+=area;
+            return true;
+        }));
+        return ink;
+    };
+    // A diagonal through a star, track or facet must preserve its ink and pulse
+    // phase on both sides, even when the source tiles are visited separately.
+    Polygon block{{-35,-28},{85,-28},{85,62},{-35,62}};
+    Polygon a{block[0],block[1],block[2]},b{block[0],block[2],block[3]};
+    for(auto style:{Style::Stars,Style::Circuit,Style::Prism}) {
+        auto whole=measure(style,block,{}),left=measure(style,a,{}),right=measure(style,b,{});
+        for(size_t key=0;key<whole.size();++key)assert(std::abs(whole[key]-left[key]-right[key])<.18);
+        for(int phase=0;phase<4;++phase)assert(whole[3*phase+2]>0);
+        assert(!motifs::draw(style,block,{},[](Face,int,motifs::Tone){return false;}));
+        for(bool spike:{false,true})for(int angle:{0,37,90,180})for(bool mirror:{false,true}) {
+            Face f{shallowFace,{-28,60},{30,15},float(angle),mirror,true};
+            auto hull=modern::outline(f,spike);
+            auto ink=measure(style,hull,motifs::Field::forSingle(hull,style));
+            assert(ink[2]+ink[5]+ink[8]+ink[11]>1);
         }
     }
 }
@@ -300,6 +335,7 @@ int main() {
     testClassic();
     testModern();
     testSlopeRibbons();
+    testMotifs();
     testHillFill();
     static_assert(isLightFace(266) && isLightFace(699) && isLightFace(700));
     static_assert(!isLightFace(693) && !isLightFace(3638));
