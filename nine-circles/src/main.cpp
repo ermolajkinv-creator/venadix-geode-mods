@@ -1,4 +1,4 @@
-#include "pattern.hpp"
+#include "modern.hpp"
 #include "sequence.hpp"
 #include "trigger-record.hpp"
 #include <Geode/Geode.hpp>
@@ -190,31 +190,73 @@ struct Plan {
         return circuit.runGroup?"":"Five free groups are needed.";
     }
 
-    void art(Source const& s,Face const& f,Size spriteSize,int channel,int order) {
+    void art(Source const& s,Face const& f,Size spriteSize,int channel,int order,std::string_view hsv={}) {
         auto str=fmt::format("1,{},2,{:.4f},3,{:.4f},6,{:.3f},20,{},61,{},24,{},25,{},21,{},22,{},128,{:.5f},129,{:.5f},64,1,67,1",
             f.id,f.center.x,f.center.y,f.angle,s.layer,s.layer2,int(ZLayer::T3),order,channel,channel,
             f.size.width/spriteSize.width,f.size.height/spriteSize.height);
+        if(!hsv.empty())str+=fmt::format(",41,1,42,1,43,{0},44,{0}",hsv);
         if(f.flipX)str+=",4,1";
         if(f.flipY)str+=",5,1";
         if(!s.groups.empty())str+=",57,"+s.groups;
         records.push_back(str+";");
     }
 
-    std::string draw(circles::RGB color,float step) {
+    using Surface=std::tuple<int,int,std::string>;
+    static Surface surface(Source const& s) {return {s.layer,s.layer2,s.groups};}
+
+    std::string draw(circles::RGB color,float step,bool modernStyle=false) {
         std::map<int,Size> sprites;
         for(int id:{square,wedge,tooth,circles::blockFace,circles::steepFace,circles::shallowFace}) {
             auto sz=sprite(id);
             if(sz.width<=0 || sz.height<=0)return "Missing a native Nine Circles sprite.";
             sprites.emplace(id,sz);
         }
+        std::map<Surface,circles::modern::Borders> borders;
+        if(modernStyle) {
+            auto glow=sprite(circles::modern::glowSprite);
+            if(glow.width<=0 || glow.height<=0)return "Missing the inward glow sprite.";
+            sprites.emplace(circles::modern::glowSprite,glow);
+            for(auto const& s:sources)
+                borders[surface(s)].add(circles::modern::outline(s.face,s.mask==tooth));
+            for(auto& [key,border]:borders)border.finish();
+        }
+        constexpr std::string_view graphite="0a0.75a0.29a0a0", soft="0a0.78a0.70a0a0";
         for(auto const& s:sources) {
             auto backing=s.face;
             backing.id=s.mask;
             art(s,backing,sprites.at(s.mask),1010,backingOrder);
             int channel=circuit.channels[circles::phaseAt(s.face.center)];
             circles::faces(s.face,s.mask==tooth,[&](Face const& f) {
-                art(s,f,sprites.at(f.id),channel,bandOrder);
+                art(s,f,sprites.at(f.id),channel,bandOrder,modernStyle?graphite:std::string_view{});
             });
+            if(modernStyle) {
+                auto hull=circles::modern::outline(s.face,s.mask==tooth);
+                bool fits=circles::modern::ribbons(hull,wedge,[&](Face const& f,int phase,bool filament) {
+                    art(s,f,sprites.at(wedge),circuit.channels[phase],bandOrder+1,filament?soft:std::string_view{});
+                    return records.size()<=80000;
+                });
+                if(!fits)return "This selection makes over 80,000 decorations. Apply in sections.";
+                auto const& border=borders.at(surface(s));
+                float depth=std::min({3.8f,s.face.size.width*.12f,s.face.size.height*.12f});
+                for(size_t i=0;i<hull.size();++i) {
+                    auto e=circles::modern::edge(hull[i],hull[(i+1)%hull.size()]);
+                    border.exposed(e,[&](circles::modern::Span span) {
+                        auto strip=[&](int id,circles::modern::Span part,float inset,float width,int offset,int ch) {
+                            if(auto f=circles::modern::rail(hull,e,part,inset,width,id))
+                                art(s,*f,sprites.at(id),ch,bandOrder+offset);
+                        };
+                        strip(circles::modern::glowSprite,span,0,depth,2,channel);
+                        strip(square,span,0,depth*.23f,3,channel);
+                        // A short inset contact leaves breathing room along the rim.
+                        if(span.hi-span.lo>=20 && depth>1.f) {
+                            float length=span.hi-span.lo;
+                            auto start=span.lo+length*(circles::phaseAt(e.at(span.lo,0))%2?.62f:.17f);
+                            strip(square,{start,start+std::min(7.f,length*.20f)},depth*.87f,
+                                depth*.23f,3,circuit.channels[(circles::phaseAt(s.face.center)+1)%4]);
+                        }
+                    });
+                }
+            }
             if(records.size()>80000)return "This selection makes over 80,000 decorations. Apply in sections.";
         }
         float entry=std::max(1.f,bounds.left-90.f);
@@ -249,6 +291,8 @@ class CirclesPopup final : public Popup {
     Ref<EditorUI> editor;
     ccColor3B color{};
     int speed=1;
+    bool modernStyle=false;
+    ButtonSprite* styleButton=nullptr;
     CCLabelBMFont* hex=nullptr;
     ButtonSprite* tempo=nullptr;
     static constexpr std::array names{"Slow","Classic","Fast"};
@@ -256,6 +300,7 @@ class CirclesPopup final : public Popup {
         hex->setString(fmt::format("#{:02X}{:02X}{:02X}",color.r,color.g,color.b).c_str());
         hex->setColor(color);
         tempo->setString(names[speed]);
+        styleButton->setString(modernStyle?"Modern":"Original");
     }
     void onColor(CCObject*) {
         auto* picker=ColorPickPopup::create(color);
@@ -264,6 +309,7 @@ class CirclesPopup final : public Popup {
         });
         picker->show();
     }
+    void onStyle(CCObject*) {modernStyle=!modernStyle;refresh();}
     void onTempo(CCObject*) {speed=(speed+1)%names.size();refresh();}
     void onApply(CCObject*) {
         auto* ed=editor->m_editorLayer;
@@ -271,32 +317,36 @@ class CirclesPopup final : public Popup {
         Plan plan;
         auto error=plan.read(ed,editor->getSelectedObjects());
         constexpr std::array steps{.18f,.105f,.07f};
-        if(error.empty())error=plan.draw({color.r,color.g,color.b},steps[speed]);
+        if(error.empty())error=plan.draw({color.r,color.g,color.b},steps[speed],modernStyle);
         if(error.empty() && !plan.paste(ed))error="Could not insert the effect.";
         if(!error.empty()){Notification::create(error,NotificationIcon::Warning)->show();return;}
         Mod::get()->setSavedValue("rgb",(color.r<<16)|(color.g<<8)|color.b);
         Mod::get()->setSavedValue("tempo",speed);
+        Mod::get()->setSavedValue("modern-style",modernStyle);
         onClose(nullptr);
         Notification::create("Nine Circles added - playtest to see the pulse",NotificationIcon::Success)->show();
     }
     bool initWithEditor(EditorUI* ui) {
-        if(!Popup::init(245,145,"GJ_square05.png"))return false;
+        if(!Popup::init(284,152,"GJ_square05.png"))return false;
         editor=ui;setTitle("Nine Circles");
         int rgb=Mod::get()->getSavedValue<int>("rgb",0xff9b26);
         color={static_cast<GLubyte>(rgb>>16),static_cast<GLubyte>(rgb>>8),static_cast<GLubyte>(rgb)};
         speed=std::clamp(Mod::get()->getSavedValue<int>("tempo",1),0,2);
+        modernStyle=Mod::get()->getSavedValue<bool>("modern-style",false);
         auto button=[&](char const* label,float x,float y,SEL_MenuHandler action) {
             auto* s=ButtonSprite::create(label,65,0,.55f,true);
             auto* item=CCMenuItemSpriteExtra::create(s,this,action);
             item->setPosition({x,y});m_buttonMenu->addChild(item);return s;
         };
-        button("Color",69,76,menu_selector(CirclesPopup::onColor));
-        tempo=button("Classic",176,76,menu_selector(CirclesPopup::onTempo));
-        hex=CCLabelBMFont::create("","bigFont.fnt");
-        hex->setScale(.34f);hex->setPosition({69,99});m_mainLayer->addChild(hex);
-        auto* label=CCLabelBMFont::create("Pulse speed","bigFont.fnt");
-        label->setScale(.34f);label->setPosition({176,99});m_mainLayer->addChild(label);
-        button("Apply",122.5f,32,menu_selector(CirclesPopup::onApply));refresh();
+        styleButton=button("Original",54,74,menu_selector(CirclesPopup::onStyle));
+        button("Color",142,74,menu_selector(CirclesPopup::onColor));
+        tempo=button("Classic",230,74,menu_selector(CirclesPopup::onTempo));
+        auto caption=[&](char const* text,float x) {
+            auto* label=CCLabelBMFont::create(text,"bigFont.fnt");
+            label->setScale(.34f);label->setPosition({x,99});m_mainLayer->addChild(label);return label;
+        };
+        caption("Style",54);hex=caption("",142);caption("Pulse speed",230);
+        button("Apply",142,32,menu_selector(CirclesPopup::onApply));refresh();
         return true;
     }
 public:
