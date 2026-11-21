@@ -1,4 +1,5 @@
 #include "../src/modern.hpp"
+#include "../src/hill-fill.hpp"
 #include "../src/trigger-record.hpp"
 #include <cassert>
 #include <map>
@@ -84,8 +85,61 @@ static void testModern() {
     }
 }
 
+static void testHillFill() {
+    using hills::Fill;
+    auto ridge=[](int height,float width,bool broken,bool ceiling=false) {
+        std::vector<Face> result;
+        for(int side:{-1,1})for(int i=0;i<height;++i) {
+            if(broken && ((side<0 && (i==3 || i==4)) || (side>0 && (i==2 || i==3))))continue;
+            Point p{417+side*(i+.5f)*width,285+(ceiling?-1:1)*(height-i-.5f)*30};
+            result.push_back({width==60?shallowFace:steepFace,p,{width,30},0,side>0,ceiling});
+        }
+        return result;
+    };
+    auto generate=[](auto source,Fill mode) {
+        std::vector<Face> fill;
+        std::reverse(source.begin(),source.end());
+        assert(hills::fill(source,mode,[&](Face f){fill.push_back(f);return true;}));
+        return fill;
+    };
+    for(float width:{30.f,60.f})for(bool ceiling:{false,true}) {
+        auto whole=ridge(5,width,false,ceiling);
+        auto body=generate(whole,Fill::Hills);
+        assert(body.size()==size_t(20*width/30));
+        for(auto f:body) {
+            assert(f.id==blockFace && f.size.width==30 && f.size.height==30);
+            float x=std::abs(f.center.x-417)+15;
+            float y=(ceiling?-1.f:1.f)*(f.center.y-285)+15;
+            assert(y>=30 && y<=150-x*30/width+.001f);
+        }
+        assert(generate(whole,Fill::Outline).empty());
+        assert(!hills::fill(whole,Fill::Hills,[](Face){return false;}));
+
+        auto split=ridge(6,width,true,ceiling);
+        auto fake=generate(split,Fill::FakePass);
+        assert(fake.size()==size_t(30*width/30+4));
+        int missing=0;
+        for(auto f:fake)if(f.id!=blockFace) {
+            ++missing;
+            assert(std::none_of(split.begin(),split.end(),[&](Face known){return near(f.center,known.center);}));
+        }
+        assert(missing==4);
+        assert(generate(split,Fill::Hills).empty());
+        split.erase(std::remove_if(split.begin(),split.end(),[](Face f){return f.flipX;}),split.end());
+        assert(generate(split,Fill::FakePass).empty());
+    }
+    auto bad=ridge(5,30,false);
+    for(auto& f:bad)if(f.flipX)f.center.x+=2;
+    assert(generate(bad,Fill::FakePass).empty());
+    auto floating=ridge(5,30,false);
+    auto second=floating;for(auto& f:second)f.center.x+=420;
+    floating.insert(floating.end(),second.begin(),second.end());
+    assert(generate(floating,Fill::FakePass).size()==40);
+}
+
 int main() {
     testModern();
+    testHillFill();
     static_assert(isLightFace(266) && isLightFace(699) && isLightFace(700));
     static_assert(!isLightFace(693) && !isLightFace(3638));
     assert(slopeFace({30,30})==699 && slopeFace({60,30})==700);

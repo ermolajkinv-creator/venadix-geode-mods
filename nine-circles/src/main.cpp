@@ -1,4 +1,5 @@
 #include "modern.hpp"
+#include "hill-fill.hpp"
 #include "sequence.hpp"
 #include "trigger-record.hpp"
 #include <Geode/Geode.hpp>
@@ -13,7 +14,7 @@
 using namespace geode::prelude;
 
 namespace {
-constexpr int backingOrder=870, bandOrder=871;
+constexpr int backingOrder=870, bandOrder=871, fillOffset=-10;
 constexpr int square=3638, wedge=693, tooth=3628;
 using circles::Point;
 using circles::Face;
@@ -73,6 +74,7 @@ struct Source {
     int mask,layer,layer2;
     Face face;
     std::string groups;
+    bool paint=true,interior=false;
 
     void includeIn(circles::Bounds& bounds) const {
         bounds.include(face.point(-.5f,-.5f));
@@ -88,12 +90,22 @@ std::string memberships(GameObject* obj) {
     return fmt::format("{}",fmt::join(ids,"."));
 }
 
-auto markerKey(GameObject* o,int mask,Size size) {
-    auto p=o->getPosition();
-    int angle=int(std::lround(std::remainder(o->getRotation(),360.f)*10));
-    return std::tuple{mask,o->m_editorLayer,o->m_editorLayer2,std::llround(p.x*10),std::llround(p.y*10),
-                      std::lround(size.width*10),std::lround(size.height*10),(angle+3600)%3600,
-                      o->isFlipX(),o->isFlipY(),memberships(o)};
+using Surface=std::tuple<int,int,std::string>;
+Surface surface(Source const& s) {return {s.layer,s.layer2,s.groups};}
+
+auto markerKey(Source const& s) {
+    // The same square or triangle can be represented by several rotations/flips.
+    // Match its vertices in saved level coordinates, including old 1.2 backings.
+    std::array<std::pair<long long,long long>,4> vertices{};
+    size_t count=0;
+    auto vertex=[&](float u,float v) {
+        auto p=s.face.point(u,v);
+        vertices[count++]={std::llround(p.x*10.),std::llround(p.y*10.)};
+    };
+    vertex(-.5f,-.5f);vertex(.5f,-.5f);vertex(s.mask==tooth?0.f:.5f,.5f);
+    if(s.mask==square)vertex(-.5f,.5f);
+    std::sort(vertices.begin(),vertices.begin()+count);
+    return std::tuple{surface(s),s.mask,vertices};
 }
 
 struct Plan {
@@ -102,11 +114,11 @@ struct Plan {
     circles::Circuit circuit{};
     std::vector<std::string> records;
 
-    std::string read(LevelEditorLayer* ed,CCArray* selection) {
+    std::string read(LevelEditorLayer* ed,CCArray* selection,circles::hills::Fill fill=circles::hills::Fill::Hills) {
         auto* world=ed->getAllObjects();
         if(!world || !selection || !selection->count())return "Select blocks, slopes, spikes or Nine Circles pieces.";
-        using Key=decltype(markerKey(nullptr,0,{}));
-        std::set<Key> marked;
+        using Key=decltype(markerKey(std::declval<Source const&>()));
+        std::set<Key> marked,selected;
         std::unordered_set<GameObject*> live;
         std::bitset<1000> used;
         auto reserve=[&](int id){if(id>0 && id<1000)used.set(id);};
@@ -120,17 +132,20 @@ struct Plan {
                 reserve(e->m_copyColorID);
                 if(o->m_objectID==1006 && e->m_pulseTargetType==0)reserve(e->m_targetGroupID);
             }
-            if(o->getObjectZLayer()==ZLayer::T3 && o->m_zOrder==backingOrder &&
+            if(o->getObjectZLayer()==ZLayer::T3 && (o->m_zOrder==backingOrder || o->m_zOrder==backingOrder+fillOffset) &&
                (o->m_objectID==square || o->m_objectID==wedge || o->m_objectID==tooth)) {
                 auto s=sprite(o->m_objectID);
-                marked.insert(markerKey(o,o->m_objectID,{s.width*std::abs(o->m_scaleX),s.height*std::abs(o->m_scaleY)}));
+                auto p=filePoint(o,ed);
+                if(p)marked.insert(markerKey({o->m_objectID,o->m_editorLayer,o->m_editorLayer2,
+                    {o->m_objectID,*p,{s.width*std::abs(o->m_scaleX),s.height*std::abs(o->m_scaleY)},
+                     o->getRotation(),o->isFlipX(),o->isFlipY()},memberships(o)}));
             }
         }
         bool covered=false;
         std::vector<GameObject*> targets;
         for(auto* o:CCArrayExt<GameObject*>(selection)) {
             if(!o || !live.erase(o))continue;
-            if(circles::isLightFace(o->m_objectID) && o->getObjectZLayer()==ZLayer::T3 && o->m_zOrder==bandOrder) {
+            if(circles::isLightFace(o->m_objectID) && o->getObjectZLayer()==ZLayer::T3 && (o->m_zOrder==bandOrder || o->m_zOrder==bandOrder+fillOffset)) {
                 covered=true;
                 continue;
             }
@@ -146,7 +161,6 @@ struct Plan {
             if(!point || !std::isfinite(size.width) || !std::isfinite(size.height) ||
                !std::isfinite(o->getRotation()))return "Could not read the selected geometry.";
             if(size.width<.02f || size.height<.02f)continue;
-            if(!marked.insert(markerKey(o,mask,size)).second){covered=true;continue;}
             int id=o->m_objectID;
             if(!circles::isLightFace(id)) {
                 if(mask==square)id=circles::blockFace;
@@ -157,10 +171,32 @@ struct Plan {
                 }
             }
             Source src{mask,o->m_editorLayer,o->m_editorLayer2,{id,*point,size,o->getRotation(),o->isFlipX(),o->isFlipY()},memberships(o)};
+            auto key=markerKey(src);
+            if(!selected.insert(key).second)continue;
+            src.paint=!marked.contains(key);
             src.includeIn(bounds);
             sources.push_back(std::move(src));
         }
         if(sources.empty())return covered?"Already decorated. Undo to change this effect.":"Select blocks, slopes, spikes or Nine Circles pieces.";
+
+        if(fill!=circles::hills::Fill::Outline) {
+            std::map<Surface,std::vector<Face>> ramps;
+            for(auto const& s:sources)if(s.mask==wedge)ramps[surface(s)].push_back(s.face);
+            for(auto const& [layers,faces]:ramps) {
+                auto const& [layer,layer2,groups]=layers;
+                bool fits=circles::hills::fill(faces,fill,[&](Face f) {
+                    Source added{f.id==circles::blockFace?square:wedge,layer,layer2,f,groups,true,true};
+                    auto key=markerKey(added);
+                    if(!selected.insert(key).second)return true;
+                    added.paint=!marked.contains(key);
+                    sources.push_back(std::move(added));
+                    return selected.size()<=40000;
+                });
+                if(!fits)return "This hill is too large. Apply the effect in smaller sections.";
+            }
+        }
+        if(std::none_of(sources.begin(),sources.end(),[](Source const& s){return s.paint;}))
+            return "Already decorated. Undo to change this effect.";
 
         // The level's saved color table includes channels set up by the creator
         // even when no object currently uses them, including copy-color sources.
@@ -192,7 +228,7 @@ struct Plan {
 
     void art(Source const& s,Face const& f,Size spriteSize,int channel,int order,std::string_view hsv={}) {
         auto str=fmt::format("1,{},2,{:.4f},3,{:.4f},6,{:.3f},20,{},61,{},24,{},25,{},21,{},22,{},128,{:.5f},129,{:.5f},64,1,67,1",
-            f.id,f.center.x,f.center.y,f.angle,s.layer,s.layer2,int(ZLayer::T3),order,channel,channel,
+            f.id,f.center.x,f.center.y,f.angle,s.layer,s.layer2,int(ZLayer::T3),order+(s.interior?fillOffset:0),channel,channel,
             f.size.width/spriteSize.width,f.size.height/spriteSize.height);
         if(!hsv.empty())str+=fmt::format(",41,1,42,1,43,{0},44,{0}",hsv);
         if(f.flipX)str+=",4,1";
@@ -200,9 +236,6 @@ struct Plan {
         if(!s.groups.empty())str+=",57,"+s.groups;
         records.push_back(str+";");
     }
-
-    using Surface=std::tuple<int,int,std::string>;
-    static Surface surface(Source const& s) {return {s.layer,s.layer2,s.groups};}
 
     std::string draw(circles::RGB color,float step,bool modernStyle=false) {
         std::map<int,Size> sprites;
@@ -222,6 +255,7 @@ struct Plan {
         }
         constexpr std::string_view graphite="0a0.75a0.29a0a0", soft="0a0.78a0.70a0a0";
         for(auto const& s:sources) {
+            if(!s.paint)continue;
             auto backing=s.face;
             backing.id=s.mask;
             art(s,backing,sprites.at(s.mask),1010,backingOrder);
@@ -292,6 +326,8 @@ class CirclesPopup final : public Popup {
     ccColor3B color{};
     int speed=1;
     bool modernStyle=false;
+    circles::hills::Fill fill=circles::hills::Fill::Hills;
+    ButtonSprite* fillButton=nullptr;
     ButtonSprite* styleButton=nullptr;
     CCLabelBMFont* hex=nullptr;
     ButtonSprite* tempo=nullptr;
@@ -300,6 +336,8 @@ class CirclesPopup final : public Popup {
         hex->setString(fmt::format("#{:02X}{:02X}{:02X}",color.r,color.g,color.b).c_str());
         hex->setColor(color);
         tempo->setString(names[speed]);
+        constexpr std::array fillNames{"Hills","Fake pass","Outline"};
+        fillButton->setString(fillNames[static_cast<int>(fill)]);
         styleButton->setString(modernStyle?"Modern":"Original");
     }
     void onColor(CCObject*) {
@@ -310,12 +348,13 @@ class CirclesPopup final : public Popup {
         picker->show();
     }
     void onStyle(CCObject*) {modernStyle=!modernStyle;refresh();}
+    void onFill(CCObject*) {fill=static_cast<circles::hills::Fill>((static_cast<int>(fill)+1)%3);refresh();}
     void onTempo(CCObject*) {speed=(speed+1)%names.size();refresh();}
     void onApply(CCObject*) {
         auto* ed=editor->m_editorLayer;
         if(!ed || ed->m_playbackMode!=PlaybackMode::Not)return;
         Plan plan;
-        auto error=plan.read(ed,editor->getSelectedObjects());
+        auto error=plan.read(ed,editor->getSelectedObjects(),fill);
         constexpr std::array steps{.18f,.105f,.07f};
         if(error.empty())error=plan.draw({color.r,color.g,color.b},steps[speed],modernStyle);
         if(error.empty() && !plan.paste(ed))error="Could not insert the effect.";
@@ -323,30 +362,34 @@ class CirclesPopup final : public Popup {
         Mod::get()->setSavedValue("rgb",(color.r<<16)|(color.g<<8)|color.b);
         Mod::get()->setSavedValue("tempo",speed);
         Mod::get()->setSavedValue("modern-style",modernStyle);
+        Mod::get()->setSavedValue("hill-fill",static_cast<int>(fill));
         onClose(nullptr);
         Notification::create("Nine Circles added - playtest to see the pulse",NotificationIcon::Success)->show();
     }
     bool initWithEditor(EditorUI* ui) {
-        if(!Popup::init(284,152,"GJ_square05.png"))return false;
+        if(!Popup::init(284,185,"GJ_square05.png"))return false;
         editor=ui;setTitle("Nine Circles");
         int rgb=Mod::get()->getSavedValue<int>("rgb",0xff9b26);
         color={static_cast<GLubyte>(rgb>>16),static_cast<GLubyte>(rgb>>8),static_cast<GLubyte>(rgb)};
         speed=std::clamp(Mod::get()->getSavedValue<int>("tempo",1),0,2);
         modernStyle=Mod::get()->getSavedValue<bool>("modern-style",false);
+        fill=static_cast<circles::hills::Fill>(std::clamp(Mod::get()->getSavedValue<int>("hill-fill",0),0,2));
         auto button=[&](char const* label,float x,float y,SEL_MenuHandler action) {
             auto* s=ButtonSprite::create(label,65,0,.55f,true);
             auto* item=CCMenuItemSpriteExtra::create(s,this,action);
             item->setPosition({x,y});m_buttonMenu->addChild(item);return s;
         };
-        styleButton=button("Original",54,74,menu_selector(CirclesPopup::onStyle));
-        button("Color",142,74,menu_selector(CirclesPopup::onColor));
-        tempo=button("Classic",230,74,menu_selector(CirclesPopup::onTempo));
-        auto caption=[&](char const* text,float x) {
+        styleButton=button("Original",54,109,menu_selector(CirclesPopup::onStyle));
+        button("Color",142,109,menu_selector(CirclesPopup::onColor));
+        tempo=button("Classic",230,109,menu_selector(CirclesPopup::onTempo));
+        auto caption=[&](char const* text,float x,float y=135) {
             auto* label=CCLabelBMFont::create(text,"bigFont.fnt");
-            label->setScale(.34f);label->setPosition({x,99});m_mainLayer->addChild(label);return label;
+            label->setScale(.34f);label->setPosition({x,y});m_mainLayer->addChild(label);return label;
         };
         caption("Style",54);hex=caption("",142);caption("Pulse speed",230);
-        button("Apply",142,32,menu_selector(CirclesPopup::onApply));refresh();
+        caption("Fill",93,71);
+        fillButton=button("Hills",163,71,menu_selector(CirclesPopup::onFill));
+        button("Apply",142,30,menu_selector(CirclesPopup::onApply));refresh();
         return true;
     }
 public:
