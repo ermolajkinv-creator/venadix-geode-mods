@@ -145,25 +145,39 @@ inline std::optional<Face> rail(Polygon const& p,Edge const& e,Span span,float i
 
 struct Pose {float sx,sy,angle;bool flipX;};
 
+struct RibbonGuide {
+    float left,right,startY,endY;
+    int inward;
+    float inset;
+    bool sideways=false;
+
+    float height(float x) const {return std::lerp(startY,endY,(x-left)/(right-left));}
+    Face world(Face f) const {
+        if(sideways){f.center={-f.center.y,f.center.x};f.angle-=90.f;}
+        return f;
+    }
+};
+inline constexpr float ribbonPitch=28.f;
+inline constexpr auto plainRibbons=[](Polygon const&,RibbonGuide,float,float){return true;};
+
 // Draw parallel stripes in one vertical slab. Heights at the two x limits
 // describe the guide. The same row and filament always use the same channels.
-template<class Emit>
-bool ribbonSlab(Polygon const& slice,int triangle,float x0,float x1,float a,float b,
-                int inward,float inset,Emit& emit) {
+template<class Emit,class Accent>
+bool ribbonSlab(Polygon const& slice,int triangle,RibbonGuide guide,Emit& emit,Accent& accents) {
+    auto [x0,x1,a,b,inward,inset,sideways]=guide;
     if(slice.size()<3 || x1-x0<.001f)return true;
     float area=0;
     for(size_t i=2;i<slice.size();++i)area+=geometry::cross(slice[0],slice[i-1],slice[i]);
     if(area<.0001f)return true;
     float low=std::numeric_limits<float>::max(),high=-low;
     for(auto p:slice) {
-        float guide=std::lerp(a,b,(p.x-x0)/(x1-x0));
-        float depth=(p.y-guide)*inward-inset;
+        float depth=(p.y-guide.height(p.x))*inward-inset;
         low=std::min(low,depth);high=std::max(high,depth);
     }
-    constexpr float pitch=28;
+    constexpr float pitch=ribbonPitch;
     auto bottom=static_cast<long long>(std::floor((low-9.f)/pitch));
     auto top=static_cast<long long>(std::ceil(high/pitch));
-    if(top-bottom>80000)return false;
+    if(top-bottom>80000 || !accents(slice,guide,low,high))return false;
     for(auto row=bottom;row<=top;++row)for(int filament:{0,1}) {
         float depth=inset+float(row*pitch)+(filament?7.2f:0.f),width=filament?1.15f:4.7f;
         float y=inward>0?depth:-depth-width;
@@ -172,15 +186,15 @@ bool ribbonSlab(Polygon const& slice,int triangle,float x0,float x1,float a,floa
         for(size_t i=2;i<patch.size();++i) {
             for(auto [c,pose]:geometry::trianglePieces<Pose>(patch[0],patch[i-1],patch[i],Size{1,1})) {
                 if(pose.sx<.018f || pose.sy<.018f)continue;
-                if(!emit(Face{triangle,c,{pose.sx,pose.sy},pose.angle,pose.flipX,false},phase,filament!=0))return false;
+                if(!emit(guide.world({triangle,c,{pose.sx,pose.sy},pose.angle,pose.flipX,false}),phase,filament!=0))return false;
             }
         }
     }
     return true;
 }
 
-template<class Emit>
-bool ribbons(Polygon const& hull,int triangle,Emit emit) {
+template<class Emit,class Accent=decltype(plainRibbons)>
+bool ribbons(Polygon const& hull,int triangle,Emit emit,Accent accents=plainRibbons) {
     Bounds bounds;
     for(auto p:hull)bounds.include(p);
     constexpr float fold=75;
@@ -192,7 +206,7 @@ bool ribbons(Polygon const& hull,int triangle,Emit emit) {
         float sign=lane%2==0?1.f:-1.f;
         auto crest=[&](float x){return (sign<0?45.f:0.f)+sign*.6f*(x-float(lane*fold));};
         auto slice=geometry::clip(hull,{{x0,bounds.bottom},{x1,bounds.bottom},{x1,bounds.top},{x0,bounds.top}});
-        if(!ribbonSlab(slice,triangle,x0,x1,crest(x0),crest(x1),1,0,emit))return false;
+        if(!ribbonSlab(slice,triangle,{x0,x1,crest(x0),crest(x1),1,0},emit,accents))return false;
     }
     return true;
 }

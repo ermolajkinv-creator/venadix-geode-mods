@@ -45,8 +45,8 @@ namespace {
                 {1,6,2}, {5,0,0}, "0fc01ef702aaf8c1f06084f57814f9c7f9d1f757dd9e17bc60973bef26741a79", false, {187,149,255}},
         Package{"venadix.image-importer", "Image Importer", "Turn PNG and JPEG images into objects",
                 {1,2,0}, {5,0,0}, "c7cb601f89d397951c87faa2b9935293d24a23146d94b273864246d053ffb50b", true, {111,205,246}},
-        Package{"venadix.nine-circles", "Nine Circles", "Pulsing bands, star maps, circuits and prisms",
-                {1,6,0}, {5,0,0}, "aebba10229e09c4e40d4a49ac3e60562a3242a9203666c88e9b368e1a858459c", true, {255,174,66}},
+        Package{"venadix.nine-circles", "Nine Circles", "Classic pulses and accented Modern ribbons",
+                {1,6,1}, {5,0,0}, "548ae33742ea762a7f6a8bdd8b996bb2c29c8db9bd37f860b2936445b8930bdd", true, {255,174,66}},
         Package{"venadix.background-maker", "Background Maker", "Generate mountains, city skylines and planets",
                 {1,1,0}, {5,0,0}, "0bd4077f721dd6d81f10b375f6e0e1bde1368f71b32b05c419678f6d1687fa6d", true, {139,211,225}}
     };

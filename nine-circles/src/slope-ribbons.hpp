@@ -50,9 +50,9 @@ public:
     }
     bool active() const {return !guides.empty();}
 
-    template<class Emit>
-    bool draw(Polygon const& hull,int triangle,Emit emit) const {
-        if(!active())return ribbons(hull,triangle,emit);
+    template<class Emit,class Accent=decltype(plainRibbons)>
+    bool draw(Polygon const& hull,int triangle,Emit emit,Accent accents=plainRibbons) const {
+        if(!active())return ribbons(hull,triangle,emit,accents);
         Polygon poly; Bounds box;
         for(auto p:hull){p=local(p);poly.push_back(p);box.include(p);}
         auto first=std::lower_bound(guides.begin(),guides.end(),box.left,
@@ -66,10 +66,6 @@ public:
             if(it->b.x<box.right)cuts.push_back(it->b.x);
         }
         std::sort(cuts.begin(),cuts.end());
-        auto world=[&](Face f,int phase,bool filament) {
-            if(sideways()){f.center={-f.center.y,f.center.x};f.angle-=90.f;}
-            return emit(f,phase,filament);
-        };
         for(size_t i=1;i<cuts.size();++i) {
             float a=cuts[i-1],b=cuts[i],mid=(a+b)*.5f;
             if(b-a<.001f)continue;
@@ -103,7 +99,7 @@ public:
                     region=geometry::clip(slab,g->upper?Polygon{{a,l},{b,r},{b,top},{a,top}}:
                                                         Polygon{{a,bottom},{b,bottom},{b,r},{a,l}});
                 }
-                if(!ribbonSlab(region,triangle,a,b,g->at(a),g->at(b),g->upper?-1:1,3.f,world))return false;
+                if(!ribbonSlab(region,triangle,{a,b,g->at(a),g->at(b),g->upper?-1:1,3.f,sideways()},emit,accents))return false;
             }
         }
         return true;

@@ -12,7 +12,7 @@ namespace circles::motifs {
 using geometry::Polygon;
 enum class Tone { Shadow, Mid, Light };
 constexpr int panel=3638, triangle=693;
-constexpr float pitchX=40.f,pitchY=32.f;
+constexpr float spacing=56.f;
 
 // Adjacent source tiles sample the same field, including its color phases.
 inline uint32_t seed(int64_t column,int64_t row) {
@@ -20,17 +20,14 @@ inline uint32_t seed(int64_t column,int64_t row) {
     value^=value>>16;value*=0x7feb352du;return value^(value>>15);
 }
 
-inline Point starPosition(uint32_t bits) {
-    return {13.f+float(bits%15),11.f+float((bits>>9)%11)};
-}
-
+// The origin sits in the gap between two Modern ribbon pairs. Horizontal
+// offsets follow the guide's slope; vertical offsets point into the structure.
 struct Field {
     Point origin{};
-    float scale=1;
+    float rise=0,scale=1;
+    int inward=1;
 
-    // Put the main motif inside a small, standalone ramp or spike, including
-    // after rotation. A connected run always uses the shared level grid.
-    static Field forSingle(Polygon const& hull,Style style) {
+    static std::optional<Field> forSingle(Polygon const& hull) {
         Bounds bounds;Point center{};
         for(auto p:hull){bounds.include(p);center=center+p;}
         if(bounds.right-bounds.left>60.1f || bounds.top-bounds.bottom>60.1f)return {};
@@ -41,9 +38,7 @@ struct Field {
             float length=std::hypot(b.x-a.x,b.y-a.y);
             if(length>.001f)radius=std::min(radius,geometry::cross(a,b,center)/length);
         }
-        float scale=std::clamp(radius/12.f,.002f,1.f);
-        Point focus=style==Style::Stars?starPosition(0):Point{20,16};
-        return {center+focus*(-scale),scale};
+        return Field{center,0,std::clamp(radius/11.f,.002f,1.f),1};
     }
 };
 
@@ -53,7 +48,9 @@ class Brush {
     Field field;
     Emit& emit;
     bool fits=true;
-    Point world(Point p) const {return field.origin+p*field.scale;}
+    Point world(Point p) const {
+        return field.origin+Point{p.x,p.x*field.rise+p.y*field.inward}*field.scale;
+    }
     bool inside(Point p) const {
         for(size_t i=0;i<hull.size();++i)if(geometry::cross(hull[i],hull[(i+1)%hull.size()],p)<0)return false;
         return true;
@@ -95,85 +92,62 @@ public:
     }
 };
 
-template<class B>
-void stars(B& brush,Point origin,int64_t col,int64_t row,uint32_t bits,int phase) {
-    auto star=origin+starPosition(bits);
-    // Broken chains of unequal lengths link the large stars. Satellite stars
-    // sit off the chain and twinkle one or two phases apart.
-    if((bits&7)!=5) {
-        auto next=origin+Point{pitchX,0}+starPosition(seed(col+1,row));
-        brush.bar(star,next,.68f,phase,Tone::Mid);
-    }
-    float radius=3.8f+.6f*((bits>>12)%5);
-    brush.diamond(star,radius*1.10f,radius*.20f,phase,Tone::Light);
-    brush.diamond(star,radius*.23f,radius*1.35f,phase,Tone::Light);
-    brush.diamond(star,radius*.40f,radius*.40f,phase,Tone::Light);
-    Point satellite=origin+Point{(bits&2)?7.f:33.f,25.f+float((bits>>4)%4)};
-    if(bits%3==0)brush.bar(star,satellite,.48f,(phase+1)%4,Tone::Shadow);
-    brush.diamond(satellite,1.6f,2.2f,(phase+1)%4,Tone::Light);
-    brush.diamond(origin+Point{7.f+float(bits%23),4.f},.85f,.85f,(phase+2)%4,Tone::Mid);
-}
-
-template<class B>
-void circuit(B& brush,Point origin,uint32_t bits,int phase) {
-    float bend=(bits&1)?6.f:-6.f;
-    auto point=[&](float x,float y){return origin+Point{x,y};};
-    // Return both tracks to their bus height at each cell boundary.
-    for(int lane:{0,1}) {
-        float y=lane?24.f:9.f,step=lane?-bend:bend;
-        int channel=(phase+lane)%4;
-        auto a=point(0,y),b=point(7,y),c=point(13,y+step),d=point(26,y+step),e=point(32,y);
-        auto width=lane?1.05f:1.8f;
-        auto tone=lane?Tone::Mid:Tone::Light;
-        brush.bar(a,b,width,channel,tone);brush.bar(b,c,width,channel,tone);
-        brush.bar(c,d,width,channel,tone);brush.bar(d,e,width,channel,tone);
-        brush.bar(e,point(pitchX,y),width,channel,tone);
-    }
-    auto pin=point(20,9+bend);
-    brush.bar(pin,point(20,16),1.1f,phase,Tone::Mid);
-    brush.bar(point(17,16),point(23,16),6.f,(phase+1)%4,Tone::Light);
-    brush.bar(point(18.5f,16),point(21.5f,16),3.f,phase,Tone::Shadow);
-    brush.bar(point(4,4),point(9,4),1.f,(phase+2)%4,Tone::Mid);
-}
-
-template<class B>
-void prism(B& brush,Point origin,uint32_t bits,int phase) {
-    float shift=float(bits%7)-3.f;
-    auto apex=origin+Point{20+shift,30},base=origin+Point{20-shift*.5f,2};
-    auto left=origin+Point{2,14+shift},right=origin+Point{38,17-shift};
-    auto seam=origin+Point{21+shift,19};
-    brush.facet(left,base,seam,(phase+3)%4,Tone::Shadow);
-    brush.facet(base,right,seam,(phase+2)%4,Tone::Mid);
-    brush.facet(right,apex,seam,(phase+1)%4,Tone::Light);
-    brush.facet(apex,left,seam,phase,Tone::Mid);
-    brush.bar(left,apex,.85f,phase,Tone::Light);
-    brush.bar(apex,seam,.55f,(phase+1)%4,Tone::Light);
-}
-
 template<class Emit>
-bool draw(Style style,Polygon const& hull,Field field,Emit emit) {
-    Bounds b;
-    for(auto p:hull)b.include({(p.x-field.origin.x)/field.scale,(p.y-field.origin.y)/field.scale});
-    if(!std::isfinite(b.left) || !std::isfinite(b.right) || !std::isfinite(b.top) || !std::isfinite(b.bottom))return false;
-    auto column=[](float x){return int64_t(std::floor(double(x)/pitchX));};
-    auto row=[](float y){return int64_t(std::floor(double(y)/pitchY));};
-    // Stars in the preceding column can send a connector into this one.
-    double nx=(double(b.right)-b.left)/pitchX+2,ny=(double(b.top)-b.bottom)/pitchY+2;
-    if(nx*ny>80000 || std::max({std::abs(b.left),std::abs(b.right),std::abs(b.top),std::abs(b.bottom)})>1.e12f)return false;
+bool accent(Style style,Polygon const& hull,Field field,uint32_t bits,int phase,Emit emit) {
     Brush brush(hull,field,emit);
-    for(auto y=row(b.bottom);y<=row(b.top);++y) {
-        float stagger=(y%2!=0 && style!=Style::Circuit)?pitchX*.5f:0.f;
-        for(auto x=column(b.left-stagger)-(style==Style::Stars);x<=column(b.right-stagger);++x) {
-            Point origin{float(x*pitchX)+stagger,float(y*pitchY)};
-            uint32_t bits=seed(x,y);
-            int phase=int((uint32_t(x)+2*uint32_t(y))%4);
-            switch(style) {
-                case Style::Stars:stars(brush,origin,x,y,bits,phase);break;
-                case Style::Circuit:circuit(brush,origin,bits,phase);break;
-                case Style::Prism:prism(brush,origin,bits,phase);break;
-                default:return false;
-            }
-            if(!brush.good())return false;
+    int next=(phase+1)%4;
+    switch(style) {
+        case Style::Stars: {
+            float arm=3.2f+.4f*(bits%4);
+            brush.diamond({0,0},arm,1.f,phase,Tone::Light);
+            brush.diamond({0,0},.85f,arm*1.22f,phase,Tone::Light);
+            if((bits&3)!=1)brush.diamond({7.f,2.f},1.15f,1.65f,next,Tone::Mid);
+            break;
+        }
+        case Style::Circuit:
+            brush.bar({-10,-2.5f},{-5,-2.5f},1.f,phase,Tone::Mid);
+            brush.bar({-5,-2.5f},{-2.5f,0},1.f,phase,Tone::Mid);
+            brush.bar({-2.5f,0},{0,0},1.f,phase,Tone::Mid);
+            // Hollow pad: the dark center shows the underlying Modern panel.
+            for(float y:{-1.9f,1.9f})brush.bar({-.4f,y},{4.4f,y},.8f,next,Tone::Light);
+            for(float x:{0.f,4.f})brush.bar({x,-1.9f},{x,1.9f},.8f,next,Tone::Light);
+            brush.bar({6.5f,0},{9.5f,0},1.05f,phase,Tone::Mid);
+            break;
+        case Style::Prism: {
+            float tip=3.7f+float(bits%3)*.45f;
+            Point left{-7,0},right{7,0},top{1.5f,tip},bottom{-1.5f,-tip},seam{1,0};
+            brush.facet(left,bottom,seam,phase,Tone::Shadow);
+            brush.facet(bottom,right,seam,next,Tone::Mid);
+            brush.facet(right,top,seam,next,Tone::Light);
+            brush.facet(top,left,seam,phase,Tone::Mid);
+            brush.bar(left,top,.55f,phase,Tone::Light);
+            break;
+        }
+        default:break;
+    }
+    return brush.good();
+}
+
+// Use the very same guide and row phase as the stripes. The horizontal lattice
+// is anchored in level coordinates so an accent can straddle two source tiles.
+template<class Emit>
+bool betweenRibbons(Style style,Polygon const& slice,modern::RibbonGuide guide,float low,float high,Emit emit) {
+    constexpr float pitch=modern::ribbonPitch,depth=17.f,margin=10.8f;
+    auto first=static_cast<int64_t>(std::ceil((low-depth-6.f)/pitch));
+    auto last=static_cast<int64_t>(std::floor((high-depth+6.f)/pitch));
+    if(first>last)return true;
+    if((last-first+1)*((double(guide.right)-guide.left+2*margin)/spacing+1)>80000)return false;
+    auto world=[&](Face f,int phase,Tone tone){return emit(guide.world(f),phase,tone);};
+    float rise=(guide.endY-guide.startY)/(guide.right-guide.left);
+    for(auto row=first;row<=last;++row) {
+        float offset=(row%2==0?.28f:.78f)*spacing;
+        auto left=static_cast<int64_t>(std::ceil((guide.left-margin-offset)/spacing));
+        auto right=static_cast<int64_t>(std::floor((guide.right+margin-offset)/spacing));
+        for(auto col=left;col<=right;++col) {
+            float x=float(col*double(spacing)+offset);
+            float y=guide.height(x)+guide.inward*(guide.inset+row*pitch+depth);
+            int phase=int((row%4+4)%4);
+            if(!accent(style,slice,{{x,y},rise,1,guide.inward},seed(col,row),phase,world))return false;
         }
     }
     return true;

@@ -251,13 +251,13 @@ struct Plan {
         std::vector<circles::classic::Frame> classicFrames;
         std::vector<size_t> ribbonOwner;
         std::map<size_t,circles::modern::SlopeProfile> profiles;
-        std::vector<circles::motifs::Field> motifFields;
+        std::vector<std::optional<circles::motifs::Field>> badges;
         if(style!=Style::Classic) {
             auto glow=sprite(circles::modern::glowSprite);
             if(glow.width<=0 || glow.height<=0)return "Missing the inward glow sprite.";
             sprites.emplace(circles::modern::glowSprite,glow);
-            if(style==Style::Modern)ribbonOwner.resize(sources.size());
-            else motifFields.resize(sources.size());
+            ribbonOwner.resize(sources.size());
+            if(style!=Style::Modern)badges.resize(sources.size());
         } else classicFrames.resize(sources.size());
 
         std::map<Surface,std::vector<size_t>> surfaces;
@@ -278,8 +278,7 @@ struct Plan {
                 std::vector<size_t> count(hulls.size());
                 for(auto owner:component)++count[owner];
                 for(size_t j=0;j<indices.size();++j)if(count[component[j]]==1)
-                    motifFields[indices[j]]=circles::motifs::Field::forSingle(hulls[j],style);
-                continue;
+                    badges[indices[j]]=circles::motifs::Field::forSingle(hulls[j]);
             }
             for(size_t j=0;j<indices.size();++j) {
                 auto i=indices[j],owner=indices[component[j]];
@@ -307,37 +306,37 @@ struct Plan {
                 });
                 if(!fits)return "This selection makes over 80,000 decorations. Apply in sections.";
             } else {
-                int rimPhase=0;
-                if(style==Style::Modern) {
-                    auto profile=profiles.find(ribbonOwner[i]);
-                    bool followsSlope=profile!=profiles.end() && profile->second.active();
-                    rimPhase=followsSlope?0:circles::phaseAt(s.face.center);
-                    if(followsSlope) {
-                        // A seamless dark panel lets the parallel lines carry across the fill tiles.
-                        art(s,backing,sprites.at(s.mask),circuit.channels[0],bandOrder,"0a0.75a0.14a0a0");
-                    } else {
-                        circles::faces(s.face,s.mask==tooth,[&](Face const& f) {
-                            art(s,f,sprites.at(f.id),circuit.channels[rimPhase],bandOrder,graphite);
-                        });
-                    }
-                    auto ribbon=[&](Face const& f,int phase,bool filament) {
-                        art(s,f,sprites.at(wedge),circuit.channels[phase],bandOrder+1,filament?soft:std::string_view{});
-                        return records.size()<=80000;
-                    };
-                    bool fits=followsSlope?profile->second.draw(hull,wedge,ribbon):circles::modern::ribbons(hull,wedge,ribbon);
-                    if(!fits)return "This selection makes over 80,000 decorations. Apply in sections.";
+                auto profile=profiles.find(ribbonOwner[i]);
+                bool followsSlope=profile!=profiles.end() && profile->second.active();
+                int rimPhase=followsSlope?0:circles::phaseAt(s.face.center);
+                if(followsSlope) {
+                    // A seamless dark panel lets the parallel lines carry across the fill tiles.
+                    art(s,backing,sprites.at(s.mask),circuit.channels[0],bandOrder,"0a0.75a0.14a0a0");
                 } else {
-                    art(s,backing,sprites.at(s.mask),circuit.channels[0],bandOrder,"0a0.65a0.20a0a0");
-                    bool fits=circles::motifs::draw(style,hull,motifFields[i],[&](Face const& f,int phase,circles::motifs::Tone tone) {
-                        constexpr std::array<std::string_view,3> shades{"0a0.86a0.28a0a0","0a0.83a0.66a0a0",""};
-                        art(s,f,sprites.at(f.id),circuit.channels[phase],bandOrder+1,shades[static_cast<int>(tone)]);
-                        return records.size()<=80000;
+                    circles::faces(s.face,s.mask==tooth,[&](Face const& f) {
+                        art(s,f,sprites.at(f.id),circuit.channels[rimPhase],bandOrder,graphite);
                     });
-                    if(!fits)return "This selection makes over 80,000 decorations. Apply in sections.";
                 }
+                auto ribbon=[&](Face const& f,int phase,bool filament) {
+                    art(s,f,sprites.at(wedge),circuit.channels[phase],bandOrder+1,filament?soft:std::string_view{});
+                    return records.size()<=80000;
+                };
+                auto detail=[&](Face const& f,int phase,circles::motifs::Tone tone) {
+                    constexpr std::array<std::string_view,3> shades{"0a0.85a0.32a0a0","0a0.75a0.72a0a0","0a0.60a0.94a0a0"};
+                    art(s,f,sprites.at(f.id),circuit.channels[phase],bandOrder+1,shades[static_cast<int>(tone)]);
+                    return records.size()<=80000;
+                };
+                bool single=style!=Style::Modern && badges[i].has_value();
+                if(single && !circles::motifs::accent(style,hull,*badges[i],0,rimPhase,detail))
+                    return "This selection makes over 80,000 decorations. Apply in sections.";
+                auto accents=[&](geometry::Polygon const& slice,circles::modern::RibbonGuide guide,float low,float high) {
+                    return style==Style::Modern || single || circles::motifs::betweenRibbons(style,slice,guide,low,high,detail);
+                };
+                bool fits=followsSlope?profile->second.draw(hull,wedge,ribbon,accents):circles::modern::ribbons(hull,wedge,ribbon,accents);
+                if(!fits)return "This selection makes over 80,000 decorations. Apply in sections.";
                 int channel=circuit.channels[rimPhase];
                 auto const& border=borders.at(surface(s));
-                float depth=std::min({style==Style::Modern?3.8f:2.f,s.face.size.width*.12f,s.face.size.height*.12f});
+                float depth=std::min({3.8f,s.face.size.width*.12f,s.face.size.height*.12f});
                 for(size_t i=0;i<hull.size();++i) {
                     auto e=circles::modern::edge(hull[i],hull[(i+1)%hull.size()]);
                     border.exposed(e,[&](circles::modern::Span span) {
@@ -348,7 +347,7 @@ struct Plan {
                         strip(circles::modern::glowSprite,span,0,depth,2,channel);
                         strip(square,span,0,depth*.23f,3,channel);
                         // A short inset contact leaves breathing room along the rim.
-                        if(style==Style::Modern && span.hi-span.lo>=20 && depth>1.f) {
+                        if(span.hi-span.lo>=20 && depth>1.f) {
                             float length=span.hi-span.lo;
                             auto start=span.lo+length*(circles::phaseAt(e.at(span.lo,0))%2?.62f:.17f);
                             strip(square,{start,start+std::min(7.f,length*.20f)},depth*.87f,

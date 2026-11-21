@@ -89,34 +89,53 @@ static void testModern() {
 
 static void testMotifs() {
     using geometry::Polygon;
-    auto measure=[](Style style,Polygon const& hull,motifs::Field field) {
+    auto corners=[](Face f) {
+        assert(f.id==motifs::triangle || f.id==motifs::panel);
+        f.id=f.id==motifs::panel?blockFace:steepFace;
+        return modern::outline(f,false);
+    };
+    auto measure=[&](Style style,Polygon const& hull,bool sideways=false) {
         std::array<double,12> ink{};
-        assert(motifs::draw(style,hull,field,[&](Face f,int phase,motifs::Tone tone){
-            assert(phase>=0 && phase<4 && (f.id==motifs::triangle || f.id==motifs::panel));
-            f.id=f.id==motifs::panel?blockFace:steepFace;
-            auto corners=modern::outline(f,false);
-            for(auto p:corners)for(size_t i=0;i<hull.size();++i)
-                assert(geometry::cross(hull[i],hull[(i+1)%hull.size()],p)>-.015f);
-            double area=f.size.width*f.size.height*(f.id==blockFace?1.:.5);
-            ink[phase*3+static_cast<int>(tone)]+=area;
+        modern::RibbonGuide guide{-35,85,12,52,-1,3,sideways};
+        auto accent=[&](Face f,int phase,motifs::Tone tone) {
+            assert(phase>=0 && phase<4);
+            for(auto p:corners(f)) {
+                if(sideways)p={p.y,-p.x};
+                for(size_t i=0;i<hull.size();++i)
+                    assert(geometry::cross(hull[i],hull[(i+1)%hull.size()],p)>-.015f);
+                float depth=std::fmod(guide.height(p.x)-p.y-guide.inset,modern::ribbonPitch);
+                if(depth<0)depth+=modern::ribbonPitch;
+                assert(depth>8.35f && depth<modern::ribbonPitch);
+            }
+            ink[phase*3+static_cast<int>(tone)]+=double(f.size.width)*f.size.height*(f.id==motifs::panel?1.:.5);
             return true;
-        }));
+        };
+        assert(motifs::betweenRibbons(style,hull,guide,-140,140,accent));
         return ink;
     };
-    // A diagonal through a star, track or facet must preserve its ink and pulse
-    // phase on both sides, even when the source tiles are visited separately.
-    Polygon block{{-35,-28},{85,-28},{85,62},{-35,62}};
+    Polygon block{{-35,-55},{85,-55},{85,83},{-35,83}};
     Polygon a{block[0],block[1],block[2]},b{block[0],block[2],block[3]};
     for(auto style:{Style::Stars,Style::Circuit,Style::Prism}) {
-        auto whole=measure(style,block,{}),left=measure(style,a,{}),right=measure(style,b,{});
+        auto whole=measure(style,block),left=measure(style,a),right=measure(style,b);
+        assert(whole==measure(style,block,true));
         for(size_t key=0;key<whole.size();++key)assert(std::abs(whole[key]-left[key]-right[key])<.18);
         for(int phase=0;phase<4;++phase)assert(whole[3*phase+2]>0);
-        assert(!motifs::draw(style,block,{},[](Face,int,motifs::Tone){return false;}));
+        double area=(block[1].x-block[0].x)*(block[2].y-block[1].y);
+        assert(std::accumulate(whole.begin(),whole.end(),0.)<area*.08);
+        assert(!motifs::betweenRibbons(style,block,{-35,85,12,52,-1,3},-140,140,[](Face,int,motifs::Tone){return false;}));
         for(bool spike:{false,true})for(int angle:{0,37,90,180})for(bool mirror:{false,true}) {
             Face f{shallowFace,{-28,60},{30,15},float(angle),mirror,true};
             auto hull=modern::outline(f,spike);
-            auto ink=measure(style,hull,motifs::Field::forSingle(hull,style));
-            assert(ink[2]+ink[5]+ink[8]+ink[11]>1);
+            auto field=motifs::Field::forSingle(hull);
+            assert(field);
+            bool painted=false;
+            assert(motifs::accent(style,hull,*field,0,2,[&](Face detail,int,motifs::Tone tone){
+                for(auto p:corners(detail))for(size_t i=0;i<hull.size();++i)
+                    assert(geometry::cross(hull[i],hull[(i+1)%hull.size()],p)>-.015f);
+                painted|=tone==motifs::Tone::Light;
+                return true;
+            }));
+            assert(painted);
         }
     }
 }
