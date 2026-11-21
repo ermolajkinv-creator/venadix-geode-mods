@@ -18,3 +18,5 @@
 У каждого из семи проектов с исходниками свои `mod.json` и `CMakeLists.txt`. Библиотека `structure-library` используется декоратором и тулкитом. Клонируй репозиторий целиком, чтобы сохранить относительные пути. [Настройка Geode SDK и сборка](auto-decorator/README.md#сборка)
 
 При отправке изменений в `main` GitHub Actions проверяет пакеты каталога и запускает тесты генератора монстров и импорта изображений. [Запуски проверок](https://github.com/ermolajkinv-creator/venadix-geode-mods/actions)
+
+Чтобы подготовить релиз, обнови готовый установщик в `packages/` и пакеты каталога в `venadix-installer/packages/`. Во вкладке **Actions** запусти **Prepare private Geode release** на ветке `main`. После проверки пакетов в **Releases** появится черновик с восемью файлами.
