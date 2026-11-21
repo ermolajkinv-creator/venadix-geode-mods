@@ -21,3 +21,7 @@ jobs:
         run: |
           g++ -std=c++23 -O2 image-importer/src/image.cpp image-importer/tests/plan.cpp -o "$RUNNER_TEMP/image-plan-test"
           "$RUNNER_TEMP/image-plan-test"
+      - name: Test Nine Circles geometry and pulse sequence
+        run: |
+          g++ -std=c++23 -O2 -Istructure-library nine-circles/tests/pattern.cpp -o "$RUNNER_TEMP/nine-circles-test"
+          "$RUNNER_TEMP/nine-circles-test"

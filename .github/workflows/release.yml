@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify installer and catalog
         run: python3 tools/check_packages.py packages/venadix.installer.geode
-      - name: Upload all eight packages to a private draft
+      - name: Upload all Geode packages to a private draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

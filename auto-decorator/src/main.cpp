@@ -1360,29 +1360,7 @@ namespace {
     };
 
     auto trianglePieces(CCPoint a, CCPoint b, CCPoint c, CCSize triangle) {
-        auto length = [](CCPoint p, CCPoint q) { return std::hypot(p.x-q.x,p.y-q.y); };
-        float ab = length(a,b), bc = length(b,c), ca = length(c,a);
-        // Keep right triangles as one native object. Split all others at the
-        // altitude of their longest edge, so both right triangles fit inside.
-        auto right = [](float l, float m, float n) { return std::abs(l*l+m*m-n*n) <= .00002f*n*n; };
-        if (right(bc,ca,ab)) { std::swap(b,c); }
-        else if (!right(ab,bc,ca) && !right(ca,ab,bc)) {
-            if (bc >= ab && bc >= ca) { auto p=a; a=b; b=c; c=p; }
-            else if (ca >= ab) { auto p=b; b=a; a=c; c=p; }
-        }
-        if ((b.x-a.x)*(c.y-a.y) < (b.y-a.y)*(c.x-a.x)) std::swap(a,b);
-        float len = length(a,b);
-        if (len < .001f) return std::array<std::pair<CCPoint,FacetIndex::Pose>,2>{};
-        CCPoint dir{(b.x-a.x)/len,(b.y-a.y)/len};
-        CCPoint normal{-dir.y,dir.x};
-        float height = (c.x-a.x)*normal.x + (c.y-a.y)*normal.y;
-        float foot = std::clamp((c.x-a.x)*dir.x + (c.y-a.y)*dir.y,0.f,len);
-        float angle = std::atan2(-dir.y,dir.x)*180.f/std::numbers::pi_v<float>;
-        using Piece = std::pair<CCPoint,FacetIndex::Pose>;
-        return std::array{
-            Piece{a+dir*(foot*.5f)+normal*(height*.5f),{foot/triangle.width,height/triangle.height,angle,false}},
-            Piece{a+dir*((foot+len)*.5f)+normal*(height*.5f),{(len-foot)/triangle.width,height/triangle.height,angle,true}}
-        };
+        return geometry::trianglePieces<FacetIndex::Pose>(a,b,c,triangle);
     }
 
     // All marks are non-solid native sprites. Use their complete poses so concentric
@@ -2109,10 +2087,11 @@ namespace {
         char const* error = "The editor could not insert all decorations";
 
         using ZoneKey=std::tuple<int64_t,int,int>;
-        struct Zone { int group=0; float floor=0; };
+        struct Zone { int group=0; float floor=0, firstX=0; };
         std::map<ZoneKey,Zone> zones;
         std::map<ZoneKey,int> savedZones;
         std::set<int> existingPulses;
+        std::set<std::pair<int,int>> alphaSteps;
         std::multimap<PositionKey,Membership> savedLamps;
         gd::unordered_set<int> reserved;
         std::map<ZoneKey,Zone>::iterator nextZone;
@@ -2133,9 +2112,10 @@ namespace {
             auto pos=savedPosition(source,editor);
             if(!pos)return; // decorateBlock reports the coordinate error before committing.
             auto key=zoneAt(source,pos->x);
-            auto [it,inserted]=zones.try_emplace(key,Zone{0,pos->y});
+            auto [it,inserted]=zones.try_emplace(key,Zone{0,pos->y,pos->x});
             auto& zone=it->second;
             zone.floor=std::min(zone.floor,pos->y);
+            zone.firstX=std::min(zone.firstX,pos->x);
             if(zone.group)return;
             if(auto prev=savedZones.find(key);prev!=savedZones.end()){zone.group=prev->second;return;}
             // Recover the private group from a saved lamp even if a trigger was moved or deleted.
@@ -2161,11 +2141,27 @@ namespace {
                 }
             }
             reserved.insert(zone.group);
-            if(!existingPulses.insert(zone.group).second)return true;
             auto [sector,l,m]=key;
-            // 1006 is an X-position RGB Pulse targeting a group. Its fade-out restores the lamp.
-            auto record=fmt::format("1,1006,2,{:.4f},3,{:.4f},6,0,20,{},24,{},25,{},61,{},7,255,8,250,9,243,45,0.08,46,0.12,47,0.45,48,0,51,{},52,1;",
-                                    float(sector)*90.f+1.f,std::max(0.f,zone.floor-36.f),l,int(ZLayer::T3),theme.pulseOrder(),m,zone.group);
+            float y=std::max(0.f,zone.floor-36.f);
+            float arrival=std::max(1.f,zone.firstX);
+            std::string record;
+            if (existingPulses.insert(zone.group).second) {
+                fmt::format_to(std::back_inserter(record),
+                    "1,1006,2,{:.4f},3,{:.4f},36,1,20,{},24,{},25,{},61,{},7,255,8,250,9,243,45,0.04,46,0.12,47,0.45,48,0,51,{},52,1;",
+                    arrival,y,l,int(ZLayer::T3),theme.pulseOrder(),m,zone.group);
+            }
+            // A group RGB pulse changes color, not visibility. Give each light an
+            // explicit off -> on -> fade envelope, also when repairing older levels.
+            auto alpha=[&](int step,float x,float opacity,float seconds) {
+                int order=theme.pulseOrder()+100+20*step;
+                if (!alphaSteps.emplace(zone.group,order).second) return;
+                fmt::format_to(std::back_inserter(record),
+                    "1,1007,2,{:.4f},3,{:.4f},36,1,20,{},24,{},25,{},61,{},10,{},35,{},51,{};",
+                    x,y-3.f*(step+1),l,int(ZLayer::T3),order,m,seconds,opacity,zone.group);
+            };
+            alpha(0,-30.f,0.f,0.f);
+            alpha(1,arrival,1.f,0.f);
+            alpha(2,arrival+18.f,0.f,.42f);
             return queue(record);
         }
 
@@ -2185,7 +2181,8 @@ namespace {
             std::sort(groups.ids.begin(),groups.ids.end());
             ids=groups.serialize();brush.groupList=ids;brush.groupKey=groups.signature();
             auto p=passageLamp(g,ramp,spike,trim);
-            // Both sprites are independent of the source's colors and gameplay.
+            // A bright core also upgrades lamps from the old, permanently dim pair.
+            brush.dot(p,.17f*unit,theme.glow,6);
             brush.sprite(haloID,lightSprites.halo,p,.68f*unit,.68f*unit,0,relief::material(theme.style).body,7);
             brush.sprite(flareID,lightSprites.flare,p,.38f*unit,.38f*unit,0,relief::material(theme.style).plane,8);
         }
@@ -2202,14 +2199,16 @@ namespace {
                 if(triggerDeco && object->m_objectID==flareID && object->m_zOrder==theme.effectOrder()+8)
                     savedLamps.emplace(positionKey(object,object->getPosition()),std::move(groups));
             }
-            if(triggerDeco && object->m_objectID==pulseID) {
+            if (triggerDeco && onDecorationLayer && object->m_objectID==1007) {
+                auto* alpha=static_cast<EffectGameObject*>(object);
+                alphaSteps.emplace(alpha->m_targetGroupID,object->m_zOrder);
+            }
+            if(triggerDeco && onDecorationLayer && object->m_zOrder==theme.pulseOrder() && object->m_objectID==pulseID) {
                 auto* pulse=static_cast<EffectGameObject*>(object);
                 if(pulse->m_pulseTargetType==1 && pulse->m_targetGroupID>0) {
                     existingPulses.insert(pulse->m_targetGroupID);
-                    if(onDecorationLayer && pulse->m_zOrder==theme.pulseOrder()) {
-                        if(auto pos=savedPosition(object,editor))
-                            savedZones.try_emplace(zoneAt(object,pos->x),pulse->m_targetGroupID);
-                    }
+                    if(auto pos=savedPosition(object,editor))
+                        savedZones.try_emplace(zoneAt(object,pos->x),pulse->m_targetGroupID);
                 }
             }
             if (theme.realistic()) {

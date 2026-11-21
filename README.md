@@ -6,6 +6,7 @@
 | --- | --- |
 | [Venadix Installer](venadix-installer/about.md) | Устанавливает и обновляет моды из встроенного офлайн-каталога |
 | [Auto Decorator](auto-decorator/README.md) | Оформляет выделенные блоки, слоупы, шипы, зубчатые гряды, пилы, орбы и порталы |
+| [Venadix Nine Circles](nine-circles/about.md) | Рисует на структуре бегущие полосы с выбранным цветом и темпом пульса. [Анимированный пример](nine-circles/docs/preview.gif) |
 | [Clubstep Monster Maker](clubstep-monster-maker/about.md) | Создаёт монстров из галереи и генерирует новые варианты. Для оформления использует Auto Decorator |
 | [Editor Collab Rooms](collab-rooms/about.md) | Синхронизирует редакторы двух игроков по коду комнаты |
 | [Image Importer](image-importer/about.md) | Превращает PNG и JPEG в объекты уровня |
@@ -15,8 +16,8 @@
 
 ## Разработка
 
-У каждого из семи проектов с исходниками свои `mod.json` и `CMakeLists.txt`. Библиотека `structure-library` используется декоратором и тулкитом. Клонируй репозиторий целиком, чтобы сохранить относительные пути. [Настройка Geode SDK и сборка](auto-decorator/README.md#сборка)
+У каждого из восьми проектов с исходниками свои `mod.json` и `CMakeLists.txt`. Библиотека `structure-library` используется декоратором и тулкитом. Клонируй репозиторий целиком, чтобы сохранить относительные пути. [Настройка Geode SDK и сборка](auto-decorator/README.md#сборка)
 
-При отправке изменений в `main` GitHub Actions проверяет пакеты каталога и запускает тесты генератора монстров и импорта изображений. [Запуски проверок](https://github.com/ermolajkinv-creator/venadix-geode-mods/actions)
+При отправке изменений в `main` GitHub Actions проверяет пакеты каталога и запускает тесты генератора монстров, импорта изображений и эффекта Nine Circles. [Запуски проверок](https://github.com/ermolajkinv-creator/venadix-geode-mods/actions)
 
-Чтобы подготовить релиз, обнови готовый установщик в `packages/` и пакеты каталога в `venadix-installer/packages/`. Во вкладке **Actions** запусти **Prepare private Geode release** на ветке `main`. После проверки пакетов в **Releases** появится черновик с восемью файлами.
+Чтобы подготовить релиз, обнови готовый установщик в `packages/` и пакеты каталога в `venadix-installer/packages/`. Во вкладке **Actions** запусти **Prepare private Geode release** на ветке `main`. После проверки пакетов в **Releases** появится черновик с девятью файлами.

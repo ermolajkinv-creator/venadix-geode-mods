@@ -1,6 +1,7 @@
 #pragma once
 
 #include "styles.hpp"
+#include "polygon.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -11,33 +12,10 @@
 // Art is drawn on a unit tile. Clip it to the inset silhouette before decomposing it
 // into Geometry Dash's native right-triangle decorations.
 namespace relief {
-    struct Point { float x, y; };
-    using Polygon = std::vector<Point>;
-
-    inline float cross(Point a, Point b, Point p) {
-        return (b.x-a.x)*(p.y-a.y) - (b.y-a.y)*(p.x-a.x);
-    }
-
-    inline Polygon clip(Polygon subject, Polygon const& outline) {
-        for (size_t i = 0; i < outline.size() && !subject.empty(); ++i) {
-            auto a = outline[i], b = outline[(i+1) % outline.size()];
-            Polygon result;
-            auto prev = subject.back();
-            float d = cross(a,b,prev);
-            for (auto p : subject) {
-                float next = cross(a,b,p);
-                if ((d < 0) != (next < 0)) {
-                    float t = d/(d-next);
-                    result.push_back({prev.x+(p.x-prev.x)*t, prev.y+(p.y-prev.y)*t});
-                }
-                if (next >= 0) result.push_back(p);
-                prev = p;
-                d = next;
-            }
-            subject = std::move(result);
-        }
-        return subject;
-    }
+    using geometry::Point;
+    using geometry::Polygon;
+    using geometry::cross;
+    using geometry::clip;
 
     struct Stone {
         std::string_view body, plane, cut;
