@@ -366,6 +366,12 @@ struct Plan {
 };
 
 class CirclesPopup final : public Popup {
+    struct Preset { char const* name; ccColor3B color; };
+    static constexpr std::array<Preset,8> presets{{
+        {"Inferno",{255,58,19}}, {"Amber",{255,155,38}}, {"Lime",{158,245,52}},
+        {"Ice",{54,223,255}}, {"Cobalt",{75,116,255}}, {"Violet",{176,98,255}},
+        {"Pink",{255,78,161}}, {"White",{255,255,255}}
+    }};
     Ref<EditorUI> editor;
     ccColor3B color{};
     int speed=1;
@@ -373,16 +379,28 @@ class CirclesPopup final : public Popup {
     circles::hills::Fill fill=circles::hills::Fill::Hills;
     ButtonSprite* fillButton=nullptr;
     ButtonSprite* styleButton=nullptr;
-    CCLabelBMFont* hex=nullptr;
+    CCLabelBMFont* colorLabel=nullptr;
+    CCLayerColor* colorPreview=nullptr;
+    std::array<CCLayerColor*,presets.size()> swatches{};
     ButtonSprite* tempo=nullptr;
     static constexpr std::array names{"Slow","Classic","Fast"};
     void refresh() {
-        hex->setString(fmt::format("#{:02X}{:02X}{:02X}",color.r,color.g,color.b).c_str());
-        hex->setColor(color);
+        char const* name="Custom";
+        for(size_t i=0;i<presets.size();++i) {
+            bool selected=ccc3BEqual(color,presets[i].color);
+            swatches[i]->setColor(selected?ccWHITE:ccc3(48,46,58));
+            if(selected)name=presets[i].name;
+        }
+        colorPreview->setColor(color);
+        colorLabel->setString(fmt::format("{}   #{:02X}{:02X}{:02X}",name,color.r,color.g,color.b).c_str());
         tempo->setString(names[speed]);
         constexpr std::array fillNames{"Hills","Fake pass","Outline"};
         fillButton->setString(fillNames[static_cast<int>(fill)]);
         styleButton->setString(modernStyle?"Modern":"Classic");
+    }
+    void onPreset(CCObject* sender) {
+        color=presets[static_cast<CCNode*>(sender)->getTag()].color;
+        refresh();
     }
     void onColor(CCObject*) {
         auto* picker=ColorPickPopup::create(color);
@@ -410,7 +428,7 @@ class CirclesPopup final : public Popup {
         Notification::create("Nine Circles added - playtest to see the pulse",NotificationIcon::Success)->show();
     }
     bool initWithEditor(EditorUI* ui) {
-        if(!Popup::init(284,185,"GJ_square05.png"))return false;
+        if(!Popup::init(304,222,"GJ_square05.png"))return false;
         editor=ui;setTitle("Nine Circles");
         modernStyle=Mod::get()->getSavedValue<bool>("modern-style",false);
         int rgb=Mod::get()->getSavedValue<int>("rgb",modernStyle?0xff9b26:0xff3a13);
@@ -422,17 +440,34 @@ class CirclesPopup final : public Popup {
             auto* item=CCMenuItemSpriteExtra::create(s,this,action);
             item->setPosition({x,y});m_buttonMenu->addChild(item);return s;
         };
-        styleButton=button("Classic",54,109,menu_selector(CirclesPopup::onStyle));
-        button("Color",142,109,menu_selector(CirclesPopup::onColor));
-        tempo=button("Classic",230,109,menu_selector(CirclesPopup::onTempo));
-        auto caption=[&](char const* text,float x,float y=135) {
+        auto caption=[&](char const* text,float x,float y) {
             auto* label=CCLabelBMFont::create(text,"bigFont.fnt");
             label->setScale(.34f);label->setPosition({x,y});m_mainLayer->addChild(label);return label;
         };
-        caption("Style",54);hex=caption("",142);caption("Pulse speed",230);
-        caption("Fill",93,71);
-        fillButton=button("Hills",163,71,menu_selector(CirclesPopup::onFill));
-        button("Apply",142,30,menu_selector(CirclesPopup::onApply));refresh();
+        caption("Style",54,174);caption("Fill",152,174);caption("Pulse speed",250,174);
+        styleButton=button("Classic",54,150,menu_selector(CirclesPopup::onStyle));
+        fillButton=button("Hills",152,150,menu_selector(CirclesPopup::onFill));
+        tempo=button("Classic",250,150,menu_selector(CirclesPopup::onTempo));
+
+        auto* frame=CCLayerColor::create({195,192,204,255},20,20);
+        frame->setPosition({20,96});m_mainLayer->addChild(frame);
+        colorPreview=CCLayerColor::create({255,255,255,255},16,16);
+        colorPreview->setPosition({2,2});frame->addChild(colorPreview);
+        colorLabel=caption("",49,106);
+        colorLabel->setAnchorPoint({0,.5f});
+        button("Custom",250,106,menu_selector(CirclesPopup::onColor));
+
+        for(size_t i=0;i<presets.size();++i) {
+            auto* swatch=CCLayerColor::create({48,46,58,255},30,28);
+            swatch->ignoreAnchorPointForPosition(false);
+            auto c=presets[i].color;
+            auto* chip=CCLayerColor::create({c.r,c.g,c.b,255},24,22);
+            chip->setPosition({3,3});swatch->addChild(chip);
+            auto* item=CCMenuItemSpriteExtra::create(swatch,this,menu_selector(CirclesPopup::onPreset));
+            item->setTag(static_cast<int>(i));item->setPosition({33.f+34.f*i,71});
+            m_buttonMenu->addChild(item);swatches[i]=swatch;
+        }
+        button("Apply",152,29,menu_selector(CirclesPopup::onApply));refresh();
         return true;
     }
 public:
