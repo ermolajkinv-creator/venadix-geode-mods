@@ -46,7 +46,7 @@ namespace {
         Package{"venadix.image-importer", "Image Importer", "Turn PNG and JPEG images into objects",
                 {1,2,0}, {5,0,0}, "c7cb601f89d397951c87faa2b9935293d24a23146d94b273864246d053ffb50b", true, {111,205,246}},
         Package{"venadix.nine-circles", "Nine Circles", "Outline and glow with editable edge opacity",
-                {1,7,1}, {5,0,0}, "0c5f0eacf1f1692621f9710a326ec33304b2fd6ce08c60de9cd586480ab4a738", true, {255,174,66}},
+                {1,7,2}, {5,0,0}, "4d77ff3962ba6e3cb8340c315ac09c49d91c71965c8cb769e975fcc31aabd42a", true, {255,174,66}},
         Package{"venadix.background-maker", "Background Maker", "Generate mountains, city skylines and planets",
                 {1,1,0}, {5,0,0}, "0bd4077f721dd6d81f10b375f6e0e1bde1368f71b32b05c419678f6d1687fa6d", true, {139,211,225}}
     };

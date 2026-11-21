@@ -33,7 +33,7 @@ namespace circles {
         std::ostringstream out;
         out.imbue(std::locale::classic());
         out<<"1,1007,2,0,3,"<<std::fixed<<std::setprecision(4)<<y
-           <<",36,1,20,"<<layer<<",61,"<<layer2<<",51,"<<group<<",10,0,35,0.40;";
+           <<",36,1,20,"<<layer<<",61,"<<layer2<<",51,"<<group<<",10,0,35,0.55;";
         return out.str();
     }
 
