@@ -1,0 +1,9 @@
+/.codex-attachments/
+/library-files/
+/scratch/
+/shared/
+__pycache__/
+*.py[cod]
+/build*/
+/*/build*/
+.DS_Store

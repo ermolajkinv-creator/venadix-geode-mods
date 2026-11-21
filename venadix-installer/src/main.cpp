@@ -1,0 +1,336 @@
+#include "store.hpp"
+
+#include <Geode/Geode.hpp>
+#include <Geode/modify/MenuLayer.hpp>
+#include <Geode/loader/Dirs.hpp>
+#include <Geode/ui/BasedButtonSprite.hpp>
+#include <Geode/ui/Popup.hpp>
+#include <Geode/utils/file.hpp>
+#include <Geode/utils/general.hpp>
+#include <array>
+#include <set>
+
+using namespace geode::prelude;
+namespace fs = std::filesystem;
+
+namespace {
+    struct Package {
+        char const* id;
+        char const* title;
+        char const* description;
+        VersionInfo version;
+        VersionInfo loader;
+        char const* sha256;
+        bool arm32;
+        ccColor3B color;
+    };
+
+    const std::array packages{
+        Package{"editortools.auto-decorator", "Auto Decorator", "17 styles including snowy city Depressed",
+                {1,21,0}, {5,0,0}, "be2b513ad26b9f97cc83675c7045a5a72f5a918eef902538bb0eefecc01a2f02",
+                false, {151, 240, 104}},
+        Package{"offline.editor-collab", "Editor Collab", "Code rooms and offline level snapshots",
+                {1,0,0}, {5,9,0}, "793e964c5172ea35cbbc550a5c2ead3dedc640958f86377214be179ab9261932",
+                true, {96, 207, 244}},
+        Package{"venadix.collab-rooms", "Editor Collab Rooms", "Edit together and follow your partner",
+                {1,2,0}, {5,0,0}, "2d211f568867448733344924298a1161f409263439849b732cb33fad93bd2169",
+                true, {96, 207, 244}},
+        Package{"venadix.toolkit", "Venadix Toolkit", "Structure presets, camera and selection tools",
+                {1,1,1}, {5,0,0}, "5452fc9b3f8b04bca9d610e7fc7bccc5dcb4ccbb827d5cfccbc77d02513b2984",
+                true, {245, 185, 100}},
+        Package{"venadix.ruler", "Venadix Ruler", "Selection size, center distance and gaps",
+                {1,0,1}, {5,0,0}, "2e47ebd6a12246b3b2aee14eb38f6cdd6795d9490c064ae0a96a04c643dc7bf4",
+                true, {124, 230, 207}},
+        Package{"venadix.clubstep-monster-maker", "Clubstep Monster Maker", "Monster clusters with Auto Decorator",
+                {1,6,2}, {5,0,0}, "0fc01ef702aaf8c1f06084f57814f9c7f9d1f757dd9e17bc60973bef26741a79", false, {187,149,255}},
+        Package{"venadix.image-importer", "Image Importer", "Turn PNG and JPEG images into objects",
+                {1,2,0}, {5,0,0}, "c7cb601f89d397951c87faa2b9935293d24a23146d94b273864246d053ffb50b", true, {111,205,246}}
+    };
+    constexpr size_t count = packages.size();
+    constexpr std::array<size_t, 6> catalogPackages{0, 1, 3, 4, 5, 6};
+    constexpr size_t rows = catalogPackages.size();
+
+    struct Match {
+        fs::path path;
+        VersionInfo version;
+        bool conflict = false;
+    };
+    struct Inventory {
+        std::array<Match, count> disk;
+        bool readable = false;
+    };
+
+    Inventory scan() {
+        Inventory result;
+        std::error_code ec;
+        auto const directory = dirs::getModsDir();
+        // Geode already indexed other running mods. Only inspect unknown filenames and catalog packages.
+        std::set<fs::path> unrelated;
+        for (auto* mod : Loader::get()->getAllMods()) {
+            if (std::none_of(packages.begin(),packages.end(),[&](auto const& p){return mod->getID()==p.id;}))
+                unrelated.insert(mod->getPackagePath());
+        }
+        for (fs::directory_iterator it(directory, ec), end; !ec && it != end; it.increment(ec)) {
+            auto const path = it->path();
+            if (path.extension() != ".geode" || unrelated.contains(path)) continue;
+            auto status = it->symlink_status(ec);
+            if (ec) break;
+            if (!fs::is_regular_file(status) && !fs::is_symlink(status)) continue;
+            auto meta = ModMetadata::createFromGeodeFile(path);
+            for (size_t i = 0; i < count; ++i) {
+                if (meta.getID() != packages[i].id) continue;
+                auto& match = result.disk[i];
+                if (!match.path.empty() || meta.hasErrors() || fs::is_symlink(status)) match.conflict = true;
+                match.path = path;
+                match.version = meta.getVersion();
+            }
+        }
+        result.readable = !ec;
+        return result;
+    }
+
+    struct Action {
+        char const* text;
+        fs::path destination;
+        bool available() const { return !destination.empty(); }
+    };
+
+    Action actionFor(size_t i, Inventory const& inventory) {
+        auto const& p = packages[i];
+        auto const& disk = inventory.disk[i];
+        auto* loader = Loader::get();
+#ifdef GEODE_IS_ANDROID32
+        if (!p.arm32) return {"ARM64 only", {}};
+#endif
+#ifdef GEODE_IS_IOS
+        if (i == 1) return {"Windows / Android", {}};
+#endif
+        if (!loader->isModVersionSupported(p.loader))
+            return {i == 1 ? "Needs Geode 5.9+" : "Needs Geode 5.x", {}};
+        if (!inventory.readable) return {"Folder unavailable", {}};
+        if (disk.conflict) return {"Check mod files", {}};
+        auto* installed = loader->getInstalledMod(p.id);
+        if (installed && installed->getRequestedAction() != ModRequestedAction::None)
+            return {"Restart game", {}};
+        if (installed && (disk.path.empty() || installed->getPackagePath() != disk.path))
+            return {"Manage in Geode", {}};
+        if (!disk.path.empty()) {
+            if (disk.version > p.version) return {"Newer installed", {}};
+            if (disk.version == p.version) {
+                if (!installed || installed->getVersion() != p.version) return {"Restart game", {}};
+                if (!installed->isOrWillBeEnabled()) return {"Disabled in Geode", {}};
+                return {loader->isModLoaded(p.id) ? "Installed" : "Check in Geode", {}};
+            }
+            return {"Update", disk.path};
+        }
+        auto target = dirs::getModsDir() / (std::string(p.id) + ".geode");
+        std::error_code ec;
+        auto status = fs::symlink_status(target, ec);
+        if (status.type() != fs::file_type::not_found || (ec && ec != std::errc::no_such_file_or_directory))
+            return {"Filename in use", {}};
+        return {"Install", target};
+    }
+
+    std::string install(size_t i) {
+        auto const& p = packages[i];
+        auto before = scan();
+        auto planned = actionFor(i, before);
+        if (!planned.available()) return planned.text;
+
+        auto bundled = Mod::get()->getResourcesDir() / (std::string(p.id) + ".bundle");
+        return venadix::installVerified(bundled, planned.destination, p.sha256, [&](fs::path const& staged) -> std::string {
+            auto meta = ModMetadata::createFromGeodeFile(staged);
+            if (meta.hasErrors() || meta.getID() != p.id || meta.getVersion() != p.version)
+                return "The package manifest does not match the catalog.";
+            auto targetCheck = meta.checkTargetVersions();
+            if (!targetCheck) return targetCheck.unwrapErr();
+            auto now = scan();
+            auto action = actionFor(i, now);
+            if (!action.available() || action.destination != planned.destination ||
+                now.disk[i].version != before.disk[i].version || now.disk[i].path != before.disk[i].path)
+                return "The installed files changed. Open the catalog again.";
+            return {};
+        });
+    }
+
+    // The offline snapshot package ships only on Windows and Android with Geode 5.9+.
+    std::vector<size_t> group(size_t row) {
+        if (row == 4) return {0,5};
+        if (row != 1) return {catalogPackages[row]};
+#ifndef GEODE_IS_IOS
+        if (Loader::get()->isModVersionSupported(packages[1].loader)) return {2,1};
+#endif
+        return {2};
+    }
+
+    Action groupAction(size_t row, Inventory const& inventory) {
+        if (row == 4) {
+            auto dependency = actionFor(0, inventory);
+            auto maker = actionFor(5, inventory);
+            std::string_view makerState = maker.text;
+            if (!maker.available() && makerState != "Installed" && makerState != "Restart game" && makerState != "Newer installed")
+                return maker;
+            if (dependency.available()) {
+                return {maker.available() && inventory.disk[5].path.empty() ? "Install both" : "Update", dependency.destination};
+            }
+            std::string_view state = dependency.text;
+            auto* provider = Loader::get()->getInstalledMod(packages[0].id);
+            if (state == "Disabled in Geode" || (state == "Newer installed" && provider && !provider->isOrWillBeEnabled()))
+                return {"Enable Decorator", {}};
+            if (state != "Installed" && state != "Restart game" && state != "Newer installed") return dependency;
+            if (state == "Restart game" && !maker.available() && std::string_view(maker.text) == "Installed") return dependency;
+            return maker;
+        }
+        if (row != 1) return actionFor(catalogPackages[row], inventory);
+        Action next{"Installed",{}};
+        auto const members=group(row);
+        char const* inactive="Installed";
+        for(auto i:members) {
+            auto a=actionFor(i,inventory);
+            if(a.available()) {
+                if(!next.available()){
+                    next=a;
+                    if(i==2 && !inventory.disk[1].path.empty() && inventory.disk[2].path.empty())next.text="Add rooms";
+                }
+            } else {
+                auto const& disk=inventory.disk[i];
+                if(disk.conflict || !inventory.readable || disk.path.empty() || disk.version<packages[i].version) return a;
+                if(std::string_view(a.text)=="Restart game") inactive=a.text;
+                else if(std::string_view(inactive)=="Installed" && std::string_view(a.text)!="Installed")inactive=a.text;
+            }
+        }
+        return next.available()?next:Action{inactive,{}};
+    }
+
+    std::string installGroup(size_t row) {
+        auto planned=groupAction(row,scan());
+        if(!planned.available())return planned.text;
+        for(auto i:group(row)) {
+            if(!actionFor(i,scan()).available())continue;
+            auto error=install(i);
+            if(!error.empty())return std::string(packages[i].title)+": "+error;
+        }
+        return {};
+    }
+
+    class CatalogPopup final : public Popup {
+        std::array<CCMenuItemSpriteExtra*, rows> buttons{};
+        std::array<CCLabelBMFont*, rows> statuses{};
+        CCLabelBMFont* footer = nullptr;
+        static constexpr float width = 342.f, height = 288.f;
+
+        CCLabelBMFont* label(char const* text, float x, float y, float scale, ccColor3B color) {
+            auto* item = CCLabelBMFont::create(text, "bigFont.fnt");
+            item->setAnchorPoint({0, .5f});
+            item->setPosition({x, y});
+            item->setColor(color);
+            item->setScale(scale);
+            m_mainLayer->addChild(item, 2);
+            return item;
+        }
+
+        void refresh() {
+            auto inventory = scan();
+            bool pending = false;
+            for (size_t i = 0; i < rows; ++i) {
+                auto state = groupAction(i, inventory);
+                buttons[i]->setVisible(state.available());
+                buttons[i]->setEnabled(state.available());
+                if (state.available()) {
+                    static_cast<ButtonSprite*>(buttons[i]->getNormalImage())->setString(state.text);
+                }
+                bool const needsRestart = std::string_view(state.text) == "Restart game";
+                statuses[i]->setVisible(!state.available());
+                statuses[i]->setString(needsRestart ? "Restart needed" : state.text);
+                statuses[i]->limitLabelWidth(91.f, .40f, .24f);
+                pending |= needsRestart;
+            }
+            footer->setString(pending ? "Restart to apply your changes." : "Choose a mod to install.");
+            footer->limitLabelWidth(198.f, .37f, .25f);
+        }
+
+        bool initCatalog() {
+            if (!Popup::init(width, height, "GJ_square05.png")) return false;
+            setTitle("Venadix Installer", "goldFont.fnt", .75f, 20.f);
+            for (size_t i = 0; i < rows; ++i) {
+                auto const& p = packages[catalogPackages[i]];
+                float y = 236.f - i * 36.f;
+                auto* card = CCLayerColor::create({20, 27, 39, 216}, width - 32.f, 35.f);
+                card->ignoreAnchorPointForPosition(false);
+                card->setAnchorPoint({0,0});
+                card->setPosition({16.f, y - 17.5f});
+                m_mainLayer->addChild(card, 1);
+                auto* edge = CCLayerColor::create({p.color.r,p.color.g,p.color.b,255}, 2.f, 35.f);
+                card->addChild(edge);
+                label(p.title, 26.f, y + 9.f, .50f, {255,255,255});
+                auto detail = fmt::format("{}   |   Geode {}+", p.version.toNonVString(), p.loader.toNonVString());
+                if (i==1) detail = group(i).size()==2 ? "Rooms + Offline   |   Geode 5.9+" : "Rooms   |   Geode 5.0+";
+                label(detail.c_str(), 26.f, y - 2.f, .29f, p.color);
+                label(i==1 && group(i).size()==1 ? packages[2].description : p.description, 26.f, y - 11.5f, .31f, {194,204,215})->limitLabelWidth(196.f, .31f, .22f);
+                buttons[i] = CCMenuItemSpriteExtra::create(ButtonSprite::create("Install", 76, 0, .55f, true),
+                    this, menu_selector(CatalogPopup::onInstall));
+                buttons[i]->setTag(static_cast<int>(i));
+                buttons[i]->setID(std::string(p.id) + "-action");
+                buttons[i]->setScale(.86f);
+                buttons[i]->setPosition({277.f, y});
+                m_buttonMenu->addChild(buttons[i]);
+                statuses[i] = label("", 277.f, y, .40f, {194,204,215});
+                statuses[i]->setAnchorPoint({.5f,.5f});
+            }
+            footer = label("", 26.f, 22.f, .37f, {238,238,238});
+            auto* restart = CCMenuItemSpriteExtra::create(ButtonSprite::create("Restart GD", 92, 0, .55f, true),
+                this, menu_selector(CatalogPopup::onRestart));
+            restart->setID("restart-game-button");
+            restart->setScale(.86f);
+            restart->setPosition({277.f, 22.f});
+            m_buttonMenu->addChild(restart);
+            refresh();
+            return true;
+        }
+
+        void onInstall(CCObject* sender) {
+            auto const i = static_cast<size_t>(static_cast<CCNode*>(sender)->getTag());
+            if (i >= rows) return;
+            auto message = installGroup(i);
+            refresh();
+            if (!message.empty()) FLAlertLayer::create("Venadix Installer", message, "OK")->show();
+        }
+
+        void onRestart(CCObject* sender) {
+            static_cast<CCMenuItemSpriteExtra*>(sender)->setEnabled(false);
+            for (auto* button : buttons) button->setEnabled(false);
+            footer->setString("Restarting Geometry Dash...");
+            geode::utils::game::restart(true);
+        }
+    public:
+        static void open() {
+            auto* popup = new CatalogPopup;
+            if (popup->initCatalog()) { popup->autorelease(); popup->show(); }
+            else delete popup;
+        }
+    };
+}
+
+class $modify(VenadixMenu, MenuLayer) {
+    bool init() {
+        if (!MenuLayer::init()) return false;
+        auto* letter = CCLabelBMFont::create("V", "bigFont.fnt");
+        auto* icon = CircleButtonSprite::create(letter, CircleBaseColor::DarkAqua, CircleBaseSize::MediumAlt);
+        if (!icon) return true;
+        auto* button = CCMenuItemSpriteExtra::create(icon, this, menu_selector(VenadixMenu::onCatalog));
+        button->setID("catalog-button"_spr);
+        if (auto* bar = typeinfo_cast<CCMenu*>(getChildByID("bottom-menu"))) {
+            bar->addChild(button);
+            bar->updateLayout();
+        } else {
+            auto* menu = CCMenu::create();
+            menu->setID("catalog-menu"_spr);
+            menu->setPosition({CCDirector::get()->getWinSize().width - 27.f, 56.f});
+            button->setScale(.8f);
+            menu->addChild(button);
+            addChild(menu);
+        }
+        return true;
+    }
+    void onCatalog(CCObject*) { CatalogPopup::open(); }
+};

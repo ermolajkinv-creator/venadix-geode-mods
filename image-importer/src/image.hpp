@@ -1,0 +1,41 @@
+#pragma once
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace mosaic {
+struct Pixel {
+    std::uint8_t r, g, b, a;
+    bool operator==(Pixel const&) const = default;
+};
+static_assert(sizeof(Pixel) == 4);
+struct Image {
+    int width = 0, height = 0;
+    std::vector<Pixel> pixels;
+};
+struct Loaded {
+    Image image;
+    std::string error;
+    Image source;
+    int originalWidth = 0, originalHeight = 0;
+};
+struct Tile { int x, y, width, height; Pixel color; };
+enum class Palette { Original, Arcade16, Pocket4 };
+struct Plan {
+    Image preview;
+    std::vector<Tile> tiles;
+    // Dimensions in editor pixels before reducing detail to meet the object limit.
+    int canvasWidth = 0, canvasHeight = 0;
+    std::vector<std::uint8_t> opacityLevels;
+    bool sourceColors = false;
+    std::size_t objectCount() const { return tiles.size()+opacityLevels.size(); }
+};
+constexpr int maxSide = 96;
+constexpr int sourceSide = 512;
+Loaded load(std::filesystem::path const& path);
+Plan plan(Image const& image, int longestSide, Palette palette = Palette::Original,
+          std::size_t objectLimit = 0);
+Plan sourcePlan(Image const& source, std::size_t objectLimit);
+}

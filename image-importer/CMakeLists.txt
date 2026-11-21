@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.25)
+project(ImageImporter VERSION 1.2.0 LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+add_library(ImageImporter SHARED src/main.cpp src/image.cpp)
+add_subdirectory("$ENV{GEODE_SDK}" geode)
+setup_geode_mod(ImageImporter DONT_INSTALL)

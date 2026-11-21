@@ -1,0 +1,72 @@
+{
+  "geode": "5.0.0",
+  "gd": {
+    "win": "2.2081",
+    "android": "2.2081", "ios": "2.2081"
+  },
+  "id": "editortools.auto-decorator",
+  "name": "Auto Decorator",
+  "version": "v1.21.0",
+  "developer": "Editor Tools",
+  "description": "Decorates blocks, slopes, spikes, orbs and saws with optional glow and pulse effects.",
+  "settings": {
+    "style": {
+      "name": "Decoration style",
+      "type": "string",
+      "default": "Neon Lime",
+      "one-of": [
+        "Neon Lime",
+        "Dark Minimal",
+        "Glacier",
+        "Magma Forge",
+        "Star Map",
+        "Synthwave",
+        "Copper Signal",
+        "Classic",
+        "Inferno",
+        "Solar Cobalt",
+        "Plum Bloom",
+        "Apricot Prism",
+        "Mint Pop",
+        "Lime Beam",
+        "Depressed",
+        "Rainy Harbor",
+        "Red Canyon"
+      ],
+      "description": "Select the preset applied by the Decor button."
+    },
+    "glow-deco": {
+      "name": "Glow Deco",
+      "type": "bool",
+      "default": false,
+      "description": "Add layered edge light, illuminated panels and star flares to the current style."
+    },
+    "trigger-deco": {
+      "name": "Trigger Deco",
+      "type": "bool",
+      "default": false,
+      "description": "Add passage lights that brighten briefly when the player reaches their Pulse Trigger."
+    },
+    "decoration-id": {
+      "name": "Decoration object ID",
+      "description": "Only ordinary non-solid decoration objects are accepted.",
+      "type": "int",
+      "default": 1764,
+      "min": 1,
+      "max": 9999
+    },
+    "detail-size": {
+      "name": "Detail size",
+      "description": "Scale of the decoration relative to the source block.",
+      "type": "float",
+      "default": 0.65,
+      "min": 0.15,
+      "max": 2.0
+    }
+  },
+  "resources": {
+    "files": [
+      "previews/style-*.png"
+    ]
+  }
+}

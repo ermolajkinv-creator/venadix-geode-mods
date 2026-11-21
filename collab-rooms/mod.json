@@ -1,0 +1,6 @@
+{
+  "geode":"5.0.0","gd":{"win":"2.2081","android":"2.2081", "ios": "2.2081"},
+  "id":"venadix.collab-rooms","name":"Editor Collab Rooms","version":"v1.2.0","developer":"Venadix",
+  "description":"Create a code or enter a friend's code to edit objects together over the internet.",
+  "settings":{"relay":{"name":"HTTPS Piping Server","type":"string","default":"https://ppng.io","description":"Both editors must use the same Piping Server. Only encrypted room messages are sent."}}
+}

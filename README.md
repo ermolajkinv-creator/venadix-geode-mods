@@ -1,0 +1,20 @@
+# Venadix Geode Mods
+
+Моды для редактора Geometry Dash 2.2081. Чтобы установить их из игры, скачай `venadix.installer.geode`, установи его через Geode и перезапусти GD. В главном меню нажми **V**, выбери нужные моды и нажми **Restart GD**. В том же релизе каждый мод доступен отдельно. [Скачать установщик и моды](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/latest)
+
+| Проект | Что делает |
+| --- | --- |
+| [Venadix Installer](venadix-installer/about.md) | Устанавливает и обновляет моды из встроенного офлайн-каталога |
+| [Auto Decorator](auto-decorator/README.md) | Оформляет выделенные блоки, слоупы, шипы, пилы и орбы |
+| [Clubstep Monster Maker](clubstep-monster-maker/about.md) | Создаёт монстров из галереи и генерирует новые варианты. Для оформления использует Auto Decorator |
+| [Editor Collab Rooms](collab-rooms/about.md) | Синхронизирует редакторы двух игроков по коду комнаты |
+| [Image Importer](image-importer/about.md) | Превращает PNG и JPEG в объекты уровня |
+| [Venadix Toolkit](venadix-toolkit/about.md) | Добавляет инструменты редактирования и заготовки структур |
+| [Venadix Ruler](venadix-ruler/about.md) | Измеряет расстояния в редакторе |
+| Editor Collab (offline) | Файловый обмен. В каталоге есть готовый пакет для Windows и Android |
+
+## Разработка
+
+У каждого из семи проектов с исходниками свои `mod.json` и `CMakeLists.txt`. Библиотека `structure-library` используется декоратором и тулкитом. Клонируй репозиторий целиком, чтобы сохранить относительные пути. [Настройка Geode SDK и сборка](auto-decorator/README.md#сборка)
+
+При отправке изменений в `main` GitHub Actions проверяет пакеты каталога и запускает тесты генератора монстров и импорта изображений. [Запуски проверок](https://github.com/ermolajkinv-creator/venadix-geode-mods/actions)

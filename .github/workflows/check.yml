@@ -1,0 +1,23 @@
+name: Check Venadix mods
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify bundled Geode packages
+        run: python3 tools/check_packages.py
+      - name: Test monster gallery
+        run: python3 -m unittest discover -s clubstep-monster-maker/tools
+      - name: Test image conversion
+        run: |
+          g++ -std=c++23 -O2 image-importer/src/image.cpp image-importer/tests/plan.cpp -o "$RUNNER_TEMP/image-plan-test"
+          "$RUNNER_TEMP/image-plan-test"
