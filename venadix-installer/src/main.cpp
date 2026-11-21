@@ -46,10 +46,12 @@ namespace {
         Package{"venadix.image-importer", "Image Importer", "Turn PNG and JPEG images into objects",
                 {1,2,0}, {5,0,0}, "c7cb601f89d397951c87faa2b9935293d24a23146d94b273864246d053ffb50b", true, {111,205,246}},
         Package{"venadix.nine-circles", "Nine Circles", "Animated bands with a custom pulse color",
-                {1,0,0}, {5,0,0}, "73d69b0a2d8c6c7f11ee6b5d070f377b97a68d3022cdae948c37fdafccf3fc77", true, {255,174,66}}
+                {1,0,0}, {5,0,0}, "73d69b0a2d8c6c7f11ee6b5d070f377b97a68d3022cdae948c37fdafccf3fc77", true, {255,174,66}},
+        Package{"venadix.background-maker", "Background Maker", "Generate mountains, city skylines and planets",
+                {1,0,0}, {5,0,0}, "2d45a1bd4f903afa135d0cd800cce74f606ff2feb6fc84cde3dd77ee2636985f", true, {139,211,225}}
     };
     constexpr size_t count = packages.size();
-    constexpr std::array<size_t, 7> catalogPackages{0, 1, 3, 4, 5, 6, 7};
+    constexpr std::array<size_t, 8> catalogPackages{0, 1, 3, 4, 5, 6, 7, 8};
     constexpr size_t rows = catalogPackages.size();
 
     struct Match {
@@ -256,24 +258,24 @@ namespace {
             setTitle("Venadix Installer", "goldFont.fnt", .75f, 20.f);
             for (size_t i = 0; i < rows; ++i) {
                 auto const& p = packages[catalogPackages[i]];
-                float y = 241.f - i * 31.f;
-                auto* card = CCLayerColor::create({20, 27, 39, 216}, width - 32.f, 30.f);
+                float y = 247.f - i * 28.f;
+                auto* card = CCLayerColor::create({20, 27, 39, 216}, width - 32.f, 27.f);
                 card->ignoreAnchorPointForPosition(false);
                 card->setAnchorPoint({0,0});
-                card->setPosition({16.f, y - 15.f});
+                card->setPosition({16.f, y - 13.5f});
                 m_mainLayer->addChild(card, 1);
-                auto* edge = CCLayerColor::create({p.color.r,p.color.g,p.color.b,255}, 2.f, 30.f);
+                auto* edge = CCLayerColor::create({p.color.r,p.color.g,p.color.b,255}, 2.f, 27.f);
                 card->addChild(edge);
-                label(p.title, 26.f, y + 8.f, .50f, {255,255,255});
+                label(p.title, 26.f, y + 7.f, .46f, {255,255,255});
                 auto detail = fmt::format("{}   |   Geode {}+", p.version.toNonVString(), p.loader.toNonVString());
                 if (i==1) detail = group(i).size()==2 ? "Rooms + Offline   |   Geode 5.9+" : "Rooms   |   Geode 5.0+";
                 label(detail.c_str(), 26.f, y - 2.f, .29f, p.color);
-                label(i==1 && group(i).size()==1 ? packages[2].description : p.description, 26.f, y - 10.f, .31f, {194,204,215})->limitLabelWidth(196.f, .31f, .22f);
+                label(i==1 && group(i).size()==1 ? packages[2].description : p.description, 26.f, y - 9.f, .30f, {194,204,215})->limitLabelWidth(196.f, .31f, .22f);
                 buttons[i] = CCMenuItemSpriteExtra::create(ButtonSprite::create("Install", 76, 0, .55f, true),
                     this, menu_selector(CatalogPopup::onInstall));
                 buttons[i]->setTag(static_cast<int>(i));
                 buttons[i]->setID(std::string(p.id) + "-action");
-                buttons[i]->setScale(.86f);
+                buttons[i]->setScale(.78f);
                 buttons[i]->setPosition({277.f, y});
                 m_buttonMenu->addChild(buttons[i]);
                 statuses[i] = label("", 277.f, y, .40f, {194,204,215});

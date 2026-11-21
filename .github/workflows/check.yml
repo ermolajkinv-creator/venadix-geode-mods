@@ -25,3 +25,7 @@ jobs:
         run: |
           g++ -std=c++23 -O2 -Istructure-library nine-circles/tests/pattern.cpp -o "$RUNNER_TEMP/nine-circles-test"
           "$RUNNER_TEMP/nine-circles-test"
+      - name: Test background composition and tile boundaries
+        run: |
+          g++ -std=c++23 -O2 background-maker/tests/scene.cpp -o "$RUNNER_TEMP/background-test"
+          "$RUNNER_TEMP/background-test"

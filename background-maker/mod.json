@@ -1,0 +1,9 @@
+{
+  "geode": "5.0.0",
+  "gd": {"win":"2.2081","android":"2.2081","ios":"2.2081"},
+  "id": "venadix.background-maker",
+  "name": "Venadix Background Maker",
+  "version": "v1.0.0",
+  "developer": "Venadix",
+  "description": "Generate editable mountain, city and space backgrounds for your level with custom colors and a live preview."
+}
