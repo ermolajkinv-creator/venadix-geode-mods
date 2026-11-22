@@ -1,7 +1,10 @@
 #include "mix.hpp"
+#include "activation.hpp"
 #include <Geode/Geode.hpp>
 #include <Geode/modify/FLAlertLayer.hpp>
 #include <Geode/ui/Popup.hpp>
+#include <Geode/ui/Notification.hpp>
+#include <Geode/ui/ScrollLayer.hpp>
 #include <Geode/ui/TextInput.hpp>
 #include <Geode/utils/async.hpp>
 #include <Geode/utils/file.hpp>
@@ -64,10 +67,54 @@ CCMenuItemSpriteExtra* nativeAddSong(CCMenu* menu) {
 }
 
 // Keep the WAV until Jukebox copies it, or the user dismisses the fresh Add Song form.
-struct PendingAudio : CCObject { File audio; };
-bool fillNewForm(CCNode* node, File file, std::string const& name) {
+struct PendingAudio : CCObject {
+    File audio;
+    CCNode* form = nullptr; // The form owns this callback and the inputs.
+    CCNode* localTab = nullptr;
+    TextInput* fileInput = nullptr;
+    WeakRef<CCNode> songRows;
+    CCObject* originalTarget = nullptr;
+    SEL_MenuHandler originalAdd = nullptr;
+
+    void addAndUse(CCObject* sender) {
+        // Successful Add closes the form before returning to this method.
+        Ref<CCNode> keepForm = form;
+        auto content = songRows.lock();
+        bool isMix = localTab->isVisible() && fileInput->getString()==string::pathToString(audio->path);
+        auto rows = [&] {
+            mashup::RowIds ids;
+            if (content && content->getChildrenCount()) {
+                for (auto child : CCArrayExt<CCNode*>(content->getChildren())) {
+                    auto const& id = child->getID();
+                    if (!id.empty()) ids.emplace(id);
+                }
+            }
+            return ids;
+        };
+        auto save = [&] {
+            (originalTarget->*originalAdd)(sender);
+            return !keepForm->getParent();
+        };
+        auto select = [&](std::string const& id) {
+            auto row = content ? content->getChildByID(id) : nullptr;
+            if (!row) return false;
+            auto edit = row->getChildByIDRecursive("edit-button");
+            auto button = typeinfo_cast<CCMenuItemSpriteExtra*>(row->getChildByIDRecursive("set-button"));
+            if (!edit || !edit->isVisible() || !button || !button->isVisible() || !button->isEnabled()) return false;
+            // Selecting a song rebuilds the row, including the button being activated.
+            Ref<CCMenuItemSpriteExtra> keepButton = button;
+            keepButton->activate();
+            return true;
+        };
+        if (mashup::saveAndUse(isMix,rows,save,select)==mashup::Activation::SelectManually)
+            Notification::create("Mix saved. Tap its checkbox in Jukebox.",NotificationIcon::Info)->show();
+    }
+};
+
+bool fillNewForm(CCNode* node, CCNode* songRows, File file, std::string const& name) {
     auto box=node->getChildByIDRecursive("container");
-    if (!box || !box->getChildByID("add-song-menu")) return false;
+    auto menu=box ? box->getChildByID("add-song-menu") : nullptr;
+    if (!menu || !menu->getChildrenCount() || menu->getChildByID("publish-song-button")) return false;
     auto local=box->getChildByIDRecursive("local-song-menu");
     auto path=typeinfo_cast<TextInput*>(box->getChildByIDRecursive("special-input"));
     auto title=typeinfo_cast<TextInput*>(box->getChildByID("song-name-input"));
@@ -75,11 +122,27 @@ bool fillNewForm(CCNode* node, File file, std::string const& name) {
     if (!local || !local->isVisible() || !path || !title || !artist || !path->getString().empty()) return false;
     auto holder=new PendingAudio;
     holder->audio=std::move(file);
+    holder->form=node;
+    holder->fileInput=path;
+    holder->localTab=local;
+    holder->songRows=songRows;
+    for (auto child : CCArrayExt<CCNode*>(menu->getChildren())) {
+        auto add=typeinfo_cast<CCMenuItemSpriteExtra*>(child);
+        // On a fresh 3.8 form the only native button in this menu submits Add.
+        // Its caption can be translated or reskinned.
+        if (!add || add->m_pListener!=node || !add->m_pfnSelector) continue;
+        holder->originalTarget=add->m_pListener;
+        holder->originalAdd=add->m_pfnSelector;
+        add->setTarget(holder,menu_selector(PendingAudio::addAndUse));
+        break;
+    }
     node->setUserObject("mix-file"_spr,holder);
     holder->release();
     path->setString(string::pathToString(holder->audio->path));
     title->setString(name);
     artist->setString("Mashup Maker");
+    if (!holder->originalAdd)
+        Notification::create("After Add, tap the mix checkbox in Jukebox.",NotificationIcon::Info)->show();
     return true;
 }
 
@@ -262,9 +325,12 @@ class Mixer : public Popup {
         std::vector<CCNode*> before;
         for (auto n:CCArrayExt<CCNode*>(scene->getChildren())) before.push_back(n);
         auto name=tracks[0].name+" + "+tracks[1].name;
+        auto panel=plus->getParent()->getParent();
+        auto list=panel ? panel->getChildByIDRecursive("NongList") : nullptr;
+        auto scroll=list ? typeinfo_cast<ScrollLayer*>(list->getChildByID("list")) : nullptr;
         plus->activate();
         for (auto n:CCArrayExt<CCNode*>(scene->getChildren())) {
-            if (std::find(before.begin(),before.end(),n)==before.end() && fillNewForm(n,audio,name)) {
+            if (std::find(before.begin(),before.end(),n)==before.end() && fillNewForm(n,scroll ? scroll->m_contentLayer : nullptr,audio,name)) {
                 Popup::onClose(nullptr); return;
             }
         }

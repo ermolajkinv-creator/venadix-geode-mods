@@ -3,7 +3,7 @@
   "gd": {"win": "2.2081", "android": "2.2081", "ios": "2.2081"},
   "id": "venadix.mashup-maker",
   "name": "Venadix Mashup Maker",
-  "version": "v1.0.0",
+  "version": "v1.0.1",
   "developer": "Venadix",
   "description": "Mix two songs, offset the second track, preview a section and add the mix to Jukebox.",
   "dependencies": {"fleym.nongd": ">=v3.8.0"}

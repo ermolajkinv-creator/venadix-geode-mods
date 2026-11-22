@@ -23,6 +23,10 @@ jobs:
         run: |
           g++ -std=c++23 -O1 mashup-maker/tests/render.cpp mashup-maker/src/codec.cpp -o "$RUNNER_TEMP/mashup-test"
           python3 mashup-maker/tests/test_mix.py "$RUNNER_TEMP/mashup-test"
+      - name: Test saved mashup selection
+        run: |
+          g++ -std=c++23 -O2 mashup-maker/tests/activation.cpp -o "$RUNNER_TEMP/mashup-selection-test"
+          "$RUNNER_TEMP/mashup-selection-test"
       - name: Test Jukebox Helper imports
         run: python3 -m unittest discover -s jukebox-helper/tests
       - name: Test monster gallery
