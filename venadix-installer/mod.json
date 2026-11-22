@@ -3,8 +3,8 @@
   "gd": {"win": "2.2081", "android": "2.2081", "ios": "2.2081"},
   "id": "venadix.installer",
   "name": "VenadixMod",
-  "version": "v2.1.0",
+  "version": "v2.2.0",
   "developer": "Venadix",
-  "description": "Gameplay training, input replays, route search, start positions and an offline catalog of Venadix mods.",
+  "description": "Floating gameplay menu with 26 level tools, training, replays and a catalog of 12 Venadix mods.",
   "resources": {"files": ["packages/*.bundle"]}
 }

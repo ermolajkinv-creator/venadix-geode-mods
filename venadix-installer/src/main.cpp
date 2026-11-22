@@ -380,27 +380,3 @@ namespace {
 }
 
 void openVenadixCatalog() { CatalogPopup::open(); }
-
-class $modify(VenadixMenu, MenuLayer) {
-    bool init() {
-        if (!MenuLayer::init()) return false;
-        auto* letter = CCLabelBMFont::create("V", "bigFont.fnt");
-        auto* icon = CircleButtonSprite::create(letter, CircleBaseColor::DarkAqua, CircleBaseSize::MediumAlt);
-        if (!icon) return true;
-        auto* button = CCMenuItemSpriteExtra::create(icon, this, menu_selector(VenadixMenu::onCatalog));
-        button->setID("catalog-button"_spr);
-        if (auto* bar = typeinfo_cast<CCMenu*>(getChildByID("bottom-menu"))) {
-            bar->addChild(button);
-            bar->updateLayout();
-        } else {
-            auto* menu = CCMenu::create();
-            menu->setID("catalog-menu"_spr);
-            menu->setPosition({CCDirector::get()->getWinSize().width - 27.f, 56.f});
-            button->setScale(.8f);
-            menu->addChild(button);
-            addChild(menu);
-        }
-        return true;
-    }
-    void onCatalog(CCObject*) { openVenadixPanel(); }
-};

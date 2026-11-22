@@ -1,6 +1,8 @@
 #include "../src/training.hpp"
+#include "../src/level-tools.hpp"
 #include <cassert>
 #include <iostream>
+#include <set>
 
 using namespace training;
 
@@ -23,6 +25,37 @@ void safeAttempts() {
     a.restart(false);
     a.note(route,true);
     assert(a.protectedRun);
+    for (auto assist : {hitboxView,mirror,visiblePlayer,gravityGuide,autoClick}) {
+        a.restart(false);
+        a.note(assist,true);
+        a.note(0,false);
+        assert(a.used==assist && a.protectedRun && !reasons(assist).empty());
+    }
+}
+
+void levelList() {
+    using namespace leveltools;
+    std::set<std::string_view> keys,titles;
+    for (int i=0;i<total;++i) {
+        auto const& entry=entries[i];
+        assert(entry.title && entry.key && *entry.title && *entry.key);
+        assert(keys.insert(entry.key).second && titles.insert(entry.title).second);
+        auto tool=static_cast<Tool>(i);
+        auto other=exclusive(tool);
+        assert(other==total || (other!=tool && exclusive(other)==tool));
+        float x=(i%columns+.5f)*listWidth/columns;
+        float y=contentHeight-(i/columns+.5f)*rowHeight;
+        assert(toolAt(x,y)==tool);
+    }
+    assert(contentHeight>listHeight);
+    assert(toolAt(0,contentHeight)==leveltools::noclip);
+    assert(toolAt(listWidth/columns,contentHeight)==safe);
+    assert(toolAt(listWidth-1,1)==noclipHits);
+    assert(!toolAt(-1,1) && !toolAt(listWidth,1) && !toolAt(1,0) && !toolAt(1,contentHeight+1));
+    assert(exclusive(instantRestart)==respawn && exclusive(precise)==classic);
+    assert(exclusive(hidePlayer)==showPlayer && exclusive(noMirror)==instantMirror);
+    assert(std::is_sorted(delays.begin(),delays.end()) && delays.front()>0);
+    assert(std::is_sorted(clickRates.begin(),clickRates.end()) && clickRates.front()>0);
 }
 
 void recordings() {
@@ -115,7 +148,7 @@ void solvesAndReplays() {
     assert(false && "route search did not improve");
 }
 int main() {
-    safeAttempts(); recordings(); mobileStartsAndSlots(); solvesAndReplays();
+    safeAttempts(); levelList(); recordings(); mobileStartsAndSlots(); solvesAndReplays();
     RouteSearch platformer;
     platformer.begin(true);
     platformer.step(0,[](Input e){assert(e.button==3 && e.down);});

@@ -13,7 +13,7 @@
 #include <vector>
 
 namespace training {
-enum Reason : unsigned { noclip=1, speed=2, replay=4, route=8, startPos=16 };
+enum Reason : unsigned { noclip=1, speed=2, replay=4, route=8, startPos=16, hitboxView=32, mirror=64, visiblePlayer=128, gravityGuide=256, autoClick=512 };
 enum class Mode { off, record, play, search };
 
 struct Attempt {
@@ -30,8 +30,8 @@ struct Attempt {
 
 inline std::string reasons(unsigned flags) {
     std::string result;
-    for (auto [flag,name] : std::array<std::pair<Reason,char const*>,5>{{
-            {noclip,"Noclip"},{speed,"Speedhack"},{replay,"Replay"},{route,"Auto Route"},{startPos,"StartPos"}}}) {
+    for (auto [flag,name] : std::array<std::pair<Reason,char const*>,10>{{
+            {noclip,"Noclip"},{speed,"Speedhack"},{replay,"Replay"},{route,"Auto Route"},{startPos,"StartPos"},{hitboxView,"Hitboxes"},{mirror,"Mirror"},{visiblePlayer,"Show Player"},{gravityGuide,"Gravity"},{autoClick,"Auto Clicker"}}}) {
         if (!(flags & flag)) continue;
         if (!result.empty()) result += " + ";
         result += name;
