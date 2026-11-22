@@ -35,6 +35,13 @@ void placeText(CCNode* node,std::string const& text,float x,float y,float font,f
     label->setAnchorPoint({left?0.f:.5f,.5f}); label->setPosition({x,y}); node->addChild(label);
 }
 
+CCLayerColor* buttonFace(ccColor4B color,float width,float height) {
+    auto* face=CCLayerColor::create(color,width,height);
+    // A menu item centers its normal image. CCLayer ignores that anchor by default.
+    face->ignoreAnchorPointForPosition(false);
+    return face;
+}
+
 bool tintTool(Tool t) { return (t>=primary && t<=dashColor) || t==ghostColor; }
 int channel(Tool t) { return t==ghostColor ? 6 : int(t-primary); }
 class Grid final : public ScrollLayer {
@@ -81,6 +88,7 @@ private:
         for (size_t i=0;i<items.size();++i) {
             auto t=items[i]; auto& o=options();
             auto* row=CCLayerColor::create(i/2%2 ? ccc4(44,38,48,237) : ccc4(34,30,39,235),169,26);
+            row->setAnchorPoint({0,0}); // ScrollLayer culls rows using their anchor.
             row->setPosition({float(i%2)*170,fullHeight-float(i/2+1)*27}); m_contentLayer->addChild(row);
             auto* box=CCSprite::createWithSpriteFrameName(o.checked(t) ? "GJ_checkOn_001.png" : "GJ_checkOff_001.png");
             box->setScale(18.f/box->getContentWidth()); box->setPosition({12,13}); row->addChild(box);
@@ -122,18 +130,26 @@ class Hub final : public Popup {
     async::TaskHolder<file::PickResult> picker;
     std::string query;
     float gridY=0, gridH=0, panelScale=1;
+    CCSize viewport{};
     Slider* scaleControl=nullptr;
     Slider* speedControl=nullptr;
     TextInput* speedInput=nullptr;
     void update(float) override {
-        if (scaleControl && scaleControl->getThumb()->isSelected()) return;
         auto size=CCDirector::get()->getWinSize();
-        auto fit=std::min({1.f,(size.width-18)/468,(size.height-14)/276})*options().uiScale;
-        if (std::abs(panelScale-fit)>.001f) { panelScale=fit; m_mainLayer->setScale(fit); }
+        bool resized=size.width!=viewport.width || size.height!=viewport.height;
+        if (resized) {
+            viewport=size;
+            m_mainLayer->stopAllActions();
+            m_mainLayer->setPosition(size/2);
+            setContentSize(size);
+            if (backdrop) updateBlur();
+        } else if (scaleControl && scaleControl->getThumb()->isSelected()) return;
+        auto fit=std::min({1.f,(size.width-18)/m_size.width,(size.height-14)/m_size.height})*options().uiScale;
+        if (resized || std::abs(panelScale-fit)>.001f) { panelScale=fit; m_mainLayer->setScale(fit); }
     }
     void chip(CCMenu* target,std::string const& text,float x,float y,float w,float h,std::function<void()> cb,bool selected=false,bool enabled=true) {
         auto c=suite::rgb(options().theme);
-        auto* tile=CCLayerColor::create(selected?ccc4(c.r+int((255-c.r)*.20),c.g+int((255-c.g)*.20),c.b+int((255-c.b)*.20),255):ccc4(28,25,34,244),w,h);
+        auto* tile=buttonFace(selected?ccc4(c.r+int((255-c.r)*.20),c.g+int((255-c.g)*.20),c.b+int((255-c.b)*.20),255):ccc4(28,25,34,244),w,h);
         if (selected) {
             auto* stripe=CCLayerColor::create({255,207,107,255},2,h); tile->addChild(stripe);
         }
@@ -397,7 +413,7 @@ class Hub final : public Popup {
         auto& o=options();
         for (int i=0;i<6;++i) {
             auto color=suite::rgb(suite::palettes[i]);
-            auto* tile=CCLayerColor::create({color.r,color.g,color.b,255},42,26);
+            auto* tile=buttonFace({color.r,color.g,color.b,255},42,26);
             if (o.theme==suite::palettes[i]) placeText(tile,"*",21,13,16,35,false,{255,222,138});
             auto* btn=CCMenuItemExt::createSpriteExtra(tile,[this,i](auto*){
                 auto& o=options(); o.theme=suite::palettes[i]; o.mod->setSavedValue("panel-color",o.theme); rebuildLater();
@@ -494,7 +510,8 @@ class Hub final : public Popup {
     void build() {
         if (section) section->removeFromParent();
         section=CCNode::create(); section->setID("hub-page"_spr); m_mainLayer->addChild(section,3);
-        menu=CCMenu::create(); menu->setPosition({0,0}); section->addChild(menu,5);
+        menu=CCMenu::create(); menu->setAnchorPoint({0,0}); menu->setContentSize(m_size);
+        menu->setPosition({0,0}); section->addChild(menu,5);
         grid=nullptr; bar=nullptr; empty=nullptr; readout=nullptr; scaleControl=nullptr; speedInput=nullptr; speedControl=nullptr;
         auto c=suite::rgb(options().theme);
         auto* paper=CCLayerColor::create({c.r,c.g,c.b,251},447,233); paper->setPosition({10,14}); section->addChild(paper,-2);
@@ -542,9 +559,13 @@ class Hub final : public Popup {
     bool initHub() {
         if (!Popup::init(468,276,"GJ_square05.png")) return false;
         setID("suite-hub"_spr); setTitle("VenadixMod","goldFont.fnt",.70f,13); m_noElasticity=true;
-        auto size=CCDirector::get()->getWinSize();
-        panelScale=std::min({1.f,(size.width-18)/468,(size.height-14)/276})*options().uiScale;
-        m_mainLayer->setScale(panelScale); updateBlur(); build(); scheduleUpdate();
+        // Fit the close button inside the title band, including on nearly square screens.
+        auto* icon=m_closeBtn->getNormalImage();
+        icon->setScale(icon->getScale()*std::min(1.f,26.f/m_closeBtn->getContentHeight()));
+        m_closeBtn->updateSprite();
+        auto half=m_closeBtn->getContentSize()/2;
+        m_closeBtn->updateAnchoredPosition(Anchor::TopLeft,{half.width+2,-half.height-1});
+        update(0); updateBlur(); build(); scheduleUpdate();
         return true;
     }
 public:

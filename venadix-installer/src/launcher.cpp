@@ -47,7 +47,9 @@ class Launcher final : public CCLayer {
             if (p->m_hasCompletedLevel || p->m_levelEndAnimationStarted) screen=Screen::Finish;
             else screen=p->m_isPaused ? Screen::Pause : Screen::Game;
         } else if (auto* ed=LevelEditorLayer::get(); ed && ed->isRunning()) screen=Screen::Editor;
-        badge->setVisible(controls::showLauncher(screen,o.flags[leveltools::hideV],o.flags[leveltools::inEditor],o.flags[leveltools::inLevel],o.flags[leveltools::inResults]));
+        auto* scene=CCDirector::get()->getRunningScene();
+        bool hubOpen=scene && scene->getChildByID("suite-hub"_spr);
+        badge->setVisible(!hubOpen && controls::showLauncher(screen,o.flags[leveltools::hideV],o.flags[leveltools::inEditor],o.flags[leveltools::inLevel],o.flags[leveltools::inResults]));
         auto size=CCDirector::get()->getWinSize();
         if (size.width!=viewport.width || size.height!=viewport.height || lastScale!=o.buttonScale) {
             viewport=size; lastScale=o.buttonScale; radius=std::max(13.f,17.f*lastScale);
