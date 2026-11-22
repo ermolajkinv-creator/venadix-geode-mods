@@ -10,7 +10,7 @@ namespace styles {
     class Picker final : public Popup {
         Ref<ButtonSprite> toolbarLabel;
         std::array<CCMenuItemSpriteExtra*, themes.size()> cards{};
-        std::array<ButtonSprite*, 3> tabs{};
+        std::array<ButtonSprite*, 4> tabs{};
         CCNode* underline = nullptr;
 
         void showTab(Tab tab) {
@@ -18,7 +18,7 @@ namespace styles {
             for (size_t i = 0; i < tabs.size(); ++i) {
                 tabs[i]->setColor(i == active ? ccWHITE : ccc3(153,157,170));
             }
-            underline->setPositionX(64.f+109.f*active);
+            underline->setPositionX(44.f+86.f*active);
             for (auto const& theme : themes) {
                 bool show = tabFor(theme.style) == tab;
                 auto* card = cards[static_cast<size_t>(theme.style)];
@@ -91,6 +91,8 @@ namespace styles {
             size_t columns = std::min<size_t>(3,count-(index/3)*3);
             float x = 173.f + (float(index%3)-.5f*float(columns-1))*109.f;
             button->setPosition({x, 166.f-float(index/3)*52.f});
+            if (tabFor(style) == Tab::Zodiac)
+                button->setPosition({173.f + (float(index%2)-.5f)*112.f, 157.f-float(index/2)*61.f});
             m_buttonMenu->addChild(button);
             cards[id] = button;
         }
@@ -100,17 +102,17 @@ namespace styles {
             toolbarLabel = label;
             setTitle("Decoration Styles","goldFont.fnt",.72f,17.f);
             for (size_t i=0; i<tabs.size(); ++i) {
-                auto* sprite = ButtonSprite::create(std::array{"General","Minimalistic","Realistic"}[i],109,0,.52f,true);
+                auto* sprite = ButtonSprite::create(std::array{"General","Minimalistic","Realistic","Zodiac"}[i],85,0,.52f,true);
                 auto* button = CCMenuItemSpriteExtra::create(sprite,this,menu_selector(Picker::onTab));
-                button->setID(std::array{"general-tab","minimalistic-tab","realistic-tab"}[i]);
+                button->setID(std::array{"general-tab","minimalistic-tab","realistic-tab","zodiac-tab"}[i]);
                 button->setTag(static_cast<int>(i));
                 button->setScale(.90f);
-                button->setPosition({64.f+109.f*i,214});
+                button->setPosition({44.f+86.f*i,214});
                 m_buttonMenu->addChild(button);
                 tabs[i] = sprite;
             }
             auto* line = CCDrawNode::create();
-            line->drawSegment({-39,0},{39,0},.95f,{.70f,1.f,.53f,1});
+            line->drawSegment({-32,0},{32,0},.95f,{.70f,1.f,.53f,1});
             line->setPositionY(197.f);
             m_mainLayer->addChild(line,2);
             underline = line;
@@ -118,6 +120,7 @@ namespace styles {
             for (size_t i=0; i<general.size(); ++i) addCard(general[i],i,general.size(),current);
             for (size_t i=0; i<minimalistic.size(); ++i) addCard(minimalistic[i],i,minimalistic.size(),current);
             for (size_t i=0; i<realistic.size(); ++i) addCard(realistic[i],i,realistic.size(),current);
+            for (size_t i=0; i<zodiacStyles.size(); ++i) addCard(zodiacStyles[i],i,zodiacStyles.size(),current);
             addEffect(true);
             addEffect(false);
             showTab(tabFor(current));

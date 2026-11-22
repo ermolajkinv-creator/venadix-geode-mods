@@ -15,7 +15,7 @@ namespace accents {
     inline EdgeFinish edgeFinish(styles::Theme const& t) {
         using enum styles::Style;
         switch (t.style) {
-            case Depressed: case Harbor: case Canyon: case Foundry: case Dusk: case Noir: return {.10f,.02f,0,t.frame,t.glow};
+            case ZodiacCobalt: case ZodiacNeon: case ZodiacRuins: case ZodiacEmber: case Depressed: case Harbor: case Canyon: case Foundry: case Dusk: case Noir: return {.10f,.02f,0,t.frame,t.glow};
             case Dark:      return {.135f,.041f,.024f,"0a0a-0.48a1a1",t.glow};
             case Classic:   return {.160f,.028f,0,t.secondary,t.accent};
             case Glacier:   return {.104f,.022f,0,t.secondary,t.accent};
@@ -45,6 +45,23 @@ namespace accents {
             line(x+w,y,x,y-h,.043f,tint); line(x,y-h,x-w,y,.043f,tint);
         };
         switch (t.style) {
+            case ZodiacCobalt:
+                line(-.13f,-.23f,-.13f,.23f,.055f,g);
+                if (focal) line(-.04f,-.16f,-.04f,.12f,.027f,a);
+                return;
+            case ZodiacNeon:
+                line(-.20f,0,.13f,0,.035f,b);
+                disc(.15f,0,.095f,g);
+                if (focal) disc(.26f,0,.043f,a);
+                return;
+            case ZodiacRuins:
+                line(-.26f,-.095f,-.015f,-.095f,.08f,b);
+                line(-.13f,.035f,.17f,.035f,.085f,f);
+                return;
+            case ZodiacEmber:
+                kite(0,0,.24f,.24f,a);
+                if (focal) kite(0,0,.16f,.16f,b);
+                return;
             case Foundry:
                 line(-.25f,-.11f,.25f,-.11f,.047f,t.secondary);
                 for(int i=-1;i<=1;++i)line(i*.13f-.048f,-.07f,i*.13f+.035f,.15f,.035f,t.glow);
@@ -243,6 +260,15 @@ namespace accents {
             line(-span,base,0,tip,weight,l);line(0,tip,span,base,weight,r);
         };
         switch (t.style) {
+            case ZodiacCobalt:
+                line(-s*.22f,.14f,0,.64f,.035f,t.glow);
+                break;
+            case ZodiacNeon:
+                dot(0,.26f,.085f,t.glow);
+                break;
+            case ZodiacRuins: case ZodiacEmber:
+                vee(.23f,.17f,.65f,.026f,t.accent,t.accent);
+                break;
             case Foundry:
                 line(-.21f,.18f,.21f,.18f,.048f,t.secondary);
                 line(-.11f,.23f,0,.49f,.046f,t.accent);

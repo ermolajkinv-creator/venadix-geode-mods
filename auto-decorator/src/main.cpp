@@ -408,7 +408,7 @@ namespace {
         if (slot != 0) {
             int const family = slot % 4;
             switch (theme.style) {
-                case Style::Depressed: case Style::Harbor: case Style::Canyon: case Style::Foundry: case Style::Dusk: case Style::Noir: return;
+                case Style::ZodiacCobalt: case Style::ZodiacNeon: case Style::ZodiacRuins: case Style::ZodiacEmber: case Style::Depressed: case Style::Harbor: case Style::Canyon: case Style::Foundry: case Style::Dusk: case Style::Noir: return;
                 case Style::Synthwave:
                     if (family == 1) {
                         float peak = slot == 1 ? -.12f : .06f;
@@ -542,7 +542,7 @@ namespace {
             }
         }
         switch (theme.style) {
-            case Style::Depressed: case Style::Harbor: case Style::Canyon: case Style::Foundry: case Style::Dusk: case Style::Noir: return;
+            case Style::ZodiacCobalt: case Style::ZodiacNeon: case Style::ZodiacRuins: case Style::ZodiacEmber: case Style::Depressed: case Style::Harbor: case Style::Canyon: case Style::Foundry: case Style::Dusk: case Style::Noir: return;
             case Style::Neon: {
                 float const cx = alternate ? -0.11f : 0.09f;
                 // An acid-coloured disc with a violet crescent and a diagonal highlight.
@@ -921,7 +921,7 @@ namespace {
         };
         float const apex = .46f + .045f*(variant%4);
         switch (theme.style) {
-            case Style::Depressed: case Style::Harbor: case Style::Canyon: case Style::Foundry: case Style::Dusk: case Style::Noir: return;
+            case Style::ZodiacCobalt: case Style::ZodiacNeon: case Style::ZodiacRuins: case Style::ZodiacEmber: case Style::Depressed: case Style::Harbor: case Style::Canyon: case Style::Foundry: case Style::Dusk: case Style::Noir: return;
             case Style::Bloom: case Style::Prism: case Style::Mint: case Style::Lime: break;
             case Style::Inferno:
                 switch (variant / 2) {
@@ -1086,7 +1086,7 @@ namespace {
                     };
                     float const tip = .16f + .035f * (variant % 4);
                     switch (theme.style) {
-                        case Style::Depressed: case Style::Harbor: case Style::Canyon: case Style::Foundry: case Style::Dusk: case Style::Noir: return;
+                        case Style::ZodiacCobalt: case Style::ZodiacNeon: case Style::ZodiacRuins: case Style::ZodiacEmber: case Style::Depressed: case Style::Harbor: case Style::Canyon: case Style::Foundry: case Style::Dusk: case Style::Noir: return;
                         case Style::Bloom: case Style::Prism: case Style::Mint: case Style::Lime: break;
                         case Style::Inferno:
                             if (variant < 3) {
@@ -1539,7 +1539,7 @@ namespace {
 
     struct LightSprites {
         CCSize halo=spriteSize(haloID), flare=spriteSize(flareID), ring=spriteSize(ringID);
-        CCSize strip=spriteSize(glowID);
+        CCSize strip=spriteSize(glowID), smallGlow=spriteSize(1292), wideGlow=spriteSize(1011);
     };
 
     void roundTrim(DetailBrush& brush,Slope g,TrimKind kind,LightSprites const& tex,bool glow) {
@@ -1960,7 +1960,329 @@ namespace {
 
     };
 
-    void landscape(DetailBrush brush,Slope g,bool ramp,bool spike,classic::Edges const& perimeter,CCSize triangle,LightSprites const& light) {
+    // The folds are level-aligned. Adjacent selected blocks clip the same band
+    // at their common boundary even when one of them is a reflected slope.
+    void emberFolds(LandscapeCanvas& c) {
+        auto const& t=c.brush.theme;
+        auto origin=c.brush.saved;
+        float scale=std::max(1.f,std::ceil(std::max(c.width/(12.f*61.f),c.height/(12.f*66.f))));
+        float step=61.f*scale, pitch=66.f*scale;
+        float left=origin.x+c.left, bottom=origin.y+c.bottom;
+        int x0=int(std::floor(left/step)), x1=int(std::floor((left+c.width)/step));
+        int y0=int(std::floor((bottom-58.f*scale)/pitch)), y1=int(std::floor((bottom+c.height+9.f*scale)/pitch));
+        auto panel=[&](auto a,auto b,float low,float high,std::string_view tint) {
+            c.fill({{a.x,a.y+scale*low},{b.x,b.y+scale*low},{b.x,b.y+scale*high},{a.x,a.y+scale*high}},tint,1);
+        };
+        for (int row=y0;row<=y1;++row) {
+            auto knot=[&](int col) {
+                float y=(col%2==0?10.f:46.f)+8.f*relief::noise(col,row,487);
+                return relief::Point{col*step-origin.x,row*pitch+y*scale-origin.y};
+            };
+            for (int col=x0;col<=x1;++col) {
+                auto a=knot(col), b=knot(col+1);
+                panel(a,b,-7.f,-1.5f,t.secondary);
+                panel(a,b,-1.5f,2.f,t.frame);
+                // Let one face of the fold catch the orange light. The opposite
+                // face stays in shadow and the next valley is visible on slopes.
+                if (a.y < b.y) panel(a,b,2.f,3.3f,t.glow);
+            }
+        }
+    }
+
+    // Draw once per source face. The small motifs use its local axes, while the
+    // brick courses use level coordinates to continue across neighbouring faces.
+    void zodiacTerrain(LandscapeCanvas& canvas, Slope g, bool ramp, bool spike,
+                       classic::Edges const& perimeter, LightSprites const& light, bool strongGlow) {
+        auto& brush = canvas.brush;
+        auto const& t = brush.theme;
+        bool const cobalt = t.style == Style::ZodiacCobalt;
+        bool const neon = t.style == Style::ZodiacNeon;
+        bool const ruins = t.style == Style::ZodiacRuins;
+        bool const circuit = cobalt || neon;
+        float const unit = std::min(g.width,g.height);
+        auto const& hull = canvas.outline;
+        int const slot = motifSlot(brush.saved, unit, t.style);
+        auto col=static_cast<int64_t>(std::floor(brush.saved.x/unit));
+        auto row=static_cast<int64_t>(std::floor(brush.saved.y/unit));
+        auto seed=relief::sample(col,row,251);
+        bool const bright=neon && (spike ? seed%5==0 : (col+2*row-relief::sample(0,row,181)%2)%5==0);
+        auto base = bright ? t.secondary : t.face;
+        if (ramp || spike) canvas.fill(hull,base,0);
+        else brush.place(panelID,{0,0},g.width,g.height,g.angle,base,0);
+
+        // On a long platform only the outer lip gets a bevel. Leave its inner
+        // edge continuous where adjacent caps meet, including block–slope joins.
+        auto lamp = brush;
+        lamp.baseOrder=t.zodiacHaloOrder();
+        struct Edge {
+            CCPoint along, inward;
+            float length;
+            std::vector<classic::Span> spans;
+        };
+        std::vector<Edge> edges;
+        bool hasHorizontalJoin=false;
+        for (size_t i=0;i<hull.size();++i) {
+            auto a=hull[i], b=hull[(i+1)%hull.size()];
+            float len=std::hypot(b.x-a.x,b.y-a.y);
+            CCPoint along{(b.x-a.x)/len,(b.y-a.y)/len}, inward{-along.y,along.x};
+            auto world=brush.source->getPosition()+CCPoint{a.x,a.y};
+            auto spans=perimeter.exposed(world.x,world.y,along.x,along.y,inward.x,inward.y,len,
+                                         brush.source->m_editorLayer,brush.source->m_editorLayer2);
+            if (spans.empty() && std::abs(inward.x)>.9f) hasHorizontalJoin=true;
+            edges.push_back({along,inward,len,std::move(spans)});
+        }
+        for (size_t i=0;i<hull.size();++i) {
+            auto a=hull[i], b=hull[(i+1)%hull.size()];
+            CCPoint origin{a.x,a.y};
+            auto const& [along,inward,length,spans]=edges[i];
+            auto taper = [&](relief::Point p, relief::Point next, float sign) {
+                float x=next.x-p.x,y=next.y-p.y;
+                return std::max(0.f,sign*(x*along.x+y*along.y)/std::max(.0001f,x*inward.x+y*inward.y));
+            };
+            float const start=taper(a,hull[(i+hull.size()-1)%hull.size()],1);
+            float const end=taper(b,hull[(i+2)%hull.size()],-1);
+            float const angle=std::atan2(inward.x,inward.y)*180.f/std::numbers::pi_v<float>;
+            bool const cap = inward.y < -.35f;
+            bool const right = inward.x < -.8f;
+            for (auto span : spans) {
+                auto point = [&](float s,float d) { return origin+along*s+inward*d; };
+                auto band = [&](int id,CCSize native,float inset,float depth,std::string_view color,int order) {
+                    float lo=std::max(float(span.from),start*(inset+depth));
+                    float hi=std::min(float(span.to),length-end*(inset+depth));
+                    if (hi>lo) brush.sprite(id,native,point((lo+hi)*.5f,inset+depth*.5f),
+                                            hi-lo,depth,angle,color,order);
+                };
+                // Gradient 1011 is opaque on its bottom edge. Point its fade
+                // away from the collision surface and keep it below the face.
+                float middle=(span.from+span.to)*.5f, width=span.to-span.from;
+                float depth=unit*(neon?.19f:(ruins?.26f:.34f));
+                auto outside=[&](float d,std::string_view tint,int layer) {
+                    lamp.sprite(1011,light.wideGlow,point(middle,-d*.5f),width,d,angle+180.f,tint,layer);
+                };
+                if (strongGlow) outside(depth*1.75f,t.frame,0);
+                outside(depth,(ruins || neon)?t.frame:t.secondary,1);
+                outside(depth*.34f,t.glow,2);
+                auto const& previous=edges[(i+edges.size()-1)%edges.size()];
+                if (span.from<.01 && !previous.spans.empty() && previous.spans.back().to>previous.length-.01) {
+                    lamp.sprite(haloID,light.halo,origin,depth*2.1f,depth*2.1f,0,t.glow,1);
+                    if (strongGlow) lamp.sprite(haloID,light.halo,origin,depth*3.2f,depth*3.2f,0,t.secondary,0);
+                }
+                CCSize square{brush.square,brush.square};
+                if (ruins) {
+                    band(glowID,canvas.washSize,0,.21f*unit,t.face,4);
+                    // A chipped reveal leaves irregular notches along the masonry.
+                    if (!spike && (cap || right) && width>unit*.44f) {
+                        auto chipAt=[&](float f,float size) {
+                            auto a=point(float(span.from)+width*f-size,0);
+                            auto b=point(float(span.from)+width*f+size,0);
+                            auto tip=point(float(span.from)+width*f+size*.32f,size*1.56f);
+                            canvas.fill({{a.x,a.y},{b.x,b.y},{tip.x,tip.y}},t.face,5);
+                            canvas.segment({a.x,a.y},{tip.x,tip.y},.018f*unit,t.frame,6);
+                        };
+                        chipAt(.36f,.082f*unit);
+                        if (seed%3==1) chipAt(.67f,.046f*unit);
+                    }
+                    continue;
+                }
+                if (!circuit) {
+                    band(1292,light.smallGlow,.06f*unit,.29f*unit,t.glow,3);
+                    band(panelID,square,.075f*unit,.048f*unit,t.frame,4);
+                    band(panelID,square,.26f*unit,.037f*unit,t.face,4);
+                } else if (!spike && (cap || right)) {
+                    // A dark metal top with a bright inner line and a diagonal
+                    // fold at the start of the slab (the 2.1 perspective cap).
+                    float depth=(cap?.16f:.12f)*unit;
+                    band(panelID,square,0,depth,bright?t.glow:t.secondary,2);
+                    band(1292,light.smallGlow,depth,.26f*unit,bright?t.face:t.glow,3);
+                    band(panelID,square,depth-.018f*unit,.024f*unit,t.accent,4);
+                    float lo=std::max(float(span.from),start*depth);
+                    float hi=std::min(float(span.to),length-end*depth);
+                    if (hi-lo>unit*.42f) {
+                        // Fold a visible corner back into the face. The cap and
+                        // the wall meet at a diagonal like the native 3DL blocks.
+                        brush.line(point(lo+.03f*unit,.014f*unit),point(lo+.17f*unit,depth),
+                                   .025f*unit,t.accent,4);
+                        if (cobalt && cap && slot%3!=2) {
+                            float mid=(lo+hi)*.5f;
+                            for (float offset : {-.105f,.10f})
+                                brush.line(point(mid+(offset-.05f)*unit,.038f*unit),
+                                           point(mid+(offset+.02f)*unit,.112f*unit),
+                                           .050f*unit,t.accent,4);
+                        }
+                    }
+                }
+                band(panelID,square,0,.032f*unit,t.accent,5);
+            }
+        }
+
+        float radius=.5f*unit;
+        CCPoint center{0,0};
+        if (ramp) {
+            radius=g.width*g.height/(g.width+g.height+std::hypot(g.width,g.height));
+            center=g.offset(g.width*.5f-radius,radius-g.height*.5f);
+        } else if (spike) {
+            radius=g.width*g.height/(g.width+2.f*std::hypot(g.width*.5f,g.height));
+            center=g.offset(0,radius-g.height*.5f);
+        }
+        auto at=[&](float x,float y) { return center+g.offset(x*radius,y*radius); };
+        auto box=[&](float x,float y,float w,float h,std::string_view color,int z) {
+            brush.place(panelID,at(x,y),w*radius,h*radius,g.angle,color,z);
+        };
+        if (spike) {
+            // Inset triangles have an even border on wide and short spikes too.
+            bool layered=ruins || (!circuit && (seed%3)==0);
+            for (int i=0;i<(layered?2:1);++i) {
+                auto nested=hull;
+                float factor=i==0?.75f:.55f;
+                for (auto& p:nested) {p.x=center.x+(p.x-center.x)*factor;p.y=center.y+(p.y-center.y)*factor;}
+                auto outer=layered?t.accent:(bright?t.glow:(!circuit?t.secondary:t.face));
+                canvas.fill(nested,i==0?outer:(ruins?t.face:t.glow),2+i);
+            }
+            if (neon || (!ruins && !cobalt && !layered)) {
+                auto a=g.offset(-.37f*g.width,-.42f*g.height);
+                auto b=g.offset(0,.38f*g.height);
+                auto c=g.offset(-.09f*g.width,-.18f*g.height);
+                canvas.fill({{a.x,a.y},{b.x,b.y},{c.x,c.y}},neon?t.frame:t.secondary,4);
+            }
+            return;
+        }
+
+        if (ruins) {
+            // Stagger broad brick courses across the structure. The gradient is shared
+            // across a patch of masonry, so some courses disappear into shadow.
+            constexpr float bw=23.f, bh=9.f;
+            float left=canvas.left+brush.saved.x,bottom=canvas.bottom+brush.saved.y;
+            float width=std::max(bw,canvas.width/8.f), height=std::max(bh,canvas.height/8.f);
+            int row0=int(std::floor(bottom/height));
+            int row1=int(std::ceil((bottom+canvas.height)/height));
+            for(int row=row0;row<row1;++row) {
+                float shift=(row%2!=0)?.5f:0.f;
+                int first=int(std::floor(left/width-shift));
+                int last=int(std::ceil((left+canvas.width)/width-shift));
+                for(int brick=first;brick<last;++brick) {
+                    float x=(brick+shift)*width-left,y=row*height-bottom;
+                    auto pattern=relief::sample(brick,row,99);
+                    float light=std::sin((brick+shift)*1.27f+row*.51f);
+                    if ((light<-.60f && pattern%3!=0) || pattern%13==0) continue;
+                    auto tint=light>.68f?t.frame:(light>-.30f?t.secondary:std::string_view("-39a0.72a-0.83a1a1"));
+                    float x0=std::max(0.f,(x+.6f)/canvas.width),x1=std::min(1.f,(x+width-.8f)/canvas.width);
+                    float y0=std::max(0.f,(y+.6f)/canvas.height),y1=std::min(1.f,(y+height-.7f)/canvas.height);
+                    if (x1<=x0 || y1<=y0) continue;
+                    canvas.box(x0,y0,x1,y1,tint,1);
+                    if (light>.20f) {
+                        canvas.wash(x0,y0,x1,y1,light>.77f?t.glow:t.frame,2);
+                        float rim=std::min(y1-y0,1.05f/canvas.height);
+                        canvas.box(x0,y1-rim,x1,y1,light>.73f?"-34a0.47a-0.34a1a1":t.frame,3);
+                    }
+                }
+            }
+            if (slot%3!=2) {
+                auto glow=at(-.08f,.05f);
+                brush.sprite(haloID,canvas.halo,glow,radius*1.28f,radius*1.28f,0,t.glow,3);
+            }
+            if (slot==0 || slot==6) {
+                float size=radius*(slot==0?.70f:.55f),turn=g.angle+(slot==0?45.f:0.f);
+                brush.place(panelID,center,size,size,turn,t.accent,5);
+                brush.place(panelID,center,size*.81f,size*.81f,turn,t.face,6);
+                brush.place(panelID,center,size*.32f,size*.32f,turn,t.frame,7);
+            }
+            return;
+        }
+
+        if (!circuit) {
+            emberFolds(canvas);
+            bool focal=!ramp && relief::zodiac::emberDiamond(col,row);
+            if (focal || seed%4==0)
+                brush.sprite(haloID,canvas.halo,center,radius*1.39f,radius*1.39f,0,t.glow,1);
+            if (ramp) {
+                int teeth=seed%3;
+                for (int i=0;i<teeth;++i) {
+                    float x=-.25f+.13f*((seed>>4)%3)+i*.26f;
+                    auto p=g.offset(x*g.width,(x-.07f)*g.height);
+                    auto q=g.offset((x+.18f)*g.width,(x+.11f)*g.height);
+                    auto r=g.offset((x+.18f)*g.width,(x-.07f)*g.height);
+                    canvas.fill({{p.x,p.y},{q.x,q.y},{r.x,r.y}},t.frame,4);
+                }
+            } else if (focal) {
+                for (int i=0;i<4;++i) {
+                    float size=(1.30f-.22f*i)*radius;
+                    auto tint=std::array{t.glow,t.accent,t.face,t.frame}[i];
+                    brush.place(panelID,center,size,size,g.angle+45.f,tint,2+i);
+                }
+                brush.place(panelID,center,.44f*radius,.44f*radius,g.angle+45.f,t.face,6);
+            } else {
+                float sign=(seed&1u)?1.f:-1.f;
+                switch ((seed>>8)%5) {
+                    case 0: // Offset corner irons.
+                        for (float d : {0.f,.25f}) {
+                            brush.line(at(sign*(-.50f+d),.23f-d),at(sign*(.12f+d),.23f-d),.10f*radius,t.secondary,2);
+                            brush.line(at(sign*(.12f+d),.23f-d),at(sign*(.12f+d),-.35f-d),.10f*radius,t.frame,2);
+                        }
+                        break;
+                    case 1: // A single kink in a cooling seam.
+                        brush.line(at(-.52f,-.18f*sign),at(-.08f,.11f*sign),.048f*radius,t.frame,2);
+                        brush.line(at(-.08f,.11f*sign),at(.37f,.11f*sign),.031f*radius,t.secondary,2);
+                        break;
+                    case 2:
+                        brush.line(at(-.36f,-.21f),at(.04f,.17f),.13f*radius,t.secondary,2);
+                        brush.line(at(.02f,-.18f),at(.24f,.03f),.06f*radius,t.frame,2);
+                        break;
+                    default: break; // Leave the two remaining panels open.
+                }
+            }
+            return;
+        }
+
+        bool horizontal = hasHorizontalJoin || g.width>g.height*1.25f;
+        auto rail=[&](float x,float y){return horizontal?at(x,y):at(y,x);};
+        auto line=[&](float x,float y,float u,float v,float weight,std::string_view color,int z) {
+            brush.line(rail(x,y),rail(u,v),weight*radius,color,z);
+        };
+        if (cobalt) {
+            // Square pads with a continuous track, and an offset right-angle trace.
+            float reach=(ramp?.79f:.995f);
+            line(-reach,0,reach,0,.13f,t.secondary,2);
+            brush.sprite(haloID,canvas.halo,center,1.16f*radius,1.16f*radius,0,t.secondary,2);
+            box(0,0,.53f,.53f,t.frame,3);
+            box(0,0,.31f,.31f,t.glow,4);
+            if (slot==1 || slot==4) box(0,0,.14f,.14f,t.accent,5);
+            if ((slot%2)==0) {
+                line(-.70f,.25f,-.30f,.25f,.045f,t.accent,3);
+                line(-.30f,.25f,-.30f,.50f,.045f,t.accent,3);
+                line(-.30f,.50f,.14f,.50f,.045f,t.accent,3);
+            }
+        } else {
+            // A pair of luminous terminals on the black panels, with the same
+            // connector cut into the neighbouring bright magenta extrusion.
+            float stripe=bright?-.32f:.56f;
+            brush.sprite(1292,light.smallGlow,at(stripe,0),1.28f*radius,.32f*radius,g.angle+90.f,
+                         bright?t.accent:t.frame,2);
+            if (!bright && seed%3!=0) {
+                // A recessed glass cartridge on the quieter panels.
+                float sign=(seed&1u)?1.f:-1.f;
+                auto a=rail(-.68f,-.36f*sign), b=rail(.31f,-.36f*sign);
+                auto c=rail(.64f,-.05f*sign), d=rail(.64f,.34f*sign), e=rail(-.68f,.34f*sign);
+                canvas.fill({{a.x,a.y},{b.x,b.y},{c.x,c.y},{d.x,d.y},{e.x,e.y}},
+                            "-71a0.61a-0.78a1a1",2);
+                line(-.68f,.34f*sign,.64f,.34f*sign,.047f,t.frame,3);
+                line(.31f,-.36f*sign,.64f,-.05f*sign,.045f,t.accent,3);
+                if (seed%2==0) {
+                    line(-.48f,0,-.22f,0,.11f,t.secondary,3);
+                    line(-.11f,0,.03f,0,.11f,t.frame,3);
+                }
+                return;
+            }
+            auto railColor=bright?t.face:t.glow;
+            line(-.57f,0,.57f,0,.09f,railColor,3);
+            for(float x:{-.57f,.57f}) {
+                auto p=rail(x,0);
+                brush.sprite(haloID,canvas.halo,p,.43f*radius,.43f*radius,0,bright?t.face:t.glow,4);
+                brush.dot(p,.23f*radius,bright?t.face:t.accent,5);
+            }
+        }
+    }
+
+    void landscape(DetailBrush brush,Slope g,bool ramp,bool spike,classic::Edges const& perimeter,CCSize triangle,LightSprites const& light,bool strongGlow) {
         if (std::min(g.width,g.height)<.05f) return;
         auto const& t=brush.theme;
         brush.baseOrder=t.frameOrder;
@@ -1980,6 +2302,10 @@ namespace {
             y0=std::min(y0,p.y); y1=std::max(y1,p.y);
         }
         LandscapeCanvas whole{brush,triangle,light.halo,light.strip,outline,x0,y0,x1-x0,y1-y0};
+        if (t.zodiac()) {
+            zodiacTerrain(whole,g,ramp,spike,perimeter,light,strongGlow);
+            return;
+        }
         float unit=std::min(whole.width,whole.height);
         bool top=false,base=false;
         for(size_t i=0;i<outline.size();++i) {
@@ -2333,6 +2659,33 @@ namespace {
             Membership groups(source);
             auto ids=groups.serialize();
             DetailBrush brush{out,source,pos,theme,facets,panelWidth,circleWidth,theme.effectOrder(),ids,groups.signature()};
+            if (theme.zodiac() && (rail || trim.kind!=TrimKind::None)) {
+                auto lamp=brush;
+                lamp.baseOrder=theme.zodiacHaloOrder();
+                auto glowAt=[&](CCPoint p,float size) {
+                    lamp.sprite(haloID,lightSprites.halo,p,size,size,0,theme.glow,1);
+                };
+                if (rail) {
+                    bool horizontal=g.width>=g.height;
+                    float length=std::max(g.width,g.height), depth=std::min(length*.23f,unit*3.2f);
+                    for (float sign : {-1.f,1.f}) {
+                        auto n=horizontal?g.offset(0,sign):g.offset(sign,0);
+                        float angle=std::atan2(n.x,n.y)*180.f/std::numbers::pi_v<float>;
+                        lamp.sprite(1011,lightSprites.wideGlow,n*((unit+depth)*.5f),length,depth,angle,theme.glow,1);
+                    }
+                } else if (trim.kind==TrimKind::Ridge) {
+                    auto const& ridge=*trim.ridge;
+                    for (size_t i=1;i<ridge.crest.size();++i)
+                        if (ridge.crest[i].y<ridge.crest[i-1].y) glowAt(ridgePoint(g,ridge,ridge.crest[i],.04f),unit*.67f);
+                } else if (trim.kind==TrimKind::Portal || trim.kind==TrimKind::Speed) {
+                    for (float sign : {-1.f,1.f}) glowAt(g.offset(0,sign*.50f*g.height),unit*.82f);
+                } else {
+                    for (int i=0;i<4;++i) {
+                        float a=i*std::numbers::pi_v<float>*.5f;
+                        glowAt(g.offset(std::cos(a)*g.width*.42f,std::sin(a)*g.height*.42f),unit*.68f);
+                    }
+                }
+            }
             if (trim.kind == TrimKind::Ridge) {
                 if (ridges::isPit(source->m_objectID)) pitBackings.paint(brush);
                 ridgeTrim(brush,g,*trim.ridge,lightSprites,heavyGlow);
@@ -2379,9 +2732,14 @@ namespace {
                         savedZones.try_emplace(zoneAt(object,pos->x),pulse->m_targetGroupID);
                 }
             }
-            if (theme.realistic()) {
+            if (theme.zodiac() && onDecorationLayer && object->m_zOrder >= theme.zodiacHaloOrder() &&
+                object->m_zOrder <= theme.zodiacHaloOrder()+2 && (object->m_objectID==1011 || object->m_objectID==haloID)) {
+                facets.index(object,Membership(object).signature());
+                return;
+            }
+            if (theme.realistic() || theme.zodiac()) {
                 if (onDecorationLayer && object->m_zOrder>=frameOrder && object->m_zOrder<=frameOrder+7 &&
-                    (object->m_objectID==panelID || object->m_objectID==circleID || object->m_objectID==slopePanelID || object->m_objectID==haloID || object->m_objectID==glowID))
+                    (object->m_objectID==panelID || object->m_objectID==circleID || object->m_objectID==slopePanelID || object->m_objectID==haloID || object->m_objectID==glowID || (theme.zodiac() && object->m_objectID==1292)))
                     facets.index(object,Membership(object).signature());
                 return;
             }
@@ -2414,6 +2772,13 @@ namespace {
             if (ridges::isPit(block->m_objectID)) pitBackings.select(block,theme);
             if(triggerDeco)planLamp(block);
             bool const slope = block->m_objectType == GameObjectType::Slope;
+            if (theme.zodiac() && isSpike(block)) {
+                auto g=spikeGeometry(block);
+                auto a=block->getPosition()+g.offset(-g.width*.5f,-g.height*.5f);
+                auto tangent=g.offset(1,0), normal=g.offset(0,1);
+                perimeter.add(a.x,a.y,tangent.x,tangent.y,normal.x,normal.y,g.width,
+                              block->m_editorLayer,block->m_editorLayer2);
+            }
             if (slope || isBlockSource(block)) {
                 auto geometry = classicGeometry(block,slope);
                 if (!slope && !isThinRail(geometry)) {
@@ -2466,11 +2831,11 @@ namespace {
             std::string motif;
             appendEffects(motif,block,position,geometry,slope,spike,trim,rail,hasPanels);
             if(rail || trim.kind!=TrimKind::None)return batches.append(motif);
-            if (theme.realistic()) {
+            if (theme.realistic() || theme.zodiac()) {
                 Membership groups(block);
                 auto ids=groups.serialize();
                 DetailBrush brush{motif,block,position,theme,facets,panelWidth,circleWidth,frameOrder,ids,groups.signature()};
-                landscape(brush,geometry,slope,spike,perimeter,triangleSize,lightSprites);
+                landscape(brush,geometry,slope,spike,perimeter,triangleSize,lightSprites,heavyGlow);
                 return batches.append(motif);
             }
             finishes.hasPanel = hasPanels;

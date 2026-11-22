@@ -49,6 +49,10 @@ jobs:
         run: |
           g++ -std=c++23 -O2 auto-decorator/tests/batches.cpp -o "$RUNNER_TEMP/deco-batch-test"
           "$RUNNER_TEMP/deco-batch-test"
+      - name: Test Zodiac preset selection and diamond spacing
+        run: |
+          g++ -std=c++23 -O2 -Istructure-library auto-decorator/tests/zodiac.cpp -o "$RUNNER_TEMP/zodiac-test"
+          "$RUNNER_TEMP/zodiac-test"
       - name: Test spike strip grouping
         run: |
           g++ -std=c++23 -O2 auto-decorator/tests/ridges.cpp -o "$RUNNER_TEMP/ridge-test"

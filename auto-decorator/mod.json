@@ -6,7 +6,7 @@
   },
   "id": "editortools.auto-decorator",
   "name": "Auto Decorator",
-  "version": "v1.24.1",
+  "version": "v1.25.0",
   "developer": "Editor Tools",
   "description": "Decorates blocks, slopes, spikes, spike strips, orbs, saws and portals with optional glow and pulse effects.",
   "settings": {
@@ -34,7 +34,11 @@
         "Red Canyon",
         "Society Foundry",
         "Society Dusk",
-        "Society Noir"
+        "Society Noir",
+        "Circuit Cobalt",
+        "Circuit Neon",
+        "Wave Ruins",
+        "Wave Ember"
       ],
       "description": "Select the preset applied by the Decor button."
     },
