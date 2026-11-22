@@ -12,7 +12,7 @@ namespace background {
 // GD saves positions in units of 30 per grid block.
 inline constexpr float blockSize=30.f, panelWidth=18*blockSize;
 inline constexpr float landscapeHeight=10*blockSize, panelHeight=landscapeHeight+blockSize;
-inline constexpr float moveInset=3*blockSize, moveHeight=landscapeHeight*.5f;
+inline constexpr float moveInset=2*blockSize, moveHeight=landscapeHeight*.5f;
 struct Field {
     Point origin;
     float entry;
@@ -58,13 +58,7 @@ inline std::string controlRecord(int id,float x,float y,int layer,int target,std
     return out.str();
 }
 
-// Lock X copies displacement. Align the artwork once so its center follows P1
-// even though the editable Move marker is three blocks left of the sky center.
-inline std::string alignPanel(Field field,int art,int layer) {
-    return controlRecord(901,field.entry-blockSize,field.origin.y-blockSize,layer,art,
-                         ",28,"+std::to_string(-int(moveInset))+",10,0,544,1");
-}
-
+// A native X lock adds the player's displacement to the starting art position.
 inline std::string playerMove(Field field,int art,int layer,int time) {
     time=std::clamp(time,0,maxMoveTime);
     std::ostringstream props;
@@ -81,7 +75,6 @@ inline std::vector<std::string> followRecords(Field field,int art,int layer,int 
         records.push_back(controlRecord(1007,field.entry,y,layer,art,",10,0,35,1"));
         records.push_back(controlRecord(1007,*field.exit,y,layer,art,",10,0,35,0"));
     }
-    records.push_back(alignPanel(field,art,layer));
     records.push_back(playerMove(field,art,layer,time));
     return records;
 }

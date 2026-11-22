@@ -15,7 +15,7 @@ void checkFootprint(Piece const& p,float width,float height) {
 
 int main() {
     auto level=fieldFor(std::nullopt);
-    assert(level.origin.x+panelWidth*.5f==90 && level.origin.y==0 && level.entry==0 && !level.exit);
+    assert(level.origin.x+panelWidth*.5f==60 && level.origin.y==0 && level.entry==0 && !level.exit);
     auto small=fieldFor(Bounds{900,10,930,40});
     auto wide=fieldFor(Bounds{900,90,99900,810});
     assert(small.entry==900 && *small.exit>=930 && *small.exit-small.entry==540);
@@ -29,10 +29,12 @@ int main() {
     }
     assert(sliderTime(sliderPosition(defaultMoveTime))==defaultMoveTime);
     for(auto field:{level,small,wide}) {
-        assert(field.origin.x+panelWidth*.5f==field.entry+90 && field.origin.y>=0);
+        assert(field.origin.x+panelWidth*.5f==field.entry+60 && field.origin.y>=0);
         auto controls=followRecords(field,12,7,defaultMoveTime);
-        assert(controls.size()==(field.exit?5u:2u));
-        assert(controls[controls.size()-2]==controlRecord(901,field.entry-30,field.origin.y-30,7,12,",28,-90,10,0,544,1"));
+        assert(controls.size()==(field.exit?4u:1u));
+        assert(std::count_if(controls.begin(),controls.end(),[](auto const& record){
+            return record.starts_with("1,901,");
+        })==1);
         auto at=controls.back();
         assert(at==controlRecord(901,field.entry,field.origin.y+150,7,12,",58,1,143,1,29,0,30,0,10,0.50"));
         assert(playerMove(field,12,7,0).ends_with(",10,0.00;"));

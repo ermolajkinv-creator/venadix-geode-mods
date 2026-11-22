@@ -51,10 +51,39 @@ float savedPanelHeight(GameObject* sky,CCSize square) {
     return 0.f;
 }
 
+// Version 1.4.1 used this distance and a separate trigger to undo it at runtime.
+constexpr float previousInset=3*blockSize;
+
 // Offset of the directly activated Move from the sky center in the editor.
 float moveRelativeX(GameObject* sky,float height) {
     if(height==panelHeight)return -moveInset;
     return sky->m_groupCount==2 ? -panelWidth*.5f : 0.f;
+}
+
+// The 1.3.x sky also belonged to a pivot group, and its left edge was on the
+// activation X. A freshly generated sky only needs the shared artwork group.
+bool targetsSky(EffectGameObject* e,GameObject* sky) {
+    for(int i=0;i<sky->m_groupCount;++i)if(sky->getGroupID(i)==e->m_targetGroupID)return true;
+    return false;
+}
+
+EffectGameObject* findPlayerMove(LevelEditorLayer* ed,GameObject* sky,float height) {
+    CCPoint position=sky->getPosition();
+    position.x+=moveRelativeX(sky,height);
+    position.y+=moveHeight-height*.5f;
+    EffectGameObject* found=nullptr;
+    for(auto* o:CCArrayExt<GameObject*>(ed->getAllObjects())) {
+        if(!o || o->m_objectID!=901 || o->m_editorLayer!=sky->m_editorLayer || o->m_editorLayer2 || o->m_groupCount)continue;
+        auto p=o->getPosition()-position;
+        bool previousX=height==panelHeight && std::abs(o->getPositionX()-sky->getPositionX()+previousInset)<.3f;
+        if((std::abs(p.x)>.3f && !previousX) || std::abs(p.y)>.3f)continue;
+        auto e=typeinfo_cast<EffectGameObject*>(o);
+        if(!e || !targetsSky(e,sky) || e->m_isSpawnTriggered || e->m_isTouchTriggered ||
+           !e->m_lockToPlayerX || e->m_lockToPlayerY || e->m_useMoveTarget)continue;
+        if(found)return nullptr;
+        found=e;
+    }
+    return found;
 }
 
 std::string locate(LevelEditorLayer* ed,Field& field,CCSize square,GameObject*& existing) {
@@ -93,11 +122,17 @@ std::string locate(LevelEditorLayer* ed,Field& field,CCSize square,GameObject*& 
         if(!height || std::abs(square.width*std::abs(sky->m_scaleX)-panelWidth)>=.3f)continue;
         Point origin{p.x-panelWidth*.5f,p.y-height*.5f};
         float entry=p.x+moveRelativeX(sky,height);
-        if(!selected.empty() && !section) {
+        bool skySelection=!selected.empty() && !section;
+        float expected=sky->m_groupCount==2 ? legacyEntry : sectionEntry;
+        if(skySelection) {
             if(!selected.contains(sky))continue;
-        } else {
-            float expected=sky->m_groupCount==2 ? legacyEntry : sectionEntry;
-            if(std::abs(entry-expected)>=.3f || std::abs(origin.y-field.origin.y)>=.3f)continue;
+        } else if(std::abs(origin.y-field.origin.y)>=.3f ||
+                  (std::abs(entry-expected)>=.3f && (height!=panelHeight || std::abs(p.x-previousInset-expected)>=.3f)))continue;
+        if(height==panelHeight) {
+            auto* move=findPlayerMove(ed,sky,height);
+            if(!move)return "Could not identify this background's Move. Check its triggers in the editor.";
+            entry=move->getPositionX()+offset->x;
+            if(!skySelection && std::abs(entry-expected)>=.3f)continue;
         }
         if(existing)return "Multiple backgrounds here. Select one sky to update.";
         field.origin=origin;
@@ -118,31 +153,6 @@ public:
         return id>0 && id<=9999 && reserved.insert(id).second?id:0;
     }
 };
-
-// The 1.3.x sky also belonged to a pivot group, and its left edge was on the
-// activation X. A freshly generated sky only needs the shared artwork group.
-bool targetsSky(EffectGameObject* e,GameObject* sky) {
-    for(int i=0;i<sky->m_groupCount;++i)if(sky->getGroupID(i)==e->m_targetGroupID)return true;
-    return false;
-}
-
-EffectGameObject* findPlayerMove(LevelEditorLayer* ed,GameObject* sky,float height) {
-    CCPoint position=sky->getPosition();
-    position.x+=moveRelativeX(sky,height);
-    position.y+=moveHeight-height*.5f;
-    EffectGameObject* found=nullptr;
-    for(auto* o:CCArrayExt<GameObject*>(ed->getAllObjects())) {
-        if(!o || o->m_objectID!=901 || o->m_editorLayer!=sky->m_editorLayer || o->m_editorLayer2 || o->m_groupCount)continue;
-        auto p=o->getPosition()-position;
-        if(std::abs(p.x)>.3f || std::abs(p.y)>.3f)continue;
-        auto e=typeinfo_cast<EffectGameObject*>(o);
-        if(!e || !targetsSky(e,sky) || e->m_isSpawnTriggered || e->m_isTouchTriggered ||
-           !e->m_lockToPlayerX || e->m_lockToPlayerY || e->m_useMoveTarget)continue;
-        if(found)return nullptr;
-        found=e;
-    }
-    return found;
-}
 
 // Identify the stock 1.3.0 or 1.3.1 loop by its connections and editor positions.
 // The Alpha gates and any independent Nine Circles circuit stay in the level.
@@ -226,18 +236,16 @@ std::string repairTracking(LevelEditorLayer* ed,GameObject* sky,Field field,floa
     if(ed->isLayerLocked(layer))return "Unlock the background's editor layer first.";
     auto originals=CCArray::create();
     bool resize=height==landscapeHeight;
+    float shift=moveRelativeX(sky,height)+moveInset;
     std::string batch;
     int art=0;
     if(auto move=findPlayerMove(ed,sky,height)) {
-        if(!resize && std::abs(move->m_duration-time/100.f)<.0001f)return {};
         art=move->m_targetGroupID;
-        // Activation stays at the same level coordinate, including on upgrades.
-        batch=rewriteRecord(ed,move,{{"10",time/100.f}});
-        if(batch.empty())return "Could not read the Move trigger.";
-        originals->addObject(move);
-        if(resize && sky->m_groupCount==2) {
-            // 1.4.0 added this one-off alignment when upgrading 1.3.x art.
-            auto position=move->getPosition()-CCPoint{blockSize,0};
+        shift=(move->getPositionX()-sky->getPositionX())+moveInset;
+        if(!resize || sky->m_groupCount==2) {
+            // Only remove a stock alignment belonging to this panel.
+            float offset=resize ? panelWidth*.5f : previousInset;
+            auto position=move->getPosition()-CCPoint{blockSize,resize?0.f:moveHeight+blockSize};
             EffectGameObject* align=nullptr;
             for(auto* o:CCArrayExt<GameObject*>(ed->getAllObjects())) {
                 if(!o || o->m_objectID!=901 || o->m_editorLayer!=layer || o->m_editorLayer2 || o->m_groupCount)continue;
@@ -246,13 +254,17 @@ std::string repairTracking(LevelEditorLayer* ed,GameObject* sky,Field field,floa
                 auto e=typeinfo_cast<EffectGameObject*>(o);
                 if(!e || e->m_targetGroupID!=art || !e->m_isSilent || e->m_duration!=0 ||
                    e->m_lockToPlayerX || e->m_isSpawnTriggered || e->m_isTouchTriggered ||
-                   std::abs(e->m_moveOffset.x+panelWidth*.5f)>.3f || std::abs(e->m_moveOffset.y)>.3f)continue;
+                   std::abs(e->m_moveOffset.x+offset)>.3f || std::abs(e->m_moveOffset.y)>.3f)continue;
                 if(align)return "Multiple alignment triggers. Check the background in the editor.";
                 align=e;
             }
-            if(!align)return "Could not identify the old alignment trigger.";
-            originals->addObject(align);
+            if(resize && !align)return "Could not identify the old alignment trigger.";
+            if(align)originals->addObject(align);
         }
+        if(!resize && std::abs(shift)<.3f && !originals->count() && std::abs(move->m_duration-time/100.f)<.0001f)return {};
+        batch=rewriteRecord(ed,move,{{"10",time/100.f}});
+        if(batch.empty())return "Could not read the Move trigger.";
+        originals->addObject(move);
     } else {
         if(!resize || !collectLegacyLoop(ed,sky,field,originals,art))
             return "Could not identify this background's Move. Check its triggers in the editor.";
@@ -264,7 +276,10 @@ std::string repairTracking(LevelEditorLayer* ed,GameObject* sky,Field field,floa
                                              {"128",sky->m_scaleX},{"129",sky->m_scaleY*panelHeight/height}});
         if(resizedSky.empty())return "Could not read the background sky.";
         originals->addObject(sky);
-        batch=alignPanel(field,art,layer)+batch+resizedSky;
+        batch+=resizedSky;
+    }
+    if(std::abs(shift)>=.3f) {
+        if(!resize)artwork->addObject(sky);
         for(auto* o:CCArrayExt<GameObject*>(ed->getAllObjects())) {
             if(!o || o==sky || !generated(o))continue;
             for(int i=0;i<o->m_groupCount;++i)if(o->getGroupID(i)==art) {
@@ -276,14 +291,13 @@ std::string repairTracking(LevelEditorLayer* ed,GameObject* sky,Field field,floa
         }
     }
     auto added=ed->createObjectsFromString(batch.c_str(),true,false);
-    if(!added || added->count()!=(resize ? 3u : 1u)) {
+    if(!added || added->count()!=(resize ? 2u : 1u)) {
         if(added)for(auto* o:CCArrayExt<GameObject*>(added))ed->removeObject(o,true);
         return "Could not update the background. Try again.";
     }
     if(artwork->count()) {
         auto undo=UndoObject::createWithTransformObjects(artwork,UndoCommand::Transform);
-        float dx=moveRelativeX(sky,height)+moveInset;
-        for(auto* o:CCArrayExt<GameObject*>(artwork))ed->m_editorUI->moveObject(o,{dx,0.f});
+        for(auto* o:CCArrayExt<GameObject*>(artwork))ed->m_editorUI->moveObject(o,{shift,0.f});
         ed->addToUndoList(undo,false);
     }
     auto restore=UndoObject::createWithArray(originals,UndoCommand::DeleteMulti);
