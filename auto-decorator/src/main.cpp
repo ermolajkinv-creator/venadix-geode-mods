@@ -1,6 +1,7 @@
 #include "structure-picker.hpp"
 #include "style-picker.hpp"
 #include "classic.hpp"
+#include "decoration-batches.hpp"
 #include "structure.hpp"
 #include "styles.hpp"
 #include "relief.hpp"
@@ -968,15 +969,24 @@ namespace {
         return edges;
     }
 
+    bool isThinRail(Slope g) {
+        float thickness = std::min(g.width,g.height);
+        return thickness > 0.f && thickness <= 3.f && std::max(g.width,g.height) >= 6.f*thickness;
+    }
+
     Slope classicGeometry(GameObject* block, bool ramp) {
         if (ramp) return Slope::from(block);
+        auto size = block->getContentSize();
+        if (block->m_objectID == 1) size = CCSize{30.f,30.f};
+        if (block->m_objectID == 468) size = spriteSize(468);
+        Slope visual{size.width * std::abs(block->m_scaleX),size.height * std::abs(block->m_scaleY),
+                     block->getRotation(),false,false};
+        if (isThinRail(visual)) return visual;
         if (auto cell = structureCell(block)) {
             float const side = static_cast<float>(cell->side);
             return {side, side, 0.f, false, false};
         }
-        auto const size = block->m_objectID == 1 ? CCSize{30.f,30.f} : block->getContentSize();
-        return {size.width * std::abs(block->m_scaleX), size.height * std::abs(block->m_scaleY),
-                block->getRotation(), false, false};
+        return visual;
     }
 
     void appendSideDetails(std::string& out, GameObject* block, CCPoint pos, Slope g, bool ramp,
@@ -2078,12 +2088,15 @@ namespace {
         structure::Selection structureSelection;
         classic::Edges perimeter;
 
-        enum class Phase { Index, Outline, Groups, Decorate, Done };
+        enum class Phase { Index, Outline, Groups, Decorate, Rollback, Done };
         Phase phase = Phase::Index;
         unsigned cursor = 0;
         unsigned initialSlots = 0;
-        std::string pending;
-        unsigned pendingCount = 0;
+        DecorationBatches batches;
+        std::unordered_set<GameObject*> rollbackObjects;
+        unsigned rollbackIndex = 0;
+        bool removedThisPass = false;
+        bool reportError = false;
         char const* error = "The editor could not insert all decorations";
 
         using ZoneKey=std::tuple<int64_t,int,int>;
@@ -2162,18 +2175,39 @@ namespace {
             alpha(0,-30.f,0.f,0.f);
             alpha(1,arrival,1.f,0.f);
             alpha(2,arrival+18.f,0.f,.42f);
-            return queue(record);
+            return batches.append(record);
         }
 
-        void appendEffects(std::string& out,GameObject* source,CCPoint pos,Slope g,bool ramp,bool spike,ObjectTrim trim) {
+        // A native outline can be only two units thick (object 468). Tiling a
+        // full block motif at that thickness creates dozens of subpixel pieces.
+        void appendRail(DetailBrush& brush, Slope g, bool existingPanel) {
+            bool horizontal = g.width >= g.height;
+            float thickness = std::min(g.width,g.height);
+            float length = std::max(g.width,g.height);
+            auto at = [&](float along,float across) {
+                return horizontal ? g.offset(along,across) : g.offset(across,along);
+            };
+            if (!existingPanel) {
+                brush.place(panelID,{0,0},g.width,g.height,g.angle,theme.face,0);
+                brush.line(at(-.5f*length,.22f*thickness),at(.5f*length,.22f*thickness),
+                           .32f*thickness,theme.accent,1);
+            }
+            if (heavyGlow) {
+                brush.sprite(glowID,glowSize,{0,0},length,thickness,
+                             g.angle + (horizontal ? 180.f : -90.f),theme.glow,3);
+            }
+        }
+
+        void appendEffects(std::string& out,GameObject* source,CCPoint pos,Slope g,bool ramp,bool spike,ObjectTrim trim,bool rail,bool existingPanel) {
             float unit=std::min(g.width,g.height);
-            if(unit<.05f || (trim.kind==TrimKind::None && !heavyGlow && !triggerDeco))return;
+            if(unit<.05f || (trim.kind==TrimKind::None && !rail && !heavyGlow && !triggerDeco))return;
             Membership groups(source);
             auto ids=groups.serialize();
             DetailBrush brush{out,source,pos,theme,facets,panelWidth,circleWidth,theme.effectOrder(),ids,groups.signature()};
             if (trim.kind == TrimKind::Ridge) ridgeTrim(brush,g,*trim.ridge,lightSprites,heavyGlow);
             else if (trim.kind == TrimKind::Speed || trim.kind == TrimKind::Portal) portalTrim(brush,g,trim.kind==TrimKind::Speed,lightSprites,heavyGlow);
             else if (trim.kind != TrimKind::None) roundTrim(brush,g,trim.kind,lightSprites,heavyGlow);
+            else if(rail) appendRail(brush,g,existingPanel);
             else if(heavyGlow)luminousEdges(brush,g,ramp,spike,perimeter,lightSprites);
             if(!triggerDeco || groups.ids.size()>=10)return;
             auto it=zones.find(zoneAt(source,pos.x));if(it==zones.end())return;
@@ -2243,10 +2277,13 @@ namespace {
 
         void mapStructure(GameObject* block) {
             if(triggerDeco)planLamp(block);
-            if (auto cell = structureCell(block)) structureSelection.add(*cell);
             bool const slope = block->m_objectType == GameObjectType::Slope;
             if (slope || block->m_objectType == GameObjectType::Solid) {
-                for (auto const& edge : classicOutline(classicGeometry(block, slope), slope)) {
+                auto geometry = classicGeometry(block,slope);
+                if (!slope && !isThinRail(geometry)) {
+                    if (auto cell = structureCell(block)) structureSelection.add(*cell);
+                }
+                for (auto const& edge : classicOutline(geometry, slope)) {
                     auto const p = block->getPosition() + edge.start;
                     perimeter.add(p.x, p.y, edge.along.x, edge.along.y, edge.inward.x, edge.inward.y,
                                      edge.length, block->m_editorLayer, block->m_editorLayer2);
@@ -2276,7 +2313,10 @@ namespace {
             auto const sourceCenter = block->getPosition();
             auto const key = panelKey(slope ? slopePanelID : panelID, block, sourceCenter);
             bool const hasPanels = occupied.contains(key);
-            if (trim.kind==TrimKind::None && !spike && !visited.insert(key).second) {
+            bool const rail = block->m_objectType == GameObjectType::Solid && trim.kind == TrimKind::None
+                && isThinRail(geometry)
+                && (!classic || decorationID == classicDefaultID);
+            if (trim.kind==TrimKind::None && !spike && !rail && !visited.insert(key).second) {
                 return true;
             }
             auto const saved = savedPosition(block, editor);
@@ -2287,14 +2327,14 @@ namespace {
             auto const position = *saved;
             auto const blockScale = std::abs(block->m_scaleX);
             std::string motif;
-            appendEffects(motif,block,position,geometry,slope,spike,trim);
-            if(trim.kind!=TrimKind::None)return queue(motif);
+            appendEffects(motif,block,position,geometry,slope,spike,trim,rail,hasPanels);
+            if(rail || trim.kind!=TrimKind::None)return batches.append(motif);
             if (theme.realistic()) {
                 Membership groups(block);
                 auto ids=groups.serialize();
                 DetailBrush brush{motif,block,position,theme,facets,panelWidth,circleWidth,frameOrder,ids,groups.signature()};
                 landscape(brush,geometry,slope,spike,perimeter,triangleSize,lightSprites.halo);
-                return queue(motif);
+                return batches.append(motif);
             }
             finishes.hasPanel = hasPanels;
             finishes.replacements.clear();
@@ -2302,7 +2342,7 @@ namespace {
             auto neighbors = cell ? structureSelection.neighbors(*cell) : structure::Neighbors{};
             appendAccents({motif,block,position,theme,facets,panelWidth,circleWidth},geometry,slope,spike,neighbors,perimeter);
             // Keep the saved lava layout, including those produced before version 1.16.
-            if (!spike && theme.style == Style::Inferno && hasPanels) return queue(motif);
+            if (!spike && theme.style == Style::Inferno && hasPanels) return batches.append(motif);
             if (slope) {
                 // A ramp can cap a pier with either flat leg after rotation or reflection.
                 for (auto const& edge : classicOutline(geometry,true)) {
@@ -2318,7 +2358,7 @@ namespace {
             std::string spikeArt;
             if (spike) {
                 appendSpike(spikeArt, block, position, theme, spikeSprite, glowSize, cornerSize, panelWidth, circleWidth, spikePanels);
-                if (theme.style == Style::Inferno && spikeArt.empty()) return queue(motif);
+                if (theme.style == Style::Inferno && spikeArt.empty()) return batches.append(motif);
             }
             auto drawRelief = [&](bool legacy) {
                 auto adj = legacy && slope ? structure::Neighbors{} : neighbors;
@@ -2407,37 +2447,24 @@ namespace {
                 collect(freeSide, block->getRotation());
                 if (cell) collect(static_cast<float>(cell->side), 0.f);
             }
-            return queue(motif);
+            return batches.append(motif);
         }
 
         void markReplacement(GameObject* object) {
             if (replacementSet.insert(object).second) replaced->addObject(object);
         }
 
-        bool flush() {
-            if (!pendingCount) return true;
-            auto* objects = editor->createObjectsFromString(pending.c_str(),true,false);
+        bool pasteBatch() {
+            size_t count;
+            auto records = batches.take(count);
+            auto start = std::chrono::steady_clock::now();
+            auto* objects = editor->createObjectsFromString(records.c_str(),true,false);
             unsigned before = added->count();
             if (objects) for (auto* obj : CCArrayExt<GameObject*>(objects)) {
                 if (obj) added->addObject(obj);
             }
-            bool complete = added->count() - before == pendingCount;
-            pending.clear();
-            pendingCount = 0;
-            return complete;
-        }
-
-        bool queue(std::string_view records) {
-            // A single long scaled object can generate more records than one native paste.
-            constexpr unsigned batchSize = 256;
-            while (!records.empty()) {
-                auto end = records.find(';');
-                if (end == std::string_view::npos) return false;
-                pending.append(records.substr(0,end+1));
-                records.remove_prefix(end+1);
-                if (++pendingCount == batchSize && !flush()) return false;
-            }
-            return true;
+            batches.recordPasteTime(std::chrono::steady_clock::now() - start, count);
+            return added->count() - before == count;
         }
 
         void finish() {
@@ -2479,8 +2506,42 @@ namespace {
         }
 
         void fail() {
-            cancel();
-            Notification::create(error,NotificationIcon::Error)->show();
+            reportError = true;
+            requestCancel();
+        }
+
+        void finishRollback() {
+            phase = Phase::Done;
+            editor->setUserObject(busyID,nullptr);
+            if (added->count() && editor->m_editorUI) {
+                editor->m_editorUI->updateButtons();
+                editor->m_editorUI->updateObjectInfoLabel();
+            }
+            if (reportError) Notification::create(error,NotificationIcon::Error)->show();
+        }
+
+        void rollbackSlice(std::chrono::steady_clock::time_point until) {
+            auto* world = editor->getAllObjects();
+            unsigned removed = 0;
+            do {
+                if (!world || rollbackObjects.empty()) break;
+                // Only delete retained objects that are still in the live level.
+                rollbackIndex = std::min(rollbackIndex, world->count());
+                if (!rollbackIndex) {
+                    if (!removedThisPass) break;
+                    rollbackIndex = world->count();
+                    removedThisPass = false;
+                    continue;
+                }
+                auto* obj = static_cast<GameObject*>(world->objectAtIndex(--rollbackIndex));
+                if (rollbackObjects.erase(obj)) {
+                    editor->removeObject(obj,true);
+                    removedThisPass = true;
+                    ++removed;
+                }
+                if (removed >= 32 || std::chrono::steady_clock::now() >= until) return;
+            } while (true);
+            finishRollback();
         }
 
     public:
@@ -2506,46 +2567,62 @@ namespace {
 
         ~DecorationRun() { cancel(); }
 
+        void requestCancel() {
+            if (phase == Phase::Done || phase == Phase::Rollback) return;
+            phase = Phase::Rollback;
+            rollbackObjects.reserve(added->count());
+            for (auto* obj : CCArrayExt<GameObject*>(added)) rollbackObjects.insert(obj);
+            auto* world = editor->getAllObjects();
+            rollbackIndex = world ? world->count() : 0;
+            if (rollbackObjects.empty()) finishRollback();
+        }
+
+        // On scene teardown there will be no more scheduled frames.
         void cancel() {
-            if (phase == Phase::Done) return;
-            phase = Phase::Done;
-            if (added->count()) {
-                // Another editor tool may have removed objects between frames.
-                std::unordered_set<GameObject*> live;
-                for (auto* object : CCArrayExt<GameObject*>(editor->getAllObjects())) live.insert(object);
-                for (auto* object : CCArrayExt<GameObject*>(added)) {
-                    if (live.contains(object)) editor->removeObject(object,true);
-                }
-                if (auto* ui = editor->m_editorUI) {
-                    ui->updateButtons();
-                    ui->updateObjectInfoLabel();
-                }
-            }
-            editor->setUserObject(busyID,nullptr);
+            requestCancel();
+            while (phase == Phase::Rollback)
+                rollbackSlice(std::chrono::steady_clock::time_point::max());
         }
 
         std::string progress() const {
+            if (phase == Phase::Rollback) return fmt::format("Removing details  {}",rollbackObjects.size());
+            if (phase == Phase::Decorate)
+                return fmt::format("Decorating  {} / {}\nPlaced  {}",cursor,selection->count(),added->count());
             if (phase == Phase::Groups) return "Preparing passage lights";
             if (phase == Phase::Index) return fmt::format("Reading level  {} / {}",cursor,levelObjects->count());
-            return fmt::format("{}  {} / {}",phase == Phase::Outline ? "Reading selection" : "Decorating",
-                               cursor,selection->count());
+            return fmt::format("Reading selection  {} / {}",cursor,selection->count());
         }
 
         bool advance() {
             if (phase == Phase::Done) return true;
+            auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(5);
+            if (phase == Phase::Rollback) {
+                rollbackSlice(until);
+                return phase == Phase::Done;
+            }
             if (!selection->count()) {
                 error = "Select objects that are still in the level.";
                 fail();
-                return true;
+                return phase == Phase::Done;
             }
             auto* world = editor->getAllObjects();
             if (!world || world->count() != initialSlots + added->count()) {
                 error = "Level changed. Select objects and try Decor again.";
                 fail();
-                return true;
+                return phase == Phase::Done;
             }
-            auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(5);
+            bool pasted = false;
             do {
+                bool sourcesDone = phase == Phase::Decorate && cursor == selection->count();
+                if (batches.ready() || (sourcesDone && !batches.empty())) {
+                    if (pasted) return false;
+                    if (!pasteBatch()) {
+                        fail();
+                        return phase == Phase::Done;
+                    }
+                    pasted = true;
+                    continue;
+                }
                 switch (phase) {
                     case Phase::Index:
                         if (cursor < levelObjects->count()) {
@@ -2572,15 +2649,12 @@ namespace {
                     case Phase::Decorate:
                         if (cursor < selection->count()) {
                             if (!decorateBlock(static_cast<GameObject*>(selection->objectAtIndex(cursor++)))) fail();
-                        } else if (flush()) {
-                            finish();
-                        } else {
-                            fail();
-                        }
+                        } else finish();
                         break;
+                    case Phase::Rollback: return false;
                     case Phase::Done: break;
                 }
-                if (phase == Phase::Done) return true;
+                if (phase == Phase::Rollback || phase == Phase::Done) return phase == Phase::Done;
             } while (std::chrono::steady_clock::now() < until);
             return false;
         }
@@ -2595,7 +2669,8 @@ namespace {
             if (!Popup::init(280,122,"GJ_square05.png")) return false;
             setTitle("Auto Decorator");
             status = CCLabelBMFont::create("","bigFont.fnt");
-            status->setPosition({140,65});
+            status->setAlignment(kCCTextAlignmentCenter);
+            status->setPosition({140,66});
             m_mainLayer->addChild(status);
             showProgress();
             auto* cancelButton = CCMenuItemSpriteExtra::create(ButtonSprite::create("Cancel",.5f),
@@ -2628,9 +2703,9 @@ namespace {
             Popup::onExit();
         }
 
-        void onClose(CCObject* sender) override {
-            run->cancel();
-            Popup::onClose(sender);
+        void onClose(CCObject*) override {
+            run->requestCancel();
+            showProgress();
         }
 
     public:
