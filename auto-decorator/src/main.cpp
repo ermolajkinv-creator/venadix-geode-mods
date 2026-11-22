@@ -1,3 +1,4 @@
+#include "../../editor-layout/editor-menu.hpp"
 #include "structure-picker.hpp"
 #include "style-picker.hpp"
 #include "classic.hpp"
@@ -2879,8 +2880,6 @@ class $modify(AutoDecoratorEditor, EditorUI) {
 
         auto menu = CCMenu::create();
         menu->setID(menuID);
-        auto const size = CCDirector::sharedDirector()->getWinSize();
-        menu->setPosition({size.width - 42.f, size.height - 55.f});
         menu->addChild(button);
         auto style = Mod::get()->getSettingValue<std::string>("style");
         auto* styleSprite = ButtonSprite::create(style.c_str(), 99, 0, 0.65f, true);
@@ -2891,7 +2890,7 @@ class $modify(AutoDecoratorEditor, EditorUI) {
         styleButton->setID("auto-decorator-style");
         styleButton->setPosition({0.f, -21.f});
         menu->addChild(styleButton);
-        addChild(menu, 2);
+        venadix::editor_menu::add(this,menu);
         return true;
     }
 

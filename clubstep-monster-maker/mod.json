@@ -3,7 +3,7 @@
   "gd": { "win": "2.2081", "android": "2.2081", "ios": "2.2081" },
   "id": "venadix.clubstep-monster-maker",
   "name": "Clubstep Monster Maker",
-  "version": "v1.6.2",
+  "version": "v1.6.3",
   "developer": "Venadix",
   "description": "Choose from 26 new Clubstep monsters and 8 favorites from clubstep monsters 2, or generate your own.",
   "dependencies": { "editortools.auto-decorator": ">=v1.20.0" }

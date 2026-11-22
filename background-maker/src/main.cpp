@@ -1,6 +1,7 @@
 #include "pulse.hpp"
 #include <bitset>
 #include <Geode/Geode.hpp>
+#include "../../editor-layout/editor-menu.hpp"
 #include <Geode/modify/EditorUI.hpp>
 #include <Geode/ui/ColorPickPopup.hpp>
 #include <Geode/ui/Notification.hpp>
@@ -713,11 +714,9 @@ class $modify(BackgroundMakerEditor,EditorUI) {
         if(!EditorUI::init(ed))return false;
         auto* menu=CCMenu::create();
         menu->setID("background-menu"_spr);
-        auto size=CCDirector::sharedDirector()->getWinSize();
-        menu->setPosition({size.width-179.f,size.height-79.f});
         auto* item=CCMenuItemSpriteExtra::create(ButtonSprite::create("BG",.52f),this,menu_selector(BackgroundMakerEditor::onBackground));
         item->setScale(.80f);menu->addChild(item);
-        menu->setVisible(m_fields->visible);addChild(menu,2);return true;
+        menu->setVisible(m_fields->visible);venadix::editor_menu::add(this,menu);return true;
     }
     void showUI(bool show) {
         EditorUI::showUI(show);m_fields->visible=show;

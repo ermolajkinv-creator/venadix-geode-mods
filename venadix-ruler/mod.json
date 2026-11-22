@@ -3,7 +3,7 @@
   "gd": { "win": "2.2081", "android": "2.2081", "ios": "2.2081" },
   "id": "venadix.ruler",
   "name": "Venadix Ruler",
-  "version": "v1.0.1",
+  "version": "v1.0.2",
   "developer": "Venadix",
   "description": "Measure a selection, the distance between two centers and the horizontal or vertical clearance in the level editor."
 }

@@ -1,3 +1,4 @@
+#include "../../editor-layout/editor-menu.hpp"
 #include "monster.hpp"
 #include "gallery.hpp"
 #include <Geode/Geode.hpp>
@@ -382,12 +383,10 @@ class $modify(MonsterEditor,EditorUI) {
     struct Fields { bool visible=true; };
     bool init(LevelEditorLayer* editor) {
         if(!EditorUI::init(editor))return false;
-        auto win=CCDirector::get()->getWinSize();
         auto* menu=CCMenu::create();menu->setID("maker-menu"_spr);
-        menu->setPosition({win.width-43,win.height-99});
         auto* item=CCMenuItemSpriteExtra::create(ButtonSprite::create("Monsters",.49f),this,menu_selector(MonsterEditor::onMaker));
         item->setScale(.83f);item->setID("open-maker"_spr);
-        menu->addChild(item);menu->setVisible(m_fields->visible);addChild(menu,2);
+        menu->addChild(item);menu->setVisible(m_fields->visible);venadix::editor_menu::add(this,menu);
         return true;
     }
     void showUI(bool show) {

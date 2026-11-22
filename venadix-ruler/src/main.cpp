@@ -1,3 +1,4 @@
+#include "../../editor-layout/editor-menu.hpp"
 #include "measurement.hpp"
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
@@ -135,17 +136,15 @@ class $modify(VenadixRulerEditor, EditorUI) {
 
     bool init(LevelEditorLayer* editor) {
         if (!EditorUI::init(editor)) return false;
-        auto win = CCDirector::get()->getWinSize();
         auto* menu = CCMenu::create();
         menu->setID("ruler-menu"_spr);
-        menu->setPosition({win.width - 111.f, win.height - 79.f});
         auto* item = CCMenuItemSpriteExtra::create(ButtonSprite::create("Ruler", .5f),
                                                    this, menu_selector(VenadixRulerEditor::onRuler));
         item->setID("open-ruler"_spr);
         item->setScale(.82f);
         menu->addChild(item);
         menu->setVisible(m_fields->uiVisible);
-        addChild(menu, 2);
+        venadix::editor_menu::add(this,menu);
         return true;
     }
 

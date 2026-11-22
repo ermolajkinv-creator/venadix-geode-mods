@@ -6,7 +6,7 @@
   },
   "id": "venadix.toolkit",
   "name": "Venadix Toolkit",
-  "version": "v1.1.1",
+  "version": "v1.1.2",
   "developer": "Venadix",
   "description": "Level info, play session stats and editor tools for camera bookmarks, framing selections and matching objects.",
   "settings": {

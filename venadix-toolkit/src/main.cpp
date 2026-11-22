@@ -1,3 +1,4 @@
+#include "../../editor-layout/editor-menu.hpp"
 #include "structure-picker.hpp"
 #include "editor-tools.hpp"
 #include <Geode/Geode.hpp>
@@ -286,14 +287,11 @@ class $modify(ToolkitEditor, EditorUI) {
 
     bool init(LevelEditorLayer* editor) {
         if (!EditorUI::init(editor)) return false;
-        auto win = CCDirector::get()->getWinSize();
         auto* menu = CCMenu::create();
         menu->setID("editor-toolkit-menu"_spr);
-        // Leave space at the right for Auto Decorator's button and style selector.
-        menu->setPosition({win.width - 111.f, win.height - 55.f});
         menu->addChild(toolkitButton(this, menu_selector(ToolkitEditor::onToolkit)));
         menu->setVisible(m_fields->uiVisible);
-        addChild(menu, 2);
+        venadix::editor_menu::add(this,menu);
         return true;
     }
 

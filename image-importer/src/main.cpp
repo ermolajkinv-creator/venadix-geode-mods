@@ -1,3 +1,4 @@
+#include "../../editor-layout/editor-menu.hpp"
 #include "placement.hpp"
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
@@ -253,14 +254,12 @@ public:
 class $modify(VenadixImageEditor,EditorUI) {
     bool init(LevelEditorLayer* layer) {
         if (!EditorUI::init(layer)) return false;
-        auto win=CCDirector::get()->getWinSize();
         auto* menu=CCMenu::create();
         menu->setID("image-menu"_spr);
-        menu->setPosition({win.width-111.f,win.height-101.f});
         auto* item=CCMenuItemSpriteExtra::create(ButtonSprite::create("Image",.5f),this,
             menu_selector(VenadixImageEditor::onImage));
         item->setID("open-importer"_spr); item->setScale(.82f);
-        menu->addChild(item); addChild(menu,2);
+        menu->addChild(item); venadix::editor_menu::add(this,menu);
         return true;
     }
     void showUI(bool visible) {

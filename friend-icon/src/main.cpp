@@ -1,3 +1,4 @@
+#include "../../editor-layout/editor-menu.hpp"
 #include <cstring>
 #include "profile.hpp"
 #include "raster.hpp"
@@ -192,14 +193,12 @@ public:
 class $modify(VenadixFriendIconEditor, EditorUI) {
     bool init(LevelEditorLayer* ed) {
         if (!EditorUI::init(ed)) return false;
-        auto win=CCDirector::get()->getWinSize();
         auto* menu=CCMenu::create();
         menu->setID("friend-icon-menu"_spr);
-        menu->setPosition({win.width-179.f,win.height-101.f});
         auto* item=CCMenuItemSpriteExtra::create(ButtonSprite::create("Icon",.5f),this,
             menu_selector(VenadixFriendIconEditor::onFriendIcon));
         item->setID("open-friend-icon"_spr); item->setScale(.82f);
-        menu->addChild(item); addChild(menu,2);
+        menu->addChild(item); venadix::editor_menu::add(this,menu);
         return true;
     }
     void showUI(bool visible) {

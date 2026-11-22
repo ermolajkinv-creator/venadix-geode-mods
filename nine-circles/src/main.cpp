@@ -5,6 +5,7 @@
 #include "sequence.hpp"
 #include "trigger-record.hpp"
 #include <Geode/Geode.hpp>
+#include "../../editor-layout/editor-menu.hpp"
 #include <Geode/modify/EditorUI.hpp>
 #include <Geode/ui/ColorPickPopup.hpp>
 #include <Geode/ui/Notification.hpp>
@@ -685,10 +686,8 @@ class $modify(NineCirclesEditor,EditorUI) {
     bool init(LevelEditorLayer* ed) {
         if(!EditorUI::init(ed))return false;
         auto* menu=CCMenu::create();menu->setID("circles-menu"_spr);
-        auto size=CCDirector::sharedDirector()->getWinSize();
-        menu->setPosition({size.width-179.f,size.height-55.f});
         auto* item=CCMenuItemSpriteExtra::create(ButtonSprite::create("Circles",.52f),this,menu_selector(NineCirclesEditor::onCircles));
-        item->setScale(.80f);menu->addChild(item);menu->setVisible(m_fields->visible);addChild(menu,2);return true;
+        item->setScale(.80f);menu->addChild(item);menu->setVisible(m_fields->visible);venadix::editor_menu::add(this,menu);return true;
     }
     void showUI(bool show) {
         EditorUI::showUI(show);m_fields->visible=show;
