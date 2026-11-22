@@ -1,6 +1,7 @@
 #include "../src/profile.hpp"
 #include "../src/raster.hpp"
 #include <cassert>
+#include <cmath>
 #include <vector>
 
 using namespace friendicon;
@@ -34,23 +35,53 @@ int main() {
     }
 
     std::vector<Pixel> raw(100*100);
-    assert(iconImage(raw,100,100).pixels.empty());
-    assert(iconImage(raw,50,40).pixels.empty());
+    assert(iconPlan(raw,100,100).tiles.empty());
+    assert(iconPlan(raw,50,40).tiles.empty());
+    assert(blockPixelSize({}) == 0.f);
     // Asymmetric icon with an internal hole, a translucent rim and a unique upper-left pixel.
-    for(int y=16;y<76;++y) for(int x=10;x<90;++x)
+    for (int y=16; y<76; ++y) for (int x=10; x<90; ++x)
         raw[y*100+x] = x<14 ? Pixel{0,0,128,128} : Pixel{240,110,10,255};
-    for(int y=30;y<60;++y) for(int x=40;x<60;++x) raw[y*100+x]={};
-    for(int y=16;y<24;++y) for(int x=10;x<18;++x) raw[y*100+x]={255,255,255,255};
-    auto image=iconImage(raw,100,100);
-    assert(image.width==48 && image.height==36);
+    for (int y=30; y<60; ++y) for (int x=40; x<60; ++x) raw[y*100+x]={};
+    for (int y=16; y<24; ++y) for (int x=10; x<18; ++x) raw[y*100+x]={255,255,255,255};
+    auto plan=iconPlan(raw,100,100);
+    auto const& image=plan.preview;
+    assert(image.width==72 && image.height==54);
+    assert(plan.canvasWidth*blockPixelSize(plan)==30.f);
+    assert(plan.canvasHeight*blockPixelSize(plan)==22.5f);
     assert((image.pixels.front()==Pixel{255,255,255,255}));
     assert((image.pixels.back()==Pixel{240,110,10,255}));
-    assert((image.pixels[35*48]==Pixel{0,0,255,128}));
-    assert(image.pixels[18*48+24].a==0);
-    auto plan=mosaic::sourcePlan(image,1400);
-    assert(plan.sourceColors && plan.objectCount()<=1400 && !plan.tiles.empty());
+    assert((image.pixels[53*72]==Pixel{0,0,255,128}));
+    assert(image.pixels[27*72+36].a==0);
     std::vector<Pixel> restored(image.pixels.size());
-    for(auto tile:plan.tiles) for(int y=tile.y;y<tile.y+tile.height;++y)
-        for(int x=tile.x;x<tile.x+tile.width;++x) restored[y*image.width+x]=tile.color;
+    for (auto tile:plan.tiles) for (int y=tile.y; y<tile.y+tile.height; ++y)
+        for (int x=tile.x; x<tile.x+tile.width; ++x) restored[y*image.width+x]=tile.color;
     assert(restored==image.pixels);
+
+    // One-sample markings survive even on a skin that used to trip the 1400-object budget.
+    std::vector<Pixel> markings(72*72);
+    for (int y=0; y<72; ++y) for (int x=0; x<72; ++x) {
+        uint8_t alpha=static_cast<uint8_t>(8*((x+y)%31+1));
+        markings[y*72+x]=(x+y)%2 ? Pixel{alpha,0,0,alpha} : Pixel{0,alpha,0,alpha};
+    }
+    auto detailed=iconPlan(markings,72,72);
+    assert(detailed.tiles.size()==72*72 && detailed.opacityLevels.size()==31);
+    assert(detailed.canvasHeight*blockPixelSize(detailed)==30.f);
+    for (int i=0; i<72*72; ++i) {
+        auto pixel=detailed.preview.pixels[i];
+        assert(pixel.r==(markings[i].r ? 255 : 0));
+        assert(pixel.g==(markings[i].g ? 255 : 0));
+        assert(std::abs(int(pixel.a)-int(markings[i].a))<=4);
+    }
+
+    // A thin vertical outline has empty margins and one faint outlying sample
+    // that disappears when filtered. Only visible art should count towards its size.
+    std::vector<Pixel> tall(200*200);
+    for (int y=60; y<180; ++y) for (int x=40; x<100; ++x)
+        tall[y*200+x]={16,0,0,16};
+    tall[40*200+40]={4,0,0,4};
+    auto outline=iconPlan(tall,200,200);
+    float unit=blockPixelSize(outline);
+    assert(!outline.tiles.empty() && outline.canvasHeight*unit==30.f);
+    assert(std::abs(outline.canvasWidth*unit-15.f)<unit);
+    assert(outline.preview.pixels.front().a && outline.preview.pixels.back().a);
 }

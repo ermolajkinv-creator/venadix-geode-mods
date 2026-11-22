@@ -34,6 +34,7 @@ struct Plan {
 };
 constexpr int maxSide = 96;
 constexpr int sourceSide = 512;
+Image resized(Image const& image, int longestSide);
 Loaded load(std::filesystem::path const& path);
 Plan plan(Image const& image, int longestSide, Palette palette = Palette::Original,
           std::size_t objectLimit = 0);

@@ -2,42 +2,58 @@
 
 #include "image.hpp"
 #include <algorithm>
-#include <cmath>
 #include <span>
 
 namespace friendicon {
-// Crop the rendered icon and sample its premultiplied framebuffer before converting to
-// straight RGBA for the image planner. Keep a small set of alpha levels for edge detail.
-inline mosaic::Image iconImage(std::span<const mosaic::Pixel> source, int width, int height) {
+inline mosaic::Image cropVisible(std::span<const mosaic::Pixel> source, int width, int height,
+                                 int minimumAlpha) {
     if (width < 1 || height < 1 || source.size() != size_t(width)*height) return {};
     int left = width, top = height, right = -1, bottom = -1;
-    for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
-        if (source[size_t(y)*width+x].a < 8) continue;
-        left = std::min(left, x); right = std::max(right, x);
-        top = std::min(top, y); bottom = std::max(bottom, y);
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            if (source[size_t(y)*width+x].a < minimumAlpha) continue;
+            left = std::min(left,x);
+            right = std::max(right,x);
+            top = std::min(top,y);
+            bottom = std::max(bottom,y);
+        }
     }
     if (right < left) return {};
-    int w = right-left+1, h = bottom-top+1;
-    double ratio = std::min(1., 48./std::max(w,h));
-    mosaic::Image out;
-    out.width = std::max(1, int(std::lround(w*ratio)));
-    out.height = std::max(1, int(std::lround(h*ratio)));
-    out.pixels.resize(out.width*out.height);
-    for (int y = 0; y < out.height; ++y) for (int x = 0; x < out.width; ++x) {
-        int x0 = x*w/out.width, x1 = (x+1)*w/out.width;
-        int y0 = y*h/out.height, y1 = (y+1)*h/out.height;
-        int r=0, g=0, b=0, a=0;
-        for (int v=y0; v<y1; ++v) for (int u=x0; u<x1; ++u) {
-            auto p = source[size_t(top+v)*width+left+u];
-            r+=p.r; g+=p.g; b+=p.b; a+=p.a;
-        }
-        if (!a) continue;
-        auto straight = [a](int channel) { return uint8_t(std::min(255,(channel*255+a/2)/a)); };
-        int samples=(x1-x0)*(y1-y0);
-        int opacity=int(std::lround(8.*a/(255.*samples)));
-        if (opacity) out.pixels[y*out.width+x] = {
-            straight(r),straight(g),straight(b),uint8_t((opacity*255+4)/8)};
+    mosaic::Image result{right-left+1, bottom-top+1, {}};
+    result.pixels.reserve(size_t(result.width)*result.height);
+    for (int y = top; y <= bottom; ++y) {
+        auto row = source.subspan(size_t(y)*width+left,result.width);
+        result.pixels.insert(result.pixels.end(),row.begin(),row.end());
     }
-    return out;
+    return result;
+}
+
+inline mosaic::Plan iconPlan(std::span<const mosaic::Pixel> framebuffer, int width, int height) {
+    auto icon = cropVisible(framebuffer,width,height,4);
+    if (icon.pixels.empty()) return {};
+
+    // The framebuffer stores premultiplied RGB. The shared area filter expects straight RGBA.
+    for (auto& pixel : icon.pixels) {
+        if (pixel.a == 0 || pixel.a == 255) continue;
+        auto straight = [alpha=pixel.a](int value) {
+            return static_cast<uint8_t>(std::min(255,(value*255+alpha/2)/alpha));
+        };
+        pixel = {straight(pixel.r),straight(pixel.g),straight(pixel.b),pixel.a};
+    }
+    auto sampled = mosaic::resized(icon,72);
+    // Every partial opacity needs one GD group. Share it across all pixels at that opacity.
+    constexpr int alphaSteps = 32;
+    for (auto& pixel : sampled.pixels) {
+        int step = (pixel.a*alphaSteps+127)/255;
+        pixel.a = static_cast<uint8_t>((step*255+alphaSteps/2)/alphaSteps);
+    }
+    // Faint tips can disappear during sampling. Size the block to the actual placed tiles.
+    return mosaic::sourcePlan(cropVisible(sampled.pixels,sampled.width,sampled.height,1),0);
+}
+
+inline float blockPixelSize(mosaic::Plan const& plan) {
+    constexpr float block = 30.f;
+    int longestSide = std::max(plan.canvasWidth,plan.canvasHeight);
+    return longestSide > 0 ? block/longestSide : 0.f;
 }
 }

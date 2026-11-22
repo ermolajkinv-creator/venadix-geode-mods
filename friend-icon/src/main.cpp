@@ -23,9 +23,13 @@ web::WebFuture lookup(char const* endpoint, std::string form) {
 }
 
 mosaic::Plan capture(SimplePlayer* player) {
-    constexpr int side = 96;
+    // CCRenderTexture takes points. Capture the same supersampled frame on each display density.
+    float density = CCDirector::get()->getContentScaleFactor();
+    if (!(density > 0.f) || !std::isfinite(density)) return {};
+    int side = static_cast<int>(std::ceil(480.f / density));
     auto* texture = CCRenderTexture::create(side, side, kCCTexture2DPixelFormat_RGBA8888);
     if (!texture) return {};
+    player->setScale(5.f / density);
     player->setPosition({side*.5f, side*.5f});
     texture->beginWithClear(0,0,0,0);
     player->visit();
@@ -37,7 +41,7 @@ mosaic::Plan capture(SimplePlayer* player) {
     // Read back a top-down RGBA buffer. The framebuffer uses premultiplied colors.
     std::vector<mosaic::Pixel> pixels(size_t(w)*h);
     std::memcpy(pixels.data(),image->getData(),pixels.size()*sizeof(mosaic::Pixel));
-    return mosaic::sourcePlan(friendicon::iconImage(pixels,w,h),1400);
+    return friendicon::iconPlan(pixels,w,h);
 }
 
 class FriendIconPopup final : public Popup {
@@ -138,7 +142,7 @@ class FriendIconPopup final : public Popup {
         auto layer=std::max<short>(0,ed->m_currentLayer);
         if (ed->isLayerLocked(layer)) { setStatus("Unlock the current editor layer first."); return; }
         placement=std::make_unique<mosaic::Placement>(ed.data(),plan,layer);
-        auto error=placement->prepare(60.f/std::max(plan.canvasWidth,plan.canvasHeight));
+        auto error=placement->prepare(friendicon::blockPixelSize(plan));
         if (!error.empty()) { placement.reset(); setStatus(error); return; }
         enableInsert(false); find->setEnabled(false); input->setEnabled(false);
         setStatus("Inserting icon...");

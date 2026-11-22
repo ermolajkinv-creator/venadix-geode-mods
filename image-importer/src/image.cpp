@@ -172,7 +172,7 @@ Pixel paletteColor(Pixel c, Palette palette) {
 Plan atResolution(Image const& image, int longestSide, Palette palette, bool sourceColors) {
     Plan result;
     result.sourceColors = sourceColors;
-    result.preview = resize(image.pixels.data(),image.width,image.height,longestSide);
+    result.preview = resized(image,longestSide);
     auto& pic = result.preview;
     // The pixel-art presets simulate coverage. Source keeps straight alpha for native alpha groups.
     constexpr int threshold[4][4] = {{0,8,2,10},{12,4,14,6},{3,11,1,9},{15,7,13,5}};
@@ -241,6 +241,12 @@ Plan fit(Image const& image, int longestSide, Palette palette, std::size_t objec
 }
 
 }
+Image resized(Image const& image, int longestSide) {
+    if (image.width < 1 || image.height < 1 || longestSide < 1 ||
+        image.pixels.size() != size_t(image.width)*image.height) return {};
+    return resize(image.pixels.data(),image.width,image.height,longestSide);
+}
+
 Plan plan(Image const& image, int longestSide, Palette palette, std::size_t objectLimit) {
     return fit(image,std::clamp(longestSide,1,maxSide),palette,objectLimit,false);
 }

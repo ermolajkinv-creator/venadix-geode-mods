@@ -49,8 +49,8 @@ namespace {
                 {1,8,0}, {5,0,0}, "b73bea1eb4160e8d0d3ad7ed788dff0b1f6e23a79588f98f766f15624de87339", true, {255,174,66}},
         Package{"venadix.background-maker", "Background Maker", "Timed player X lock and six backgrounds",
                 {1,5,0}, {5,0,0}, "5fe1a376ec610421b2417c94eb7e0be29a7eb302e1aaf812ba0a2eb89fe9dc6b", true, {139,211,225}},
-        Package{"venadix.friend-icon", "Friend Icon", "Insert a player's icon by username",
-                {1,0,0}, {5,0,0}, "07b96a64d7b7a8b8c1afb6c1c52a7a2d09f545d58fd6e25d03dab563ecd2cb55", true, {170,216,155}}
+        Package{"venadix.friend-icon", "Friend Icon", "Insert a detailed one-block player icon",
+                {1,1,0}, {5,0,0}, "099fb23a2e1b7f5081797212d0d0c89e77d925af52bdb5df2c8834e618a432f7", true, {170,216,155}}
     };
     constexpr size_t count = packages.size();
     constexpr std::array<size_t, 9> catalogPackages{0, 1, 3, 4, 5, 6, 7, 8, 9};
