@@ -38,6 +38,38 @@ void recordings() {
         assert(!decode(invalid));
 }
 
+void mobileStartsAndSlots() {
+    for (size_t last:{0,1,2,19}) {
+        for (size_t current=0;current<=last;++current) {
+            auto next=cycleIndex(current,last,1);
+            assert(next<=last && cycleIndex(next,last,-1)==current);
+        }
+    }
+    assert(startPercent(0,400,false)==0 && startPercent(125,500,false)==25);
+    assert(startPercent(800,500,false)==100 && !startPercent(20,0,false));
+    assert(!startPercent(30,200,true));
+
+    namespace fs=std::filesystem;
+    auto dir=fs::temp_directory_path()/("venadix-replays-"+std::to_string(std::random_device{}()));
+    if (!fs::create_directory(dir)) throw std::runtime_error("Temporary replay directory is in use");
+    auto path=[&](bool route,unsigned slot){return dir/("level-1-"+tapeSuffix(route,slot));};
+    auto old=dir/"level-1-manual.vnr";
+    std::ofstream(old)<<"V1 58 2\n4 1 1 1\n57 1 0 1\n";
+    assert(path(false,0)==old);
+    auto info=inspectTake(old);
+    assert(info.exists && info.info && info.info->duration==58 && info.info->count==2);
+    assert(!inspectTake(path(false,1)).exists);
+    std::ofstream(path(false,1))<<encode({90,{}});
+    std::ofstream(path(false,2))<<"V1 -2 0\n";
+    std::ofstream(path(true,0))<<encode({100,{}});
+    assert(inspectTake(path(false,1)).info->duration==90);
+    auto bad=inspectTake(path(false,2));
+    assert(bad.exists && !bad.info);
+    assert(inspectTake(path(true,2)).info->duration==100);
+    assert(inspectTake(old).info->duration==58);
+    fs::remove_all(dir);
+}
+
 // Small side-scrolling course. The runner must time two separate jumps and
 // land between them. Search sees only inputs, death, and the distance reached.
 struct Runner {
@@ -83,7 +115,7 @@ void solvesAndReplays() {
     assert(false && "route search did not improve");
 }
 int main() {
-    safeAttempts(); recordings(); solvesAndReplays();
+    safeAttempts(); recordings(); mobileStartsAndSlots(); solvesAndReplays();
     RouteSearch platformer;
     platformer.begin(true);
     platformer.step(0,[](Input e){assert(e.button==3 && e.down);});

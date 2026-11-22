@@ -2,6 +2,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <cstdint>
 #include <optional>
 #include <limits>
@@ -45,6 +47,53 @@ struct Input {
 };
 using Tape=std::vector<Input>;
 constexpr size_t maxInputs=500000;
+constexpr size_t maxRecordingBytes=16*1024*1024;
+constexpr unsigned manualSlots=3;
+inline std::string tapeSuffix(bool route, unsigned slot) {
+    if (route) return "route.vnr";
+    if (slot==0) return "manual.vnr"; // Slot 1 uses the 2.0.0 filename.
+    return "manual-"+std::to_string(slot+1)+".vnr";
+}
+
+inline size_t cycleIndex(size_t index,size_t last,int direction) {
+    if (direction<0) return index==0 ? last : index-1;
+    return index>=last ? 0 : index+1;
+}
+inline std::optional<int> startPercent(float x,float length,bool platformer) {
+    if (platformer || !std::isfinite(x) || !std::isfinite(length) || length<=0) return {};
+    return static_cast<int>(std::lround(std::clamp(x/length,0.f,1.f)*100.f));
+}
+
+struct RecordingInfo {
+    unsigned duration;
+    size_t count;
+};
+inline std::optional<RecordingInfo> readRecordingInfo(std::istream& in) {
+    std::string version;
+    int64_t duration, count;
+    if (!(in>>version>>duration>>count) || version!="V1" ||
+        duration<0 || duration>std::numeric_limits<unsigned>::max() ||
+        count<0 || count>int64_t(maxInputs)) return {};
+    return RecordingInfo{static_cast<unsigned>(duration),static_cast<size_t>(count)};
+}
+struct SavedTake {
+    bool exists=false;
+    std::optional<RecordingInfo> info;
+};
+inline SavedTake inspectTake(std::filesystem::path const& path) {
+    std::error_code ec;
+    auto size=std::filesystem::file_size(path,ec);
+    if (ec) return {ec!=std::errc::no_such_file_or_directory,{}};
+    if (size>maxRecordingBytes) return {true,{}};
+    std::ifstream in(path,std::ios::binary);
+    char first[96]{};
+    if (!in.getline(first,sizeof(first))) return {true,{}};
+    std::istringstream header(first);
+    auto info=readRecordingInfo(header);
+    if (info && info->count>size/7) info.reset();
+    return {true,info};
+}
+
 struct Recording {
     unsigned duration=0;
     Tape events;
@@ -57,12 +106,12 @@ inline std::string encode(Recording const& r) {
 }
 inline std::optional<Recording> decode(std::string const& text) {
     std::istringstream in(text);
-    std::string version;
-    size_t count;
     Recording r;
-    if (!(in>>version>>r.duration>>count) || version!="V1" || count>maxInputs || count>text.size()/7) return {};
+    auto info=readRecordingInfo(in);
+    if (!info || info->count>text.size()/7) return {};
+    r.duration=info->duration;
     unsigned last=0;
-    for (size_t i=0;i<count;++i) {
+    for (size_t i=0;i<info->count;++i) {
         Input e{};
         if (!(in>>e.tick>>e.button>>e.down>>e.p1) || e.tick<last || e.tick>r.duration || e.button<1 || e.button>3) return {};
         r.events.push_back(e);

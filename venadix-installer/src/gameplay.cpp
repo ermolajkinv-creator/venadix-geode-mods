@@ -20,6 +20,7 @@ constexpr int normal=4;
 struct Options {
     bool noclip=Mod::get()->getSavedValue<bool>("noclip",false);
     bool safe=Mod::get()->getSavedValue<bool>("auto-safe",true);
+    bool quickStarts=Mod::get()->getSavedValue<bool>("quick-starts",true);
     int rate=std::clamp(Mod::get()->getSavedValue<int>("speed-index",normal),0,int(speeds.size()-1));
 };
 Options& options() { static Options o; return o; }
@@ -40,6 +41,11 @@ struct Session {
     unsigned shownReasons=0, shownTrial=0;
     bool shownSafe=false;
     unsigned scoreTick=0;
+    unsigned selectedSlot=0, recordingSlot=0;
+    CCMenu* quickMenu=nullptr;
+    CCLabelBMFont* quickLabel=nullptr;
+    StartPosObject* shownStart=nullptr;
+    size_t shownStarts=0;
     std::string levelKey;
 };
 }
@@ -57,16 +63,19 @@ class $modify(VenadixRun,PlayLayer) {
         if (group && group->getPitch(&pitch)==FMOD_OK && group->setPitch(pitch*factor/previous)==FMOD_OK)
             previous=factor;
     }
-    void mark() {
-        auto& s=run();
+    unsigned enabledReasons(Mode mode) {
         auto& o=options();
         unsigned reasons=0;
-        if (o.noclip && s.mode!=Mode::search) reasons |= training::noclip;
+        if (o.noclip && mode!=Mode::search) reasons |= training::noclip;
         if (o.rate!=normal) reasons |= training::speed;
-        if (s.mode==Mode::play) reasons |= training::replay;
-        if (s.mode==Mode::search) reasons |= training::route;
+        if (mode==Mode::play) reasons |= training::replay;
+        if (mode==Mode::search) reasons |= training::route;
         if (m_startPosObject) reasons |= training::startPos;
-        s.attempt.note(reasons,o.safe);
+        return reasons;
+    }
+    void mark() {
+        auto& s=run();
+        s.attempt.note(enabledReasons(s.mode),options().safe);
         if (s.attempt.protectedRun && !m_isTestMode) {
             m_isTestMode=true;
             s.ownTestFlag=true;
@@ -94,7 +103,7 @@ class $modify(VenadixRun,PlayLayer) {
         s.hud->setString(text.c_str());
         s.hud->limitLabelWidth(CCDirector::get()->getWinSize().width*.56f,.34f,.22f);
     }
-    std::filesystem::path tapePath(bool generated) {
+    std::filesystem::path tapePath(bool generated,unsigned slot) {
         auto& key=run().levelKey;
         if (key.empty()) {
             // Include level data so an edited copy cannot play an older route.
@@ -102,10 +111,10 @@ class $modify(VenadixRun,PlayLayer) {
             for (unsigned char c:std::string_view(m_level->m_levelString.c_str(),m_level->m_levelString.size())) hash=(hash^c)*1099511628211ull;
             key=fmt::format("{}-{}-{:x}",m_level->m_levelID.value(),m_level->m_levelVersion,hash);
         }
-        return Mod::get()->getSaveDir()/fmt::format("{}-{}-{}.vnr",key,startIndex(),generated ? "route":"manual");
+        return Mod::get()->getSaveDir()/fmt::format("{}-{}-{}",key,startIndex(),training::tapeSuffix(generated,slot));
     }
     void saveTape(bool generated,training::Recording const& recording) {
-        auto saved=utils::file::writeStringSafe(tapePath(generated),training::encode(recording));
+        auto saved=utils::file::writeStringSafe(tapePath(generated,run().recordingSlot),training::encode(recording));
         if (!saved) Notification::create("Could not save replay",NotificationIcon::Error)->show();
     }
     void finishRecording() {
@@ -127,12 +136,62 @@ class $modify(VenadixRun,PlayLayer) {
         for (size_t i=0;i<starts.size();++i) if (starts[i].data()==m_startPosObject) return i+1;
         return 0;
     }
+    std::string startTitle() {
+        auto index=startIndex();
+        auto text=fmt::format("{} / {}",index,run().starts.size());
+        auto percent=training::startPercent(m_startPosObject ? m_startPosObject->getPositionX() : 0.f,m_levelLength,m_isPlatformer);
+        if (percent) text+=fmt::format("  ~{}%",*percent);
+        return text;
+    }
+    void onQuickStart(CCObject* sender) {
+        if (!m_isPaused && !m_hasCompletedLevel && !m_levelEndAnimationStarted)
+            switchStart(static_cast<CCNode*>(sender)->getTag());
+    }
+    void updateQuickStarts() {
+        auto& s=run();
+        bool visible=options().quickStarts && !s.starts.empty() && !m_levelEndAnimationStarted && !m_hasCompletedLevel;
+        if (!m_uiLayer) return;
+        if (!visible && !s.quickMenu) return;
+        if (!s.quickMenu) {
+            s.quickMenu=CCMenu::create();
+            auto screen=CCDirector::get()->getWinSize();
+            s.quickMenu->setPosition({screen.width*.5f,32});
+            s.quickMenu->setID("quick-starts"_spr);
+            m_uiLayer->addChild(s.quickMenu,12);
+            // Give a tap on an arrow to its button before the level reads it as a jump.
+            auto* dispatcher=CCTouchDispatcher::get();
+            auto* gameTouch=dispatcher->findHandler(m_uiLayer);
+            auto* menuTouch=dispatcher->findHandler(s.quickMenu);
+            if (gameTouch && menuTouch && gameTouch->getPriority()<=menuTouch->getPriority() &&
+                gameTouch->getPriority()>std::numeric_limits<int>::min())
+                s.quickMenu->setHandlerPriority(gameTouch->getPriority()-1);
+            for (int direction : {-1,1}) {
+                auto* sprite=ButtonSprite::create(direction<0 ? "<" : ">",38,0,.65f,true);
+                auto* item=CCMenuItemSpriteExtra::create(sprite,this,menu_selector(VenadixRun::onQuickStart));
+                item->setScale(.88f);
+                item->setPosition({direction*59.f,0});
+                item->setTag(direction);
+                s.quickMenu->addChild(item);
+            }
+            s.quickLabel=CCLabelBMFont::create("","bigFont.fnt");
+            s.quickLabel->setPosition(s.quickMenu->getPosition());
+            m_uiLayer->addChild(s.quickLabel,12);
+        }
+        s.quickMenu->setVisible(visible);
+        s.quickMenu->setEnabled(visible);
+        s.quickLabel->setVisible(visible);
+        if (visible && (s.shownStart!=m_startPosObject || s.shownStarts!=s.starts.size())) {
+            s.quickLabel->setString(startTitle().c_str());
+            s.quickLabel->limitLabelWidth(80,.43f,.26f);
+            s.shownStart=m_startPosObject;
+            s.shownStarts=s.starts.size();
+        }
+    }
     bool switchStart(int delta) {
         auto& s=run();
-        if (s.starts.empty()) return false;
+        if (s.starts.empty() || m_hasCompletedLevel || m_levelEndAnimationStarted) return false;
         finishRecording();
-        int count=static_cast<int>(s.starts.size())+1;
-        int next=(int(startIndex())+delta+count)%count;
+        auto next=training::cycleIndex(startIndex(),s.starts.size(),delta);
         stopBot();
         setStartPosObject(next ? s.starts[next-1].data() : nullptr);
         s.switching=true;
@@ -160,13 +219,14 @@ class $modify(VenadixRun,PlayLayer) {
         std::optional<training::Recording> loaded;
         if (mode==Mode::play) {
             if (s.mode==Mode::record) finishRecording();
-            auto path=tapePath(generated);
+            auto path=tapePath(generated,s.selectedSlot);
             std::error_code ec;
-            if (std::filesystem::file_size(path,ec)>16*1024*1024 || ec) return false;
+            if (std::filesystem::file_size(path,ec)>training::maxRecordingBytes || ec) return false;
             auto bytes=utils::file::readString(path);
             if (!bytes || !(loaded=training::decode(bytes.unwrap()))) return false;
         }
         stopBot();
+        if (mode==Mode::record) s.recordingSlot=s.selectedSlot;
         if (loaded) s.tape=std::move(*loaded);
         if (mode==Mode::search) s.search=training::RouteSearch(std::random_device{}());
         s.requested=mode;
@@ -317,6 +377,7 @@ class $modify(VenadixPhysics,GJBaseGameLayer) {
             if (s.restart) p->resetLevelFromStart();
             p->mark();
             p->updateHUD();
+            p->updateQuickStarts();
             auto rate=speeds[options().rate];
             p->musicSpeed(rate);
             dt*=rate;
@@ -360,48 +421,111 @@ class $modify(VenadixResults,EndLevelLayer) {
 
 namespace {
 class TrainingPanel final : public Popup {
-    CCLabelBMFont* state=nullptr;
-    CCLabelBMFont* start=nullptr;
-    CCLabelBMFont* hint=nullptr;
-    ButtonSprite* clip=nullptr;
-    ButtonSprite* safe=nullptr;
-    CCLabelBMFont* rate=nullptr;
-
-    CCLabelBMFont* label(char const* text,float x,float y,float scale) {
+    enum Tab { game, replays };
+    int building=-1;
+    Tab current=game;
+    std::array<std::vector<CCNode*>,2> controls;
+    std::array<CCMenuItemSpriteExtra*,2> tabs{};
+    CCLabelBMFont *status=nullptr,*hint=nullptr,*rate=nullptr,*start=nullptr,*slot=nullptr,*details=nullptr;
+    CCMenuItemSpriteExtra *clip=nullptr,*safe=nullptr,*quick=nullptr,*playTake=nullptr,*playRoute=nullptr;
+    void track(CCNode* node) {
+        if (building>=0) controls[building].push_back(node);
+    }
+    CCLabelBMFont* label(float x,float y,float scale,char const* text="") {
         auto* node=CCLabelBMFont::create(text,"bigFont.fnt");
         node->setPosition({x,y}); node->setScale(scale);
         m_mainLayer->addChild(node);
+        track(node);
         return node;
     }
-    ButtonSprite* button(char const* text,float x,float y,float w,SEL_MenuHandler handler,int tag=0,bool enabled=true) {
-        auto* sprite=ButtonSprite::create(text,int(w),0,.58f,true);
+    CCMenuItemSpriteExtra* button(char const* text,float x,float y,int width,SEL_MenuHandler handler,int tag=0,bool enabled=true) {
+        auto* sprite=ButtonSprite::create(text,width,0,.58f,true);
         auto* item=CCMenuItemSpriteExtra::create(sprite,this,handler);
-        item->setScale(.83f); item->setPosition({x,y}); item->setTag(tag);
-        item->setEnabled(enabled);
-        if (!enabled) sprite->setColor({125,125,125});
+        item->setPosition({x,y}); item->setScale(.88f); item->setTag(tag);
         m_buttonMenu->addChild(item);
-        return sprite;
+        enable(item,enabled);
+        track(item);
+        return item;
     }
-    void refresh() {
-        auto& o=options();
-        clip->setString(o.noclip ? "Noclip: ON":"Noclip: OFF");
-        safe->setString(o.safe ? "Auto Safe: ON":"Auto Safe: OFF");
-        rate->setString(fmt::format("{:.2f}x",speeds[o.rate]).c_str());
-        auto* p=active();
-        if (!p) { state->setString("Bot"); start->setString("StartPos"); return; }
-        auto& s=p->run();
-        auto mode=s.restart ? s.requested : s.mode;
-        std::string status="Bot: idle";
-        if (mode==Mode::record) status="Recording";
-        if (mode==Mode::play) status="Playing replay";
-        if (mode==Mode::search) status=fmt::format("Auto Route  |  Try {}",s.search.trial+(s.restart?1:0));
-        if (s.attempt.protectedRun) status+="  |  Safe Mode";
-        state->setString(status.c_str());
-        start->setString(fmt::format("StartPos  {} / {}",p->startIndex(),s.starts.size()).c_str());
+    static ButtonSprite* face(CCMenuItemSpriteExtra* item) {
+        return static_cast<ButtonSprite*>(item->getNormalImage());
+    }
+    static void enable(CCMenuItemSpriteExtra* item,bool yes) {
+        item->setEnabled(yes);
+        face(item)->setColor(yes ? ccColor3B{255,255,255} : ccColor3B{135,135,135});
     }
     void message(std::string const& text) {
-        hint->setString(text.c_str()); hint->limitLabelWidth(293,.35f,.22f);
+        hint->setString(text.c_str()); hint->limitLabelWidth(308,.36f,.23f);
     }
+    void gameState(VenadixRun* p) {
+        auto& o=options();
+        face(clip)->setString(o.noclip ? "Noclip: ON":"Noclip: OFF");
+        face(safe)->setString(o.safe ? "Auto Safe: ON":"Auto Safe: OFF");
+        face(quick)->setString(o.quickStarts ? "On-screen arrows: ON":"On-screen arrows: OFF");
+        rate->setString(fmt::format("{:.2f}x",speeds[o.rate]).c_str());
+        if (!p) { start->setString("StartPos"); return; }
+        start->setString(("StartPos  "+p->startTitle()).c_str());
+        start->limitLabelWidth(220,.44f,.32f);
+    }
+    void replayState(VenadixRun* p) {
+        if (!p) {
+            slot->setString("Manual recordings");
+            details->setString("Open Replays from a level.");
+            return;
+        }
+        auto& s=p->run();
+        auto manual=training::inspectTake(p->tapePath(false,s.selectedSlot));
+        auto route=training::inspectTake(p->tapePath(true,0));
+        bool recording=s.mode==Mode::record && s.recordingSlot==s.selectedSlot;
+        slot->setString(fmt::format("Slot {} / {}",s.selectedSlot+1,training::manualSlots).c_str());
+        std::string preview=manual.exists ? "Unreadable recording" : "Empty slot";
+        if (manual.info) preview=fmt::format("{} inputs  |  {} ticks",manual.info->count,manual.info->duration);
+        if (recording) preview=fmt::format("Recording  |  {} inputs",s.tape.events.size());
+        details->setString(preview.c_str());
+        details->limitLabelWidth(304,.40f,.28f);
+        enable(playTake,manual.info.has_value() || recording);
+        enable(playRoute,route.info.has_value());
+    }
+    void refresh() {
+        auto* p=active();
+        if (current==game) gameState(p);
+        else replayState(p);
+        std::string text;
+        ccColor3B color{205,220,232};
+        if (p) {
+            auto& s=p->run();
+            auto mode=s.restart ? s.requested : s.mode;
+            unsigned pending=p->enabledReasons(mode);
+            if (s.attempt.protectedRun) {
+                text="Safe Mode  |  "+training::reasons(s.attempt.used);
+                color={255,206,122};
+            } else if (pending && options().safe) {
+                text="Safe on resume  |  "+training::reasons(pending);
+                color={255,206,122};
+            } else if (s.attempt.used || pending) {
+                text="Auto Safe OFF  |  "+training::reasons(s.attempt.used|pending);
+                color={255,160,145};
+            } else if (p->m_isPracticeMode) text="Practice Mode";
+            else if (p->m_isTestMode) text="Test Mode";
+            else text="No Venadix assists used";
+            if (current==replays && mode==Mode::record) text+=fmt::format("  |  REC {}",s.recordingSlot+1);
+            if (current==replays && mode==Mode::search) text+=fmt::format("  |  Try {}",s.search.trial+(s.restart?1:0));
+        } else text=options().safe ? "Auto Safe enabled" : "Auto Safe disabled";
+        status->setString(text.c_str()); status->setColor(color);
+        status->limitLabelWidth(306,.43f,.25f);
+    }
+    void select(Tab tab) {
+        current=tab;
+        for (size_t i=0;i<controls.size();++i) {
+            for (auto* node:controls[i]) node->setVisible(i==size_t(tab));
+            tabs[i]->setEnabled(i!=size_t(tab));
+            face(tabs[i])->setColor(i==size_t(tab) ? ccColor3B{255,226,139} : ccColor3B{185,192,210});
+        }
+        message(!active() ? "Open this panel in pause to train on a level." :
+            tab==replays ? "Record or play from the selected StartPos." : "");
+        refresh();
+    }
+    void onTab(CCObject* node) { select(static_cast<Tab>(static_cast<CCNode*>(node)->getTag())); }
     void onClip(CCObject*) {
         auto& o=options();
         o.noclip=!o.noclip; Mod::get()->setSavedValue("noclip",o.noclip);
@@ -413,27 +537,48 @@ class TrainingPanel final : public Popup {
         if (auto* p=active()) p->run().attempt.note(0,o.safe);
         refresh();
     }
+    void onQuick(CCObject*) {
+        auto& o=options();
+        o.quickStarts=!o.quickStarts;
+        Mod::get()->setSavedValue("quick-starts",o.quickStarts);
+        refresh();
+    }
     void onRate(CCObject* node) {
         auto& o=options();
         o.rate=std::clamp(o.rate+static_cast<CCNode*>(node)->getTag(),0,int(speeds.size()-1));
         Mod::get()->setSavedValue("speed-index",o.rate);
         refresh();
     }
+    void onSlot(CCObject* node) {
+        auto* p=active();
+        if (!p) return;
+        auto& slotIndex=p->run().selectedSlot;
+        slotIndex=training::cycleIndex(slotIndex,training::manualSlots-1,static_cast<CCNode*>(node)->getTag());
+        message(""); refresh();
+    }
+    void startBot(Mode mode,bool generated=false) {
+        auto* p=active();
+        if (!p) return;
+        if (p->chooseMode(mode,generated)) message("Resume to start a new attempt.");
+        else message(generated ? "Could not open this route." : "Could not start this recording.");
+        refresh();
+    }
     void onBot(CCObject* node) {
         auto* p=active();
         if (!p) return;
-        int which=static_cast<CCNode*>(node)->getTag();
-        if (which==0) {
-            bool recorded=p->run().mode==Mode::record;
-            p->stopBot();
-            message(recorded ? "Recording stopped." : "Bot stopped.");
-        } else {
-            auto mode=which==1 ? Mode::record : which==3 ? Mode::search : Mode::play;
-            if (!p->chooseMode(mode,which==4)) {
-                message(which==4 ? "No solved route for this start." : "No saved replay for this start.");
-            } else message("Resume to restart from the selected start.");
-        }
-        refresh();
+        int action=static_cast<CCNode*>(node)->getTag();
+        if (action==0) {
+            p->stopBot(); message("Stopped."); refresh();
+        } else if (action==1) {
+            auto& s=p->run();
+            if (training::inspectTake(p->tapePath(false,s.selectedSlot)).exists ||
+                (s.mode==Mode::record && s.recordingSlot==s.selectedSlot)) {
+                createQuickPopup("Replace recording?",fmt::format("Record a new take in slot {} for this StartPos?",s.selectedSlot+1),
+                    "Cancel","Record",[self=WeakRef<TrainingPanel>(this)](FLAlertLayer*,bool ok) {
+                        if (auto panel=self.lock(); ok && panel && panel->isRunning()) panel->startBot(Mode::record);
+                    });
+            } else startBot(Mode::record);
+        } else startBot(action==3 ? Mode::search : Mode::play,action==4);
     }
     void onStart(CCObject* sender) {
         if (auto* p=active(); p && p->switchStart(static_cast<CCNode*>(sender)->getTag()))
@@ -442,29 +587,43 @@ class TrainingPanel final : public Popup {
     }
     void onMods(CCObject*) { openVenadixCatalog(); }
     bool setup() {
-        if (!Popup::init(320,274)) return false;
-        setTitle("VenadixMod","goldFont.fnt",.8f,17);
+        if (!Popup::init(340,292)) return false;
+        auto screen=CCDirector::get()->getWinSize();
+        auto scale=std::min({1.f,(screen.width-26.f)/340.f,(screen.height-18.f)/292.f});
+        if (scale<1.f) { m_noElasticity=true; m_mainLayer->setScale(scale); }
+        setTitle("VenadixMod","goldFont.fnt",.80f,15);
         auto* p=active();
-        clip=button("Noclip: OFF",86,225,137,menu_selector(TrainingPanel::onClip));
-        safe=button("Auto Safe: ON",233,225,143,menu_selector(TrainingPanel::onSafe));
-        label("Speedhack",82,191,.47f);
-        rate=label("1.00x",222,191,.48f);
-        button("-",164,191,30,menu_selector(TrainingPanel::onRate),-1);
-        button("+",278,191,30,menu_selector(TrainingPanel::onRate),1);
-        bool hasStarts=p && !p->run().starts.empty();
-        start=label("StartPos",160,158,.44f);
-        button("<",46,158,34,menu_selector(TrainingPanel::onStart),-1,hasStarts);
-        button(">",274,158,34,menu_selector(TrainingPanel::onStart),1,hasStarts);
-        state=label("Bot",160,132,.44f);
-        button("Record",58,108,90,menu_selector(TrainingPanel::onBot),1,p);
-        button("Play replay",160,108,102,menu_selector(TrainingPanel::onBot),2,p);
-        button("Stop",262,108,90,menu_selector(TrainingPanel::onBot),0,p);
-        button("Auto Route",102,79,117,menu_selector(TrainingPanel::onBot),3,p);
-        button("Play route",218,79,117,menu_selector(TrainingPanel::onBot),4,p);
-        hint=label("",160,54,.35f);
-        message(p ? "Record and Auto Route start a new attempt." : "Open this panel in pause to use the bot and StartPos.");
-        button("My Mods",160,26,122,menu_selector(TrainingPanel::onMods));
-        refresh();
+        tabs[game]=button("Gameplay",98,245,145,menu_selector(TrainingPanel::onTab),game);
+        tabs[replays]=button("Replays",242,245,145,menu_selector(TrainingPanel::onTab),replays);
+        status=label(170,218,.43f);
+        hint=label(170,54,.35f);
+        button("My Mods",170,25,124,menu_selector(TrainingPanel::onMods));
+
+        building=game;
+        clip=button("Noclip: OFF",88,183,151,menu_selector(TrainingPanel::onClip));
+        safe=button("Auto Safe: ON",252,183,151,menu_selector(TrainingPanel::onSafe));
+        label(82,147,.46f,"Speedhack");
+        rate=label(231,147,.5f);
+        button("-",167,147,41,menu_selector(TrainingPanel::onRate),-1);
+        button("+",297,147,41,menu_selector(TrainingPanel::onRate),1);
+        bool starts=p && !p->run().starts.empty();
+        start=label(170,112,.43f);
+        button("<",44,112,43,menu_selector(TrainingPanel::onStart),-1,starts);
+        button(">",296,112,43,menu_selector(TrainingPanel::onStart),1,starts);
+        quick=button("On-screen arrows: ON",170,80,195,menu_selector(TrainingPanel::onQuick));
+
+        building=replays;
+        slot=label(170,187,.50f);
+        button("<",46,187,43,menu_selector(TrainingPanel::onSlot),-1,p);
+        button(">",294,187,43,menu_selector(TrainingPanel::onSlot),1,p);
+        details=label(170,161,.40f);
+        button("Record",62,127,97,menu_selector(TrainingPanel::onBot),1,p);
+        playTake=button("Play replay",170,127,112,menu_selector(TrainingPanel::onBot),2,p);
+        button("Stop",278,127,97,menu_selector(TrainingPanel::onBot),0,p);
+        button("Auto Route",94,87,143,menu_selector(TrainingPanel::onBot),3,p);
+        playRoute=button("Play route",246,87,143,menu_selector(TrainingPanel::onBot),4,p);
+        building=-1;
+        select(game);
         return true;
     }
 public:
@@ -474,6 +633,7 @@ public:
         else delete popup;
     }
 };
+
 }
 void openVenadixPanel() { TrainingPanel::open(); }
 
