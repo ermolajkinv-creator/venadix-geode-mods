@@ -1,4 +1,5 @@
 #include "store.hpp"
+#include "panel.hpp"
 
 #include <Geode/Geode.hpp>
 #include <Geode/modify/MenuLayer.hpp>
@@ -239,6 +240,10 @@ namespace {
         std::array<CCMenuItemSpriteExtra*, rows> buttons{};
         std::array<CCLabelBMFont*, rows> statuses{};
         CCLabelBMFont* footer = nullptr;
+        CCMenuItemSpriteExtra* bulkButton = nullptr;
+        CCMenuItemSpriteExtra* restartButton = nullptr;
+        size_t bulkRow = 0, changedRows = 0;
+        bool jukeboxPending = false;
         static constexpr float width = 342.f, height = 304.f;
 
         CCLabelBMFont* label(char const* text, float x, float y, float scale, ccColor3B color) {
@@ -269,12 +274,12 @@ namespace {
                 pending |= needsRestart;
             }
             footer->setString(pending ? "Restart to apply your changes." : "Choose a mod to install.");
-            footer->limitLabelWidth(198.f, .37f, .25f);
+            footer->limitLabelWidth(112.f, .35f, .23f);
         }
 
         bool initCatalog() {
             if (!Popup::init(width, height, "GJ_square05.png")) return false;
-            setTitle("Venadix Installer", "goldFont.fnt", .75f, 20.f);
+            setTitle("My Mods", "goldFont.fnt", .75f, 20.f);
             for (size_t i = 0; i < rows; ++i) {
                 auto const& p = packages[catalogPackages[i]];
                 float y = height - 41.f - i * 22.f;
@@ -300,7 +305,13 @@ namespace {
                 statuses[i] = label("", 277.f, y, .40f, {194,204,215});
                 statuses[i]->setAnchorPoint({.5f,.5f});
             }
-            footer = label("", 26.f, 22.f, .37f, {238,238,238});
+            footer = label("", 113.f, 21.f, .33f, {238,238,238});
+            auto* all = CCMenuItemSpriteExtra::create(ButtonSprite::create("Install all", 94, 0, .55f, true),
+                this, menu_selector(CatalogPopup::onInstallAll));
+            bulkButton=all;
+            all->setScale(.82f);
+            all->setPosition({62.f, 21.f});
+            m_buttonMenu->addChild(all);
             auto* restart = CCMenuItemSpriteExtra::create(ButtonSprite::create("Restart GD", 92, 0, .55f, true),
                 this, menu_selector(CatalogPopup::onRestart));
             restart->setID("restart-game-button");
@@ -323,6 +334,36 @@ namespace {
             if (!message.empty()) FLAlertLayer::create("Venadix Installer", message, "OK")->show();
         }
 
+        void onInstallAll(CCObject*) {
+            bulkRow=0;
+            changedRows=0;
+            jukeboxPending=false;
+            bulkButton->setEnabled(false);
+            restartButton->setEnabled(false);
+            for (auto* button : buttons) button->setEnabled(false);
+            schedule(schedule_selector(CatalogPopup::nextInstall),0.f);
+        }
+
+        void nextInstall(float) {
+            std::string error;
+            if (bulkRow<rows) {
+                size_t i=bulkRow++;
+                footer->setString(fmt::format("Checking {} / {}",bulkRow,rows).c_str());
+                if (!groupAction(i,scan()).available()) return;
+                if (usesJukebox(catalogPackages[i]) && needsJukebox()) { jukeboxPending=true; return; }
+                error=installGroup(i);
+                if (error.empty()) { ++changedRows; return; }
+            }
+            unschedule(schedule_selector(CatalogPopup::nextInstall));
+            bulkButton->setEnabled(true);
+            restartButton->setEnabled(true);
+            refresh();
+            if (!error.empty()) { FLAlertLayer::create("My Mods",error,"OK")->show(); return; }
+            std::string text=changedRows ? "Installed available mods. Restart GD to load them." : "Available mods are already up to date.";
+            if (jukeboxPending) text+=" Use Get Jukebox for the music tools.";
+            FLAlertLayer::create("My Mods",text,"OK")->show();
+        }
+
         void onRestart(CCObject* sender) {
             static_cast<CCMenuItemSpriteExtra*>(sender)->setEnabled(false);
             for (auto* button : buttons) button->setEnabled(false);
@@ -337,6 +378,8 @@ namespace {
         }
     };
 }
+
+void openVenadixCatalog() { CatalogPopup::open(); }
 
 class $modify(VenadixMenu, MenuLayer) {
     bool init() {
@@ -359,5 +402,5 @@ class $modify(VenadixMenu, MenuLayer) {
         }
         return true;
     }
-    void onCatalog(CCObject*) { CatalogPopup::open(); }
+    void onCatalog(CCObject*) { openVenadixPanel(); }
 };

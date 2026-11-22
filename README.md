@@ -1,12 +1,12 @@
 # Venadix Geode Mods
 
-Моды для редактора Geometry Dash 2.2081. Чтобы установить их из игры, скачай `venadix.installer.geode`, установи его через Geode и перезапусти GD. В главном меню нажми **V**, выбери нужные моды и нажми **Restart GD**. В том же релизе каждый мод доступен отдельно. [Скачать установщик и моды](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/latest)
+VenadixMod объединяет игровые инструменты и 12 модов для Geometry Dash 2.2081. Установи `venadix.installer.geode` через Geode и перезапусти GD. Кнопка **V** открывает панель. В **My Mods** можно установить весь доступный комплект или выбрать отдельные моды. В паузе уровня кнопка **VenadixMod** открывает Noclip, Speedhack, Auto Safe, StartPos, запись нажатий и поиск маршрута. [Скачать VenadixMod и отдельные моды](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/latest)
 
 В редакторе кнопки декора и инструментов смещаются, если их место занимают игровые кнопки. Раскладка учитывает размер экрана и меняется при переключении режима редактора.
 
 | Проект | Что делает |
 | --- | --- |
-| [Venadix Installer](venadix-installer/about.md) | Устанавливает и обновляет моды из встроенного офлайн-каталога |
+| [VenadixMod](venadix-installer/about.md) | Тренировка, повторы, поиск маршрута и каталог модов |
 | [Auto Decorator](auto-decorator/README.md) | Оформляет выделенные блоки, слоупы, шипы, зубчатые гряды, пилы, орбы и порталы |
 | [Mashup Maker](mashup-maker/about.md) | Смешивает две песни со сдвигом и раздельной громкостью для Jukebox |
 | [Jukebox Helper](jukebox-helper/about.md) | Берёт звук из видео YouTube, Shorts и TikTok для Jukebox на Android |

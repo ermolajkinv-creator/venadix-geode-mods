@@ -25,7 +25,7 @@ jobs:
             gh release edit "$tag" --target "$GITHUB_SHA"
           else
             gh release create "$tag" --draft --target "$GITHUB_SHA" \
-              --title "Venadix Mods · Installer ${tag#v}" --notes-file venadix-installer/about.md
+              --title "VenadixMod ${tag#v}" --notes-file venadix-installer/about.md
           fi
           mkdir "$RUNNER_TEMP/packages"
           for bundle in venadix-installer/packages/*.bundle; do
