@@ -45,6 +45,7 @@ struct Options {
     int waveWidth=std::clamp(mod->getSavedValue<int>("wave-size",2),0,4);
     int clickRate=std::clamp(mod->getSavedValue<int>("click-rate-preset",1),0,int(leveltools::clickRates.size()-1));
     int delay=std::clamp(mod->getSavedValue<int>("respawn-preset",1),0,int(leveltools::delays.size()-1));
+    int percentPlaces=std::clamp(mod->getSavedValue<int>("percent-places",2),0,6);
     int semitones=std::clamp(mod->getSavedValue<int>("song-pitch-step",2),0,6);
     std::array<float,4> customPresets{};
     float speed, buttonScale, uiScale;

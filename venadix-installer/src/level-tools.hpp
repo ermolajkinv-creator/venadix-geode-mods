@@ -107,7 +107,6 @@ inline constexpr std::array<float,5> delays{.25f,.5f,1.f,2.f,3.f};
 constexpr Tool exclusive(Tool t) {
     switch (t) {
         case ghostOn: return ghostOff; case ghostOff: return ghostOn;
-        case precise: return classic; case classic: return precise;
         case instantRestart: return respawn; case respawn: return instantRestart;
         case hidePlayer: return showPlayer; case showPlayer: return hidePlayer;
         case instantMirror: return noMirror; case noMirror: return instantMirror;

@@ -12,6 +12,28 @@ def manifest(path):
     return json.loads(path.read_bytes())
 
 
+def check_binaries(archive, meta, arm32):
+    suffixes = {"win": ["dll"], "ios": ["ios.dylib"],
+                "android": ["android64.so"] + (["android32.so"] if arm32 else [])}
+    expected = {meta["id"] + "." + suffix for platform in meta["gd"] for suffix in suffixes[platform]}
+    actual = {name for name in archive.namelist() if name.endswith((".dll", ".dylib", ".so"))}
+    if actual != expected:
+        raise ValueError(f"{meta['id']}: unexpected native targets {actual ^ expected}")
+    for name in actual:
+        with archive.open(name) as binary:
+            header = binary.read(64)
+            if name.endswith(".so"):
+                bits, machine = (2, 183) if name.endswith("64.so") else (1, 40)
+                valid = header[:6] == b"\x7fELF" + bytes((bits, 1)) and int.from_bytes(header[18:20], "little") == machine
+            elif name.endswith(".dll"):
+                binary.seek(int.from_bytes(header[60:64], "little"))
+                valid = header.startswith(b"MZ") and binary.read(6) == b"PE\0\0\x64\x86"
+            else:
+                valid = header[:8] == bytes.fromhex("cffaedfe0c000001")
+            if not valid:
+                raise ValueError(f"{name}: header does not match its advertised architecture")
+
+
 def check():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("installer", nargs="?", type=Path)
@@ -20,11 +42,16 @@ def check():
     installer_dir = root / "venadix-installer"
     installer_meta = manifest(installer_dir / "mod.json")
     catalog_source = (installer_dir / "src/main.cpp").read_text()
-    expected_hashes = set(re.findall(r'"([0-9a-f]{64})"', catalog_source))
+    entries = re.findall(
+        r'Package\{"([^"]+)",[^\n]*\n\s*\{(\d+,\d+,\d+)\},\s*\{[^}]+\},\s*"([0-9a-f]{64})",\s*(true|false)',
+        catalog_source)
+    catalog = {key: ("v" + version.replace(",", "."), digest, arm32 == "true")
+               for key, version, digest, arm32 in entries}
     source = {mod["id"]: mod for mod in map(manifest, root.glob("*/mod.json"))}
     expected_ids = (set(source) - {installer_meta["id"]}) | {"offline.editor-collab"}
     packages = {}
-    actual_hashes = set()
+    if len(entries) != len(catalog) or set(catalog) != expected_ids:
+        raise ValueError("Installer catalog differs from the expected mod IDs")
     for path in sorted((installer_dir / "packages").glob("*.bundle")):
         mod_id = path.stem
         with ZipFile(path) as archive:
@@ -33,10 +60,15 @@ def check():
             meta = json.loads(archive.read("mod.json"))
             if meta["id"] != mod_id or (mod_id in source and meta != source[mod_id]):
                 raise ValueError(f"{mod_id}: unexpected package manifest")
+            version, digest, arm32 = catalog[mod_id]
+            if meta["version"] != version:
+                raise ValueError(f"{mod_id}: installer advertises a different version")
+            check_binaries(archive, meta, arm32)
         packages[mod_id] = path.read_bytes()
-        actual_hashes.add(hashlib.sha256(packages[mod_id]).hexdigest())
+        if hashlib.sha256(packages[mod_id]).hexdigest() != digest:
+            raise ValueError(f"{mod_id}: hash differs from its installer catalog entry")
         print(mod_id, meta["version"])
-    if packages.keys() != expected_ids or actual_hashes != expected_hashes:
+    if packages.keys() != expected_ids:
         raise ValueError("Bundled packages differ from the installer catalog")
 
     if args.installer:
@@ -45,6 +77,7 @@ def check():
                 raise ValueError(f"Installer: corrupt member {bad}")
             if json.loads(archive.read("mod.json")) != installer_meta:
                 raise ValueError("Installer manifest differs from source")
+            check_binaries(archive, installer_meta, True)
             prefix = f"resources/{installer_meta['id']}/"
             nested = {path for path in archive.namelist() if path.endswith(".bundle")}
             if nested != {f"{prefix}{mod_id}.bundle" for mod_id in packages}:

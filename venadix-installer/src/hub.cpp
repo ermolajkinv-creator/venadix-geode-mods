@@ -45,9 +45,10 @@ CCLayerColor* buttonFace(ccColor4B color,float width,float height) {
 
 bool tintTool(Tool t) { return (t>=primary && t<=dashColor) || t==ghostColor; }
 int channel(Tool t) { return t==ghostColor ? 6 : int(t-primary); }
-bool adjustable(Tool t) { return t==respawn || t==autoClick || t==waveSize || t==pitchShift || tintTool(t); }
+bool adjustable(Tool t) { return t==precise || t==respawn || t==autoClick || t==waveSize || t==pitchShift || tintTool(t); }
 std::string valueOf(Tool t) {
     auto& o=options();
+    if (t==precise) return std::to_string(o.percentPlaces);
     if (t==respawn) return fmt::format("{}s",delays[o.delay]);
     if (t==pitchShift) return fmt::format("{:+} st",(o.semitones-3)*2);
     if (t==waveSize) return fmt::format("{:.2f}x",.5+.25*o.waveWidth);
@@ -249,6 +250,9 @@ class Hub final : public Popup {
                 auto& o=options(); (second ? o.secondColors : o.colors)[i]=rgb;
                 o.mod->setSavedValue((second?"icon2-rgb-":"icon-rgb-")+std::to_string(i),rgb); o.set(t,true);
             }); return;
+        } else if (a==Grid::Adjust && t==precise) {
+            o.percentPlaces=(o.percentPlaces+1)%7;
+            o.mod->setSavedValue("percent-places",o.percentPlaces); o.set(t,true);
         } else if (a==Grid::Adjust && t==respawn) {
             o.delay=(o.delay+1)%delays.size(); o.mod->setSavedValue("respawn-preset",o.delay); o.set(t,true);
         } else if (a==Grid::Adjust && t==autoClick) {
@@ -406,21 +410,27 @@ class Hub final : public Popup {
         return nullptr;
     }
     void pauseAction(bool practice) {
-        auto* pause=find<PauseLayer>(CCDirector::get()->getRunningScene()); auto* play=PlayLayer::get();
-        if (!pause || !play) return;
-        WeakRef<PauseLayer> weak(pause); bool wasPractice=play->m_isPracticeMode;
+        auto* play=PlayLayer::get();
+        if (!play || play->m_hasCompletedLevel || play->m_levelEndAnimationStarted) return;
+        WeakRef<PlayLayer> weak(play);
         onClose(nullptr);
-        queueInMainThread([weak,practice,wasPractice] {
-            if (auto p=weak.lock();p && p->isRunning()) {
-                if (!practice) p->onRestart(nullptr);
-                else if (wasPractice) p->onNormalMode(nullptr); else p->onPracticeMode(nullptr);
-            }
+        queueInMainThread([weak,practice] {
+            auto layer=weak.lock();
+            if (!layer || layer.data()!=PlayLayer::get() || !layer->isRunning() ||
+                layer->m_hasCompletedLevel || layer->m_levelEndAnimationStarted) return;
+            if (!layer->m_isPaused) layer->pauseGame(false);
+            auto* pause=find<PauseLayer>(CCDirector::get()->getRunningScene());
+            if (!pause || !layer->m_isPaused) return;
+            if (!practice) pause->onRestart(nullptr);
+            else if (layer->m_isPracticeMode) pause->onNormalMode(nullptr);
+            else pause->onPracticeMode(nullptr);
         });
     }
     void shortcuts() {
-        bool paused=find<PauseLayer>(CCDirector::get()->getRunningScene())!=nullptr;
-        action("Restart Attempt","Начать заново",194,203,158,[this]{pauseAction(false);},false,paused);
-        action("Toggle Practice","Режим практики",365,203,158,[this]{pauseAction(true);},false,paused);
+        auto* play=PlayLayer::get();
+        bool available=play && play->isRunning() && !play->m_hasCompletedLevel && !play->m_levelEndAnimationStarted;
+        action("Restart Attempt","Начать заново",194,203,158,[this]{pauseAction(false);},false,available);
+        action("Toggle Practice","Режим практики",365,203,158,[this]{pauseAction(true);},false,available);
         action("Open Settings","Настройки игры",194,161,158,[]{MoreOptionsLayer::create()->show();});
         action("Graphics Settings","Настройки графики",365,161,158,[]{VideoOptionsLayer::create()->show();});
         action("Training","Тренировка",194,119,158,[]{openVenadixTraining(false);});

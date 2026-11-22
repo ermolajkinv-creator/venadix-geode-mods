@@ -103,13 +103,17 @@ void levelList() {
     assert(controls::previousSpeed(4)==1.f && controls::previousSpeed(2)==.75f);
     assert(controls::previousSpeed(-200)==.25f && controls::previousSpeed(50)==3.f);
     for (int i=0;i<total;++i) assert(hub::ru[i] && *hub::ru[i]);
-    assert(exclusive(instantRestart)==respawn && exclusive(precise)==classic);
+    assert(exclusive(instantRestart)==respawn && exclusive(precise)==total && exclusive(classic)==total);
     assert(exclusive(hidePlayer)==showPlayer && exclusive(noMirror)==instantMirror);
     assert(std::is_sorted(delays.begin(),delays.end()) && delays.front()>0);
     assert(std::is_sorted(clickRates.begin(),clickRates.end()) && clickRates.front()>0);
 }
 
 void hudProfiles() {
+    training::NoclipContacts contacts;
+    for (auto tick:{10u,10u,11u,11u,12u,15u}) contacts.note(tick);
+    assert(contacts.hits==2 && contacts.hitTicks==4);
+
     hud::BestRun best;
     best.finish(33.f);
     best.start=80.f; best.finish(98.f);
@@ -142,7 +146,7 @@ void hudProfiles() {
     duplicate.order.resize(hud::maxRows+1,{leveltools::cps}); assert(!hud::decode(hud::encode(duplicate)));
     duplicate.order={{leveltools::best}}; assert(!hud::decode(hud::encode(duplicate)));
     p.on[leveltools::classic]=p.on[leveltools::precise]=true;
-    assert(!hud::decode(hud::encode(p)));
+    assert(hud::decode(hud::encode(p))->on==p.on);
     assert(!hud::decode(std::string(4097,'x')) && !hud::validText("two\nlines"));
 }
 void recordings() {

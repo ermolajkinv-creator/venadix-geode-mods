@@ -94,7 +94,7 @@ inline std::optional<Profile> decode(std::string data) {
             p.order.push_back(*row);
         }
     }
-    if ((p.on[leveltools::precise] && p.on[leveltools::classic]) || std::getline(in,line)) return {};
+    if (std::getline(in,line)) return {};
     return p;
 }
 }

@@ -25,6 +25,7 @@ using training::Input;
 
 namespace {
 using suite::options;
+const auto sessionStarted=WallClock::now();
 struct Session {
     training::Attempt attempt;
     Mode mode=Mode::off, requested=Mode::off;
@@ -37,7 +38,7 @@ struct Session {
     training::RouteSearch search;
     std::array<std::optional<int>,2> touchedDash{};
     double score=-std::numeric_limits<double>::infinity();
-    float musicFactor=1.f;
+    std::array<CCSprite*,2> gravityArrows{};
     bool startsSorted=false, resetting=false, loadedCheckpoint=false;
     CCLabelBMFont* hud=nullptr;
     unsigned shownReasons=0, shownTrial=0;
@@ -66,7 +67,7 @@ struct Session {
     std::optional<GLubyte> nativePercentOpacity;
     CCDrawNode* breadcrumbs=nullptr;
     std::deque<std::array<CCRect,2>> history;
-    WallClock::time_point entered=WallClock::now(), lastStatsUpdate{};
+    WallClock::time_point lastStatsUpdate{};
     std::deque<WallClock::time_point> recentInputs;
     hud::BestRun bestRun;
     float frameSeconds=0;
@@ -76,10 +77,8 @@ struct Session {
     std::array<bool,2> nativeVisibility{true,true};
     bool manualJump=false, autoJump=false;
     double nextClick=0;
-    unsigned hits=0, hitTicks=0, firstTick=0;
-    std::optional<unsigned> lastContact;
-    std::array<GameObject*,2> lastHazard{};
-    std::array<unsigned,2> lastHitTick{};
+    training::NoclipContacts contacts;
+    unsigned firstTick=0;
 };
 }
 
@@ -88,14 +87,6 @@ class $modify(VenadixRun,PlayLayer) {
     Session& run() { return m_fields->session; }
     unsigned tick() { return m_gameState.m_currentProgress; }
 
-    void musicSpeed(float factor) {
-        auto& previous=run().musicFactor;
-        if (factor==previous) return;
-        auto* group=FMODAudioEngine::sharedEngine()->m_backgroundMusicChannel;
-        float pitch=1;
-        if (group && group->getPitch(&pitch)==FMOD_OK && group->setPitch(pitch*factor/previous)==FMOD_OK)
-            previous=factor;
-    }
     unsigned enabledReasons(Mode mode) {
         auto& o=options();
         unsigned reasons=o.flags[leveltools::manualSafe] ? training::manual : 0u;
@@ -349,7 +340,7 @@ class $modify(VenadixRun,PlayLayer) {
         s.mode=next;
         if (next==Mode::record) s.tape={};
         if (next==Mode::search) s.search.begin(m_isPlatformer);
-        s.history.clear(); s.recentInputs.clear(); s.inputCount=0; s.hits=0; s.hitTicks=0; s.firstTick=tick(); s.lastContact.reset(); s.lastHazard={};
+        s.history.clear(); s.recentInputs.clear(); s.inputCount=0; s.contacts={}; s.firstTick=tick();
         s.manualJump=false; s.autoJump=false; s.nextClick=0;
         if (s.breadcrumbs) s.breadcrumbs->clear();
         bool checkpoint=s.loadedCheckpoint || (!fromStart && hasCheckpoint);
@@ -442,8 +433,12 @@ class $modify(VenadixRun,PlayLayer) {
         float p=std::clamp(getCurrentPercent(),0.f,100.f);
         auto& flags=options().flags;
         if (flags[leveltools::classic] && m_levelLength>0) p=std::clamp(100*m_player1->getPositionX()/m_levelLength,0.f,100.f);
-        std::string value=flags[leveltools::precise]?fmt::format("{:.2f}%",p):fmt::format("{}%",int(p));
-        if (flags[leveltools::best]) value+=fmt::format(" / {}%",m_level->getNormalPercent());
+        int places=flags[leveltools::precise] ? options().percentPlaces : (m_decimalPercentage ? 2 : 0);
+        std::string value=places ? fmt::format("{:.{}f}%",p,places) : fmt::format("{}%",int(p));
+        if (flags[leveltools::best]) {
+            int record=m_isPracticeMode ? m_level->m_practicePercent : m_level->getNormalPercent();
+            value+=fmt::format(" / {}%",record);
+        }
         s.percent->setString(value.c_str()); s.percent->setVisible(true);
         float left=size.width*.30f,right=size.width*.755f,y=size.height-6;
         bool native=m_progressBar && m_progressBar->isVisible();
@@ -519,9 +514,12 @@ class $modify(VenadixRun,PlayLayer) {
         auto append=[&](leveltools::Tool t,std::string value){values[t]=std::move(value);};
         if (f[leveltools::attempts]) append(leveltools::attempts,fmt::format("Attempt {}",m_attempts));
         if (f[leveltools::timer]) append(leveltools::timer,fmt::format("{:.1f}s",std::max(0.,m_attemptTime)));
-        if (f[leveltools::noclipHits]) append(leveltools::noclipHits,fmt::format("Hits {}",s.hits));
+        if (f[leveltools::noclipHits]) append(leveltools::noclipHits,fmt::format("Hits {}",s.contacts.hits));
         if (f[leveltools::clicks]) append(leveltools::clicks,fmt::format("Inputs {}",s.inputCount));
-        if (f[leveltools::gravity]) append(leveltools::gravity,m_player1->m_isUpsideDown ? "Gravity ^" : "Gravity v");
+        if (f[leveltools::gravity]) {
+            bool up=m_player1->m_isUpsideDown;
+            append(leveltools::gravity,m_player1->m_isSideways ? (up ? "Gravity >" : "Gravity <") : (up ? "Gravity ^" : "Gravity v"));
+        }
         if (f[leveltools::fps] && s.frameSeconds>0) append(leveltools::fps,fmt::format("{} FPS",int(std::round(1.f/s.frameSeconds))));
         if (f[leveltools::cps]) {
             while (!s.recentInputs.empty() && now-s.recentInputs.front()>=seconds(1)) s.recentInputs.pop_front();
@@ -537,20 +535,47 @@ class $modify(VenadixRun,PlayLayer) {
                 : fmt::format("Best Run: {:.2f}% - {:.2f}%",b.bestStart,b.bestEnd));
         }
         if (f[leveltools::sessionTime]) {
-            auto secs=duration_cast<seconds>(now-s.entered).count();
+            auto secs=duration_cast<seconds>(now-sessionStarted).count();
             append(leveltools::sessionTime,fmt::format("{:02}:{:02}:{:02}",secs/3600,secs/60%60,secs%60));
         }
         if (f[leveltools::accuracy] && (s.attempt.used & training::noclip)) {
             auto totalTicks=std::max(tick(),s.firstTick)-s.firstTick+1;
-            auto hit=std::min(s.hitTicks,totalTicks);
+            auto hit=std::min(s.contacts.hitTicks,totalTicks);
             values[leveltools::accuracy]=fmt::format("Accuracy {:.1f}%",100.f*(totalTicks-hit)/totalTicks);
         }
         if (f[leveltools::customLabel]) values[leveltools::customLabel]=options().customText;
         drawHudLines(values,size);
     }
+    void updateGravityArrows() {
+        if (!m_objectLayer) return;
+        std::array players{m_player1,m_player2};
+        for (size_t i=0;i<players.size();++i) {
+            auto* player=players[i];
+            auto& arrow=run().gravityArrows[i];
+            bool show=options().flags[leveltools::gravity] && player && !player->m_isDead && player->getParent() &&
+                (i==0 || m_gameState.m_isDualMode) && !m_levelEndAnimationStarted;
+            if (!show) {
+                if (arrow) arrow->setVisible(false);
+                continue;
+            }
+            if (!arrow) {
+                arrow=CCSprite::createWithSpriteFrameName("edit_upBtn_001.png");
+                if (!arrow) continue;
+                m_objectLayer->addChild(arrow,1001);
+            }
+            auto pos=m_objectLayer->convertToNodeSpace(player->getParent()->convertToWorldSpace(player->getPosition()));
+            float sign=player->m_isUpsideDown ? 1.f : -1.f;
+            float offset=35.f*player->m_vehicleSize*sign;
+            bool sideways=player->m_isSideways;
+            arrow->setPosition(pos+CCPoint{sideways ? offset : 0.f,sideways ? 0.f : offset});
+            arrow->setRotation(sideways ? 90.f*sign : (sign>0 ? 0.f : 180.f));
+            arrow->setScale(.8f*player->m_vehicleSize);
+            arrow->setVisible(true);
+        }
+    }
     void postUpdate(float dt) {
         PlayLayer::postUpdate(dt);
-        showDebugGeometry(); drawTrail(); playerVisibility(); updateRunStats();
+        showDebugGeometry(); drawTrail(); playerVisibility(); updateGravityArrows(); updateRunStats();
         applyPlayerAppearance(m_player1);
         if (m_gameState.m_isDualMode) applyPlayerAppearance(m_player2);
         auto& s=run(); auto& f=options().flags;
@@ -648,10 +673,7 @@ class $modify(VenadixRun,PlayLayer) {
         if (object && object!=m_anticheatSpike && !m_levelEndAnimationStarted) {
             if (s.mode==Mode::search) { retrySearch(); return; }
             if (options().flags[leveltools::noclip]) {
-                if (s.lastContact!=tick()) { ++s.hitTicks; s.lastContact=tick(); }
-                size_t i=player==m_player2 ? 1 : 0;
-                if (s.lastHazard[i]!=object || tick()-s.lastHitTick[i]>1) ++s.hits;
-                s.lastHazard[i]=object; s.lastHitTick[i]=tick();
+                s.contacts.note(tick());
                 return;
             }
         }
@@ -690,10 +712,8 @@ class $modify(VenadixRun,PlayLayer) {
         m_endLayerStars=false; m_orbs=0; m_diamonds=0; m_secretKey=false;
         showEndLayer();
     }
-    void onExit() { musicSpeed(1.f); PlayLayer::onExit(); }
     void onQuit() {
         finishRecording();
-        musicSpeed(1.f);
         PlayLayer::onQuit();
     }
 };
@@ -738,10 +758,8 @@ class $modify(VenadixPhysics,GJBaseGameLayer) {
             p->updateHUD();
             p->updateQuickStarts();
             p->updateStopRoute();
-            auto rate=options().factor();
-            p->musicSpeed(options().flags[leveltools::speedMusic] ? rate : 1.f);
-            dt*=rate;
         }
+        if (options().flags[leveltools::gameOnly]) dt*=options().factor();
         GJBaseGameLayer::update(dt);
     }
     void lightningFlash(CCPoint from,CCPoint to,ccColor3B color,float width,float duration,int displacement,bool flash,float opacity) {

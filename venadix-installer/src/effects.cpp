@@ -181,12 +181,32 @@ class $modify(SuiteWave,HardStreak) {
     }
 };
 
-// Menu speed applies to the scheduler only outside play. PlayLayer scales its own update.
+// Apply speed once. The gameplay-only path scales GJBaseGameLayer instead of the scheduler.
+void updateMusicRate(float factor) {
+    static FMOD::ChannelGroup* lastGroup=nullptr;
+    static float base=1, applied=1;
+    static bool ownsPitch=false;
+    if (factor==1.f && !ownsPitch) return;
+    auto* engine=FMODAudioEngine::sharedEngine();
+    auto* group=engine ? engine->m_backgroundMusicChannel : nullptr;
+    if (group!=lastGroup) { lastGroup=group; ownsPitch=false; }
+    float current;
+    if (!group || group->getPitch(&current)!=FMOD_OK) return;
+    if (!ownsPitch || std::abs(current-applied)>.0001f) base=current;
+    float target=base*factor;
+    if (std::abs(current-target)>.0001f && group->setPitch(target)!=FMOD_OK) return;
+    ownsPitch=factor!=1.f;
+    applied=target;
+}
 void updateSongPitch();
 class $modify(SuiteMenuClock,CCScheduler) {
     void update(float dt) {
         updateSongPitch();
-        if (!suite::options().flags[gameOnly] && suite::options().factor()!=1.f && !PlayLayer::get()) dt*=suite::options().factor();
+        auto& o=suite::options();
+        float rate=o.factor();
+        bool global=!o.flags[gameOnly];
+        updateMusicRate(o.flags[speedMusic] && (global || GJBaseGameLayer::get()) ? rate : 1.f);
+        if (global) dt*=rate;
         CCScheduler::update(dt);
     }
 };
@@ -214,7 +234,7 @@ class $modify(SuiteGhostColour,GhostTrailEffect) {
 class $modify(SuiteSongDownload,LevelInfoLayer) {
     void checkSong(float) {
         auto* w=m_songWidget;
-        if (!enabled(autoSong) || !w || w->m_isRobtopSong || !w->m_showDownloadBtn || !w->m_downloadBtn ||
+        if (!enabled(autoSong) || !GameManager::get()->getGameVariable(GameVar::ShownMusicTOS) || !w || w->m_isRobtopSong || !w->m_showDownloadBtn || !w->m_downloadBtn ||
             !w->m_downloadBtn->isVisible() || !w->m_downloadBtn->isEnabled() || !w->m_isNotDownloading) return;
         unschedule(schedule_selector(SuiteSongDownload::checkSong));
         w->onDownload(w->m_downloadBtn);

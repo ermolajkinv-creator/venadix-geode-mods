@@ -39,6 +39,17 @@ inline std::string reasons(unsigned flags) {
     return result;
 }
 
+struct NoclipContacts {
+    unsigned hits=0, hitTicks=0;
+    std::optional<unsigned> lastTick;
+    void note(unsigned tick) {
+        if (lastTick==tick) return;
+        if (!lastTick || tick<*lastTick || tick-*lastTick>1) ++hits;
+        ++hitTicks;
+        lastTick=tick;
+    }
+};
+
 struct Input {
     unsigned tick;
     int button;

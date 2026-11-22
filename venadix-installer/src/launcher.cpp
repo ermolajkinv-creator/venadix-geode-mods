@@ -15,10 +15,23 @@ class TouchDots final : public CCLayer {
         auto* dot=CCDrawNode::create();
         dot->drawDot({0,0},6,{.65f,.87f,1.f,.55f});
         dot->drawDot({0,0},2.5f,{1,1,1,.9f});
-        dot->setPosition(touch->getLocation()); addChild(dot);
-        dot->runAction(CCSequence::create(CCScaleTo::create(.18f,1.6f),CCRemoveSelf::create(),nullptr));
-        return false;
+        int id=touch->getID();
+        if (auto* stale=getChildByTag(id)) stale->removeFromParent();
+        dot->setPosition(convertToNodeSpace(touch->getLocation()));
+        addChild(dot,0,id);
+        return true; // The dispatcher lets the same touch through to the game.
     }
+    void ccTouchMoved(CCTouch* touch,CCEvent*) override {
+        if (auto* dot=getChildByTag(touch->getID())) dot->setPosition(convertToNodeSpace(touch->getLocation()));
+    }
+    void ccTouchEnded(CCTouch* touch,CCEvent*) override {
+        if (auto* dot=getChildByTag(touch->getID())) dot->removeFromParent();
+    }
+    void ccTouchCancelled(CCTouch* touch,CCEvent* event) override { ccTouchEnded(touch,event); }
+    void visit() override {
+        if (suite::options().flags[leveltools::touches]) CCLayer::visit();
+    }
+    void onExit() override { removeAllChildrenWithCleanup(true); CCLayer::onExit(); }
 public:
     CREATE_FUNC(TouchDots);
     bool init() override { if (!CCLayer::init()) return false; setTouchEnabled(true); return true; }
