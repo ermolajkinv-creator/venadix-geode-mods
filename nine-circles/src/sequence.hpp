@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
 #include <vector>
 
 namespace circles {
@@ -37,7 +38,7 @@ namespace circles {
     }
     // Only the entry and exit depend on player X. The four Spawn triggers
     // advance on elapsed game time, including while the player stands still.
-    inline std::vector<Trigger> sequence(Circuit c, RGB color, float step,float entry,float exit,float y,bool modern=true) {
+    inline std::vector<Trigger> sequence(Circuit c, RGB color, float step,float entry,std::optional<float> exit,float y,bool modern=true) {
         std::vector<Trigger> out;
         for(int i=0;i<4;++i) {
             if(modern || i<3) {
@@ -58,7 +59,7 @@ namespace circles {
             out.push_back(next);
         }
         out.push_back({1268,c.phases[0],entry,y+54.f});
-        out.push_back({1049,c.runGroup,exit,y+54.f});
+        if(exit)out.push_back({1049,c.runGroup,*exit,y+54.f});
         return out;
     }
 }

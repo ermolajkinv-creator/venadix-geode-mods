@@ -7,7 +7,7 @@
 | [Venadix Installer](venadix-installer/about.md) | Устанавливает и обновляет моды из встроенного офлайн-каталога |
 | [Auto Decorator](auto-decorator/README.md) | Оформляет выделенные блоки, слоупы, шипы, зубчатые гряды, пилы, орбы и порталы |
 | [Venadix Nine Circles](nine-circles/about.md) | Заливка горок и фейковые пролёты в пяти стилях с [постоянной обводкой](nine-circles/docs/outline.gif). [Classic с пульсирующими шевронами и ромбами](nine-circles/docs/preview.gif) · [Modern с двойными световыми полосами вдоль скатов](nine-circles/docs/modern.gif) · [Modern с созвездиями Star Map, контактами или кристаллами](nine-circles/docs/styles.gif) |
-| [Background Maker](background-maker/about.md) | Создаёт шесть панорам из объектов уровня, включая вулкан с солнцем, северное сияние и подводный риф. Для каждой доступен эффект Nine Circles. [Примеры фонов](background-maker/docs/presets.png) |
+| [Background Maker](background-maker/about.md) | Создаёт шесть фонов размером 18 × 10 блоков. Центр следует за игроком по обеим осям. Для каждой доступен эффект Nine Circles. [Примеры фонов](background-maker/docs/presets.png) |
 | [Clubstep Monster Maker](clubstep-monster-maker/about.md) | Создаёт монстров из галереи и генерирует новые варианты. Для оформления использует Auto Decorator |
 | [Editor Collab Rooms](collab-rooms/about.md) | Синхронизирует редакторы двух игроков по коду комнаты |
 | [Image Importer](image-importer/about.md) | Превращает PNG и JPEG в объекты уровня |

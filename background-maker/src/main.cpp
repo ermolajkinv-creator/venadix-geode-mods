@@ -25,22 +25,11 @@ void include(std::optional<Bounds>& bounds,Bounds b) {
                   std::max(bounds->right,b.right),std::max(bounds->top,b.top)};
 }
 
-struct Area {
-    Bounds bounds{};
-    CCPoint fileOffset{};
-    int tiles=0;
-    std::string scope;
-};
 using Sizes=std::array<CCSize,ids.size()>;
 
-// Positions in a level string and the editor's object layer can have different origins.
+// Convert the editor's scene coordinates to saved level coordinates using a live object.
 std::optional<CCPoint> fileOffset(LevelEditorLayer* ed,GameObject* anchor) {
-    bool temporary=!anchor;
-    if(temporary)anchor=ed->createObject(ids[0],{150,150},true);
-    if(!anchor)return {};
-    auto native=anchor->getPosition();
     auto saved=anchor->getSaveString(ed);
-    if(temporary)ed->removeObject(anchor,true);
     if(saved.empty())return {};
     std::string_view record(saved.c_str(),saved.size());
     if(record.ends_with(';'))record.remove_suffix(1);
@@ -52,67 +41,57 @@ std::optional<CCPoint> fileOffset(LevelEditorLayer* ed,GameObject* anchor) {
         if(!value || !std::isfinite(value.unwrap()))return {};
         (fields[i]=="2"?file.x:file.y)=value.unwrap();
     }
-    return file-native;
+    return file-anchor->getPosition();
 }
 
-std::string locate(LevelEditorLayer* ed,Area& area,CCSize square) {
+std::string locate(LevelEditorLayer* ed,Field& field,CCSize square) {
     auto* world=ed->getAllObjects();
-    if(!world || !ed->m_objectLayer)return "Could not read the editor.";
+    if(!world)return "Could not read the editor.";
     std::unordered_set<GameObject*> selected;
     if(auto* list=ed->m_editorUI->getSelectedObjects())
         for(auto* o:CCArrayExt<GameObject*>(list))selected.insert(o);
-    std::optional<Bounds> geometry,any;
-    std::vector<GameObject*> skyTiles;
-    GameObject* anchor=nullptr;
+    std::optional<Bounds> section;
+    std::optional<CCPoint> offset;
+    std::vector<GameObject*> skies;
     for(auto* o:CCArrayExt<GameObject*>(world)) {
         if(!o)continue;
-        if(!anchor)anchor=o;
+        if(!offset) {
+            offset=fileOffset(ed,o);
+            if(!offset)return "Could not locate the background in the level.";
+        }
         if(generated(o)) {
-            if(o->m_objectID==ids[0] && o->m_zOrder==backOrder)skyTiles.push_back(o);
+            if(o->m_objectID==ids[0] && o->m_zOrder==backOrder)skies.push_back(o);
             continue;
         }
-        if(o->m_isTrigger || (!selected.empty() && !selected.contains(o)))continue;
+        if(o->m_isTrigger || !selected.contains(o))continue;
         auto r=ed->getObjectRect(o,false,false);
-        Bounds b{r.getMinX(),r.getMinY(),r.getMaxX(),r.getMaxY()};
+        Bounds b{r.getMinX()+offset->x,r.getMinY()+offset->y,r.getMaxX()+offset->x,r.getMaxY()+offset->y};
         if(!std::isfinite(b.left) || !std::isfinite(b.right) || !std::isfinite(b.bottom) || !std::isfinite(b.top))
             return "An object has invalid coordinates.";
-        include(any,b);
-        if(o->m_objectType!=GameObjectType::Decoration)include(geometry,b);
+        include(section,b);
     }
-    if(selected.empty() && geometry)any=geometry;
-    if(any) {
-        area.scope=selected.empty()?"Whole level":"Selection";
-        area.bounds=frame(*any,selected.empty());
-    } else {
-        if(!selected.empty())return "Select level objects or clear the selection.";
-        area.scope="Camera";
-        auto win=CCDirector::get()->getWinSize();
-        auto a=ed->m_objectLayer->convertToNodeSpace({0,0});
-        auto b=ed->m_objectLayer->convertToNodeSpace({win.width,win.height});
-        area.bounds={std::min(a.x,b.x),std::min(a.y,b.y),std::max(a.x,b.x),std::max(a.y,b.y)};
+    if(!selected.empty() && !section)return "Select level objects or clear the selection.";
+    field=fieldFor(section);
+    for(auto* sky:skies) {
+        auto p=sky->getPosition()+*offset;
+        if(std::abs(p.x-field.origin.x-panelWidth*.5f)<.3f && std::abs(p.y-field.origin.y-panelHeight*.5f)<.3f &&
+           std::abs(square.width*std::abs(sky->m_scaleX)-panelWidth)<.3f &&
+           std::abs(square.height*std::abs(sky->m_scaleY)-panelHeight)<.3f)
+            return "Background already here. Undo or remove it to change the design.";
     }
-    area.tiles=tileCount(area.bounds);
-    if(!area.tiles)return "Area too large. Select a shorter section.";
-    auto& b=area.bounds;
-    // Detect a complete existing row of sky tiles, including after a save and reload.
-    std::vector<bool> covered(area.tiles);
-    float tileW=b.width()/area.tiles;
-    for(auto* o:skyTiles) {
-        auto p=o->getPosition();
-        float index=(p.x-b.left)/tileW-.5f;
-        if(!std::isfinite(index) || index<-.01f || index>area.tiles-.99f)continue;
-        int n=int(std::lround(index));
-        if(std::abs((index-n)*tileW)<.3f && std::abs(p.y-(b.bottom+b.height()*.5f))<.3f &&
-           std::abs(square.width*std::abs(o->m_scaleX)-tileW)<.3f &&
-           std::abs(square.height*std::abs(o->m_scaleY)-b.height())<.3f)covered[n]=true;
-    }
-    if(std::all_of(covered.begin(),covered.end(),[](bool found){return found;}))
-        return "Background already here. Undo or remove it to change the design.";
-    auto offset=fileOffset(ed,anchor);
-    if(!offset)return "Could not locate the background in the level.";
-    area.fileOffset=*offset;
     return {};
 }
+
+class FreeGroups {
+    LevelEditorLayer* editor;
+    gd::unordered_set<int> reserved;
+public:
+    explicit FreeGroups(LevelEditorLayer* ed):editor(ed){}
+    int next() {
+        int id=editor->getNextFreeGroupID(reserved);
+        return id>0 && id<=9999 && reserved.insert(id).second?id:0;
+    }
+};
 
 std::string tint(Color c) {
     int high=std::max({c.r,c.g,c.b}), range=high-std::min({c.r,c.g,c.b});
@@ -126,7 +105,7 @@ std::string tint(Color c) {
         high?double(range)/high:0.,high/255.-1.);
 }
 
-std::string preparePulse(LevelEditorLayer* ed,Area const& area,Palette palette,int layer,PulsePlan& plan) {
+std::string preparePulse(LevelEditorLayer* ed,Field field,Palette palette,int layer,FreeGroups& groups,PulsePlan& plan) {
     if(!ed->m_levelSettings)return "Could not read the level colors.";
     std::bitset<1000> used;
     auto reserve=[&](int id){if(id>0 && id<1000)used.set(id);};
@@ -155,22 +134,16 @@ std::string preparePulse(LevelEditorLayer* ed,Area const& area,Palette palette,i
         if(!next)return "Nine Circles needs four free color channels.";
         id=next--;
     }
-    gd::unordered_set<int> reserved;
-    auto freeGroup=[&] {
-        int id=ed->getNextFreeGroupID(reserved);
-        return id>0 && id<=9999 && reserved.insert(id).second?id:0;
-    };
-    for(int& id:plan.circuit.phases)if(!(id=freeGroup()))return "Nine Circles needs five free groups.";
-    if(!(plan.circuit.runGroup=freeGroup()))return "Nine Circles needs five free groups.";
-    auto b=area.bounds;
-    plan.build(palette,{b.left+area.fileOffset.x,b.bottom+area.fileOffset.y,
-                         b.right+area.fileOffset.x,b.top+area.fileOffset.y},layer);
+    for(int& id:plan.circuit.phases)if(!(id=groups.next()))return "Nine Circles needs five more free groups.";
+    if(!(plan.circuit.runGroup=groups.next()))return "Nine Circles needs five more free groups.";
+    plan.build(palette,field,layer);
     return {};
 }
 
 class Placement {
     Ref<LevelEditorLayer> editor;
-    Area area;
+    Field field;
+    FollowGroups follow;
     Sizes sizes;
     int layer;
     std::vector<Piece> art;
@@ -179,15 +152,18 @@ class Placement {
     size_t initial;
     bool committed=false;
 public:
-    Placement(LevelEditorLayer* ed,Area a,Sizes s,int l,std::vector<Piece> pieces,PulsePlan effect)
-      :editor(ed),area(a),sizes(s),layer(l),art(std::move(pieces)),pulse(std::move(effect)),initial(ed->getAllObjects()->count()) {}
+    Placement(LevelEditorLayer* ed,Field f,FollowGroups groups,Sizes s,int l,std::vector<Piece> pieces,PulsePlan effect)
+      :editor(ed),field(f),follow(groups),sizes(s),layer(l),art(std::move(pieces)),pulse(std::move(effect)),initial(ed->getAllObjects()->count()) {
+        auto controls=followRecords(field,follow,layer);
+        pulse.records.insert(pulse.records.end(),controls.begin(),controls.end());
+    }
     size_t count() const {return added->count();}
     size_t total() const {return art.size()+pulse.records.size();}
     bool advance() {
         auto* world=editor->getAllObjects();
         if(!world || world->count()!=initial+count())return false;
         size_t first=count(), end=std::min(first+192,total());
-        auto b=area.bounds;
+
         std::string batch;
         batch.reserve((end-first)*160);
         for(size_t i=first;i<end;++i) {
@@ -197,10 +173,10 @@ public:
 
             fmt::format_to(std::back_inserter(batch),
                 "1,{},2,{:.4f},3,{:.4f},6,{:.4f},4,{},20,{},24,{},25,{},128,{:.5f},129,{:.5f},"
-                "96,1,64,1,67,1,",
-                ids[kind],b.left+area.fileOffset.x+p.x,b.bottom+area.fileOffset.y+p.y,p.angle,
+                "96,1,64,1,67,1,121,1,57,{},",
+                ids[kind],field.origin.x+p.x,field.origin.y+p.y,p.angle,
                 int(p.shape==Shape::Fall),layer,int(ZLayer::B5),backOrder+p.depth,
-                p.w/sizes[kind].width,p.h/sizes[kind].height);
+                p.w/sizes[kind].width,p.h/sizes[kind].height,follow.memberships(p.depth==0));
             if(p.phase>=0) {
                 int channel=pulse.circuit.channels[p.phase];
                 fmt::format_to(std::back_inserter(batch),"21,{},22,{};",channel,channel);
@@ -263,12 +239,12 @@ class BackgroundPopup final : public Popup {
     void redraw() {
         bands.clear();
         preview->removeAllChildren();
-        for(auto const& p:Scene(theme,palette,seed).generate(1,pulses)) {
+        for(auto const& p:panelArt(theme,palette,seed,pulses)) {
             auto k=size_t(p.shape);
             auto* s=CCSprite::createWithSpriteFrame(frames[k]);
-            s->setScaleX(.5f*p.w/sizes[k].width);
-            s->setScaleY(.5f*p.h/sizes[k].height);
-            s->setPosition({p.x*.5f,p.y*.5f});
+            s->setScaleX(.4f*p.w/sizes[k].width);
+            s->setScaleY(.4f*p.h/sizes[k].height);
+            s->setPosition({p.x*.4f,p.y*.4f});
             s->setRotation(p.angle);
             s->setFlipX(p.shape==Shape::Fall);
             s->setColor(ccc3(p.color.r,p.color.g,p.color.b));
@@ -324,18 +300,20 @@ class BackgroundPopup final : public Popup {
         auto ed=editor.lock();
         if(job || !ed || LevelEditorLayer::get()!=ed.data() || ed->m_playbackMode!=PlaybackMode::Not || ed->m_editorUI->m_isPaused)return;
         int layer=std::max<int>(0,ed->m_currentLayer);
-        Area area;
-        std::string error=ed->isLayerLocked(layer)?"Unlock the current editor layer first.":locate(ed.data(),area,sizes[0]);
-        std::vector<Piece> art;
-        PulsePlan pulse;
-        if(error.empty() && pulses)error=preparePulse(ed.data(),area,palette,layer,pulse);
+        Field field{};
+        std::string error=ed->isLayerLocked(layer)?"Unlock the current editor layer first.":locate(ed.data(),field,sizes[0]);
+        FreeGroups groups(ed.data());
+        FollowGroups follow{};
         if(error.empty()) {
-            art=Scene(theme,palette,seed,area.bounds.width()/(480.f*area.tiles),area.bounds.height()/240.f).generate(area.tiles,pulses);
-            if(art.empty() || art.size()+pulse.records.size()>Scene::maxPieces)error="This design needs over 12,000 objects. Select a shorter section.";
+            follow={groups.next(),groups.next(),groups.next()};
+            if(!follow.art || !follow.center || !follow.loop)error="The player-following background needs three free groups.";
         }
+        PulsePlan pulse;
+        if(error.empty() && pulses)error=preparePulse(ed.data(),field,palette,layer,groups,pulse);
         if(!error.empty()){FLAlertLayer::create("Background Maker",error,"OK")->show();return;}
-        job=std::make_unique<Placement>(ed.data(),area,sizes,layer,std::move(art),std::move(pulse));
-        status->setString(fmt::format("{} - adding background...",area.scope).c_str());
+        auto art=panelArt(theme,palette,seed,pulses);
+        job=std::make_unique<Placement>(ed.data(),field,follow,sizes,layer,std::move(art),std::move(pulse));
+        status->setString("Adding player-following background...");
         if(!pulses)scheduleUpdate();
     }
     void update(float dt) override {
@@ -376,7 +354,7 @@ class BackgroundPopup final : public Popup {
         };
         for(size_t i=0;i<tabs.size();++i)
             tabs[i]=button(names[i],93,58.f+94*(i%3),222.f-24*(i/3),menu_selector(BackgroundPopup::onTab),i);
-        preview=CCNode::create();preview->setPosition({32,67});m_mainLayer->addChild(preview);
+        preview=CCNode::create();preview->setPosition({44,67});m_mainLayer->addChild(preview);
         for(int i=0;i<2;++i) {
             float x=34.f+i*56;
             auto* b=button(i?"Accent":"Sky",57,x,48,menu_selector(BackgroundPopup::onColor),i);
@@ -389,8 +367,7 @@ class BackgroundPopup final : public Popup {
         button("Shuffle",69,263,48,menu_selector(BackgroundPopup::onShuffle));
         button("Apply",69,263,20,menu_selector(BackgroundPopup::onApply));
         auto* selected=ed->m_editorUI->getSelectedObjects();
-        const char* hint=selected && selected->count()?"Apply to the selected section":
-            ed->getAllObjects() && ed->getAllObjects()->count()?"Apply to the level":"Apply to the camera view";
+        const char* hint=selected && selected->count()?"18 x 10  /  Follow P1 in section":"18 x 10  /  Follow P1";
         status=CCLabelBMFont::create(hint,"bigFont.fnt");
         status->setScale(.33f);status->setPosition({119,20});m_mainLayer->addChild(status);
         redraw();if(pulses)scheduleUpdate();return true;

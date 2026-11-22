@@ -1,6 +1,6 @@
 #pragma once
 
-#include "scene.hpp"
+#include "follow.hpp"
 #include "../../nine-circles/src/trigger-record.hpp"
 
 namespace background {
@@ -20,12 +20,10 @@ inline Color phaseColor(Palette p,int phase,float seconds) {
 struct PulsePlan {
     circles::Circuit circuit{};
     std::vector<std::string> records;
-    void build(Palette palette,Bounds fileBounds,int layer) {
+    void build(Palette palette,Field field,int layer) {
         auto c=pulsePeak(palette);
-        float entry=std::max(1.f,fileBounds.left);
-        float stop=std::max(entry+30.f,fileBounds.right);
-        float y=std::max(0.f,fileBounds.bottom-75);
-        for(auto const& t:circles::sequence(circuit,{c.r,c.g,c.b},pulseStep(),entry,stop,y))
+        float y=std::max(0.f,field.origin.y-75);
+        for(auto const& t:circles::sequence(circuit,{c.r,c.g,c.b},pulseStep(),field.entry,field.exit,y))
             records.push_back(circles::record(t,layer,0));
     }
 };

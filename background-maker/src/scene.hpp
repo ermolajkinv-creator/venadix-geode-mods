@@ -41,13 +41,6 @@ struct Bounds {
     float width() const { return right-left; }
     float height() const { return top-bottom; }
 };
-inline Bounds frame(Bounds b, bool wholeLevel) {
-    float cx=b.left+b.width()*.5f, cy=b.bottom+b.height()*.5f;
-    float w=std::max(510.f,b.width()+(wholeLevel?480.f:0.f));
-    float h=std::max(390.f,b.height()+240.f);
-    return {cx-w*.5f,cy-h*.5f,cx+w*.5f,cy+h*.5f};
-}
-
 struct Piece {
     Shape shape;
     float x, y, w, h; // center and dimensions in the composition
@@ -726,11 +719,4 @@ public:
     }
 };
 
-inline int tileCount(Bounds b) {
-    if(!std::isfinite(b.width()) || !std::isfinite(b.height()) || b.width()<=0 || b.height()<=0)return 0;
-    // Preserve the horizontal scale of the landscape as the level gets longer.
-    float ratio=b.width()/std::clamp(2.f*b.height(),510.f,1080.f);
-    if(ratio>Scene::maxTiles+.49f)return 0;
-    return std::max(1,int(std::lround(ratio)));
-}
 } // namespace background

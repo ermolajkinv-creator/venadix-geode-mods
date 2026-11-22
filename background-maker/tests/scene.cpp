@@ -14,18 +14,37 @@ void checkFootprint(Piece const& p,float width,float height) {
 }
 
 int main() {
-    Bounds small=frame({30,30,60,60},false);
-    assert(small.width()==510 && small.height()==390);
-    Bounds strip=frame({30,-30,7530,1110},false);
-    assert(strip.left==30 && strip.right==7530 && strip.bottom<-30 && strip.top>1110);
-    assert(tileCount(strip)>1 && tileCount({4,5,3,7})==0);
-    assert(tileCount({0,0,INFINITY,300})==0);
-    assert(tileCount({0,0,1e9f,300})==0);
-    assert(frame(strip,true).width()>strip.width());
+    auto level=fieldFor(std::nullopt);
+    assert(level.origin.x==0 && level.origin.y==0 && level.entry==0 && !level.exit);
+    auto small=fieldFor(Bounds{900,10,930,40});
+    auto wide=fieldFor(Bounds{900,90,99900,810});
+    assert(small.entry<=900 && *small.exit>=930 && *small.exit-small.entry==540);
+    assert(wide.entry==900 && wide.exit==99900);
+    FollowGroups follow{12,13,14};
+    assert(follow.memberships(true)=="12.13" && follow.memberships(false)=="12");
+    auto fullFollow=followRecords(level,follow,7);
+    assert(fullFollow.size()==4 && fullFollow[0].starts_with("1,1268,2,0.0000,"));
+    assert(fullFollow[1].find(",51,12,10,0,100,1,138,1,395,13,544,1")!=std::string::npos);
+    assert(fullFollow[2].find(",51,12,10,8,58,1,59,1,143,1,144,1")!=std::string::npos);
+    assert(fullFollow[3].find(",51,14,63,8")!=std::string::npos);
+    for(size_t i=1;i<fullFollow.size();++i)
+        assert(fullFollow[i].ends_with(",62,1,87,1,57,14;"));
+    auto partFollow=followRecords(wide,follow,7);
+    assert(partFollow.size()==9 && partFollow[2].starts_with("1,1007,2,99900."));
+    assert(partFollow[2].ends_with(",51,12,10,0,35,0;"));
+    assert(partFollow[4].starts_with("1,1616,") && partFollow[4].ends_with(",51,14;"));
 
     for(Theme t:{Theme::Alpine,Theme::City,Theme::Orbit,Theme::Inferno,Theme::Aurora,Theme::Abyss}) {
         auto palette=palettes[int(t)];
         for(unsigned seed:{0u,1u,23u,41u,999999u}) {
+            for(bool pulses:{false,true}) {
+                auto panel=panelArt(t,palette,seed,pulses);
+                assert(!panel.empty() && panel.front().shape==Shape::Box);
+                auto const& sky=panel.front();
+                assert(sky.x==270 && sky.y==150 && sky.w==540 && sky.h==300);
+                assert(std::count_if(panel.begin(),panel.end(),[](auto& p){return p.depth==0;})==1);
+                for(auto const& piece:panel)checkFootprint(piece,540,300);
+            }
             Scene scene(t,palette,seed);
             auto single=scene.generate(1), whole=scene.generate(3);
             assert(!single.empty() && !whole.empty());
@@ -73,7 +92,7 @@ int main() {
         }
     }
     PulsePlan effect{{{990,991,992,993},{17,18,19,20},21},{}};
-    effect.build(palettes[3],{120,0,1920,360},7);
+    effect.build(palettes[3],{{120,0},120,1920},7);
     assert(effect.records.size()==14);
     for(int i=0;i<4;++i) {
         auto const& pulse=effect.records[3*i+1];
@@ -86,6 +105,10 @@ int main() {
     }
     assert(effect.records[12].starts_with("1,1268,2,120.0000,"));
     assert(effect.records[13].starts_with("1,1049,2,1920.0000,"));
+    PulsePlan fullEffect{effect.circuit,{}};
+    fullEffect.build(palettes[3],level,7);
+    assert(fullEffect.records.size()==13 && fullEffect.records.back().starts_with("1,1268,2,0.0000,"));
+    for(auto& record:fullEffect.records)assert(!record.starts_with("1,1049,"));
     // Check the join between two independently drawn mountain panels across every ridge layer.
     auto range=Scene(Theme::Alpine,palettes[0],2).generate(2);
     for(int depth:{4,11,14}) {
