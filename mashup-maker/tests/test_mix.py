@@ -60,6 +60,31 @@ class MixTests(unittest.TestCase):
         silent = self.mix(offset=-1000, gains=(0, 1))
         self.assertFalse(any(silent))
 
+    def test_second_song_at_twenty_seconds_of_level(self):
+        # Subsuming Vortex seeks 106.5 s into the exported file on entry.
+        # A low sample rate keeps the fixture small; the export is 44.1 kHz.
+        write(self.a, [4000] * (8000 * 132), rate=8000, channels=1)
+        write(self.b, [8000] * (8000 * 8), rate=8000, channels=1)
+        def render_from(level_time, length):
+            subprocess.run([RENDER, self.a, self.b, self.out, ".5", ".5", "20000",
+                            str(level_time), str(length), "106500"], check=True)
+        def sample(song, seconds):
+            return song[2 * round(seconds * RATE)]
+        render_from(0, 0)
+        full = read(self.out)
+        self.assertAlmostEqual(sample(full, 20.2), sample(full, 126.49), delta=3)
+        self.assertGreater(sample(full, 126.51), 2 * sample(full, 126.49))
+        render_from(18000, 12000)
+        preview = read(self.out)
+        for seconds in (.3, 1.99, 2.01, 3, 6):
+            self.assertAlmostEqual(sample(preview, seconds), sample(full, 124.5 + seconds), delta=3)
+
+    def test_preview_before_song_time_zero(self):
+        subprocess.run([RENDER, self.a, self.b, self.out, "0", "1", "0", "0", "500", "-250"], check=True)
+        preview = read(self.out)
+        self.assertFalse(any(preview[:2 * (RATE // 4)]))
+        self.assertAlmostEqual(preview[2 * (RATE // 4 + 5)], 2000, delta=2)
+
     def test_formats_rates_and_failure(self):
         mono = self.dir / "mono.wav"
         write(mono, [1000]*11025, rate=22050, channels=1)

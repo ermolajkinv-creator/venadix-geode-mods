@@ -47,7 +47,7 @@ struct Track {
     }
     bool read(Frame pos, int count, Buffer& output) {
         std::fill_n(output.begin(),count*channels,0.f);
-        Frame first = std::max(pos,begin);
+        Frame first = std::max({Frame(0),pos,begin});
         Frame end = std::min(pos+count,begin+length);
         if (first>=end) return true;
         ma_uint64 got = 0;
@@ -61,14 +61,14 @@ std::string render(Mix const& mix, std::filesystem::path const& output,
                    Frame startMs, int previewMs, std::atomic_bool const& cancelled) {
     if (!std::isfinite(mix.gainA) || !std::isfinite(mix.gainB) ||
         mix.gainA<0 || mix.gainA>1 || mix.gainB<0 || mix.gainB>1 ||
-        startMs<0 || startMs>86400000 || mix.offsetMs < -86400000 ||
+        startMs < -86400000 || startMs>86400000 || mix.offsetMs < -86400000 ||
         mix.offsetMs>86400000 || previewMs<0 || (!previewMs && startMs)) return "Invalid mix settings.";
     if (cancelled) return "Cancelled.";
     auto frames = [](Frame ms) { return std::llround(ms*(rate/1000.)); };
     Frame start = frames(startMs);
     auto a = std::make_unique<Track>(), b = std::make_unique<Track>();
-    if (!a->load(mix.a,0,start)) return "Cannot read track A. Choose MP3, WAV, FLAC or Ogg Vorbis.";
-    if (!b->load(mix.b,frames(mix.offsetMs),start)) return "Cannot read track B. Choose MP3, WAV, FLAC or Ogg Vorbis.";
+    if (!a->load(mix.a,0,std::max<Frame>(0,start))) return "Cannot read track A. Choose MP3, WAV, FLAC or Ogg Vorbis.";
+    if (!b->load(mix.b,frames(mix.offsetMs),std::max<Frame>(0,start))) return "Cannot read track B. Choose MP3, WAV, FLAC or Ogg Vorbis.";
     Frame end = std::max(a->length,b->begin+b->length);
     if (start>=end) return "Preview starts after the end of the mix.";
     if (previewMs) end=std::min<Frame>(end,start+frames(previewMs));

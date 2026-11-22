@@ -55,7 +55,7 @@ namespace {
         Package{"venadix.jukebox-helper", "Jukebox Helper", "Video audio from Termux into Jukebox",
                 {1,0,0}, {5,10,1}, "83213a3705f5082ff8cda6b4589a9b1d648c270d98ff237331c114e6030f1445", true, {247,161,119}},
         Package{"venadix.mashup-maker", "Mashup Maker", "Mix two tracks and preview the result",
-                {1,0,1}, {5,10,1}, "ba528994a88e7e34a9d3a4a9c9b5d6637fa660314bcf41ff5946578e385bc9a8", true, {191,156,248}}
+                {1,0,2}, {5,10,1}, "de35f045a84eb18fe6ad68a0154a628c2f02e542e61dcaff5bc791533d361722", true, {191,156,248}}
     };
     constexpr size_t count = packages.size();
     constexpr std::array<size_t, 11> catalogPackages{0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11};

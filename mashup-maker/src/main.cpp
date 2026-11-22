@@ -1,5 +1,6 @@
 #include "mix.hpp"
 #include "activation.hpp"
+#include "timeline.hpp"
 #include <Geode/Geode.hpp>
 #include <Geode/modify/FLAlertLayer.hpp>
 #include <Geode/ui/Popup.hpp>
@@ -7,6 +8,7 @@
 #include <Geode/ui/ScrollLayer.hpp>
 #include <Geode/ui/TextInput.hpp>
 #include <Geode/utils/async.hpp>
+#include <Geode/utils/base64.hpp>
 #include <Geode/utils/file.hpp>
 #include <algorithm>
 #include <array>
@@ -53,6 +55,25 @@ File fromPath(fs::path p) {
     auto f=std::make_shared<AudioFile>();
     f->path=std::move(p);
     return f;
+}
+
+std::optional<int> levelOffset(GJGameLevel* level) {
+    if (level->m_levelString.empty() && level->m_levelID.value()>0) {
+        auto saved=GameLevelManager::sharedState()->getSavedLevel(level->m_levelID.value());
+        if (saved) level=saved;
+    }
+    std::string_view data{level->m_levelString.c_str(),level->m_levelString.size()};
+    if (data.empty()) return {};
+    if (data.starts_with("k") && data.find(',',0)<16) return mashup::offsetFromSettings(data);
+    // Most headers, including Subsuming Vortex's, fit in the first chunk.
+    for (size_t limit : {8192u,2u*1024*1024}) {
+        auto prefix=data.substr(0,limit);
+        auto bytes=base64::decode(prefix);
+        if (!bytes) return {};
+        if (auto ms=mashup::offsetFromCompressed(bytes.unwrap())) return ms;
+        if (prefix.size()==data.size()) break;
+    }
+    return {};
 }
 
 CCMenuItemSpriteExtra* nativeAddSong(CCMenu* menu) {
@@ -159,6 +180,7 @@ class Mixer : public Popup {
     WeakRef<CCMenuItemSpriteExtra> nativeAdd;
     TextInput* offset=nullptr;
     TextInput* listenFrom=nullptr;
+    TextInput* levelStart=nullptr;
     CCLabelBMFont* status=nullptr;
     File playing;
     FMOD::Channel* voice=nullptr;
@@ -243,15 +265,27 @@ class Mixer : public Popup {
         auto name=info && !info->m_songName.empty() ? std::string(info->m_songName.c_str()) : fmt::format("Song {}",id);
         selectTrack(index,fromPath(fs::u8path(path.c_str())),name);
     }
-    void loadLevelSong() {
+    void loadLevelSong(CCMenuItemSpriteExtra* plus) {
         auto scene=CCDirector::get()->getRunningScene();
         GJGameLevel* level=nullptr;
         if (auto page=scene->getChildByType<LevelInfoLayer>(0)) level=page->m_level;
         else if (auto page=scene->getChildByType<EditLevelLayer>(0)) level=page->m_level;
-        if (!level) return;
+        // Jukebox shows a back button after selecting a song in a multi-song
+        // level. Its playback may start at a separate Song trigger.
+        auto panel=plus->getParent() ? plus->getParent()->getParent() : nullptr;
+        auto list=panel ? panel->getChildByIDRecursive("NongList") : nullptr;
+        auto back=list ? list->getChildByIDRecursive("back-btn") : nullptr;
+        if (!level) {
+            message("Set the song start time if this section uses an offset.");
+            return;
+        }
+        auto start=(back && back->isVisible()) ? std::nullopt : levelOffset(level);
+        if (start) levelStart->setString(fmt::format("{:.3f}",*start/1000.));
         if (level->m_songID>0) {
             tracks[0].id->setString(std::to_string(level->m_songID));
-            loadID(0,level->m_songID); return;
+            loadID(0,level->m_songID);
+            if (!start && tracks[0].audio) message("Level start unknown. Enter its song time or use 0.");
+            return;
         }
         auto filename=level->getAudioFileName();
         if (filename.empty()) return;
@@ -345,16 +379,19 @@ class Mixer : public Popup {
         auto offsetMs=millis(offset,true);
         auto start=preview ? millis(listenFrom,false) : std::optional<int>(0);
         if (!offsetMs || !start) { message("Enter a valid time in seconds."); return; }
+        auto origin=millis(levelStart,true);
+        auto times=origin ? mashup::fileTimes(*origin,*offsetMs,*start) : std::nullopt;
+        if (!times) { message("Check the song start and level times."); return; }
         auto a=tracks[0].audio,b=tracks[1].audio;
         if (!a || !b) { message("Choose both tracks using File or Load ID."); return; }
         auto out=tempFile(preview ? "preview.wav" : "mashup.wav");
         if (!out) { message("Could not create a temporary audio file."); return; }
-        offset->defocus(); listenFrom->defocus();
+        offset->defocus(); listenFrom->defocus(); levelStart->defocus();
         auto cancel=std::make_shared<std::atomic_bool>(false);
         cancellation=cancel; busy=true;
-        mashup::Mix mix{a->path,b->path,tracks[0].gain->getValue(),tracks[1].gain->getValue(),*offsetMs};
+        mashup::Mix mix{a->path,b->path,tracks[0].gain->getValue(),tracks[1].gain->getValue(),times->trackB};
         message(preview ? "Preparing preview..." : "Rendering full mix...");
-        worker.spawn(async::runtime().spawnBlocking<std::string>([a,b,out,mix,start=*start,preview,cancel] {
+        worker.spawn(async::runtime().spawnBlocking<std::string>([a,b,out,mix,start=preview ? times->preview : 0,preview,cancel] {
             return mashup::render(mix,out->path,start,preview ? 12000 : 0,*cancel);
         }),[this,out,preview,cancel](std::string error) {
             busy=false; cancellation.reset();
@@ -386,18 +423,21 @@ class Mixer : public Popup {
             t.gain->setValue(.5f); t.gain->updateBar();
             t.percent=label("50%",x+65,149,.36f);
         }
-        label("Start B at (seconds)",103,118,.37f);
-        label("Preview from (seconds)",272,118,.37f);
-        offset=field(103,94,105,"0.000","-0123456789.");
-        listenFrom=field(272,94,115,"0.000","0123456789.");
-        button("-",43,94,.58f,menu_selector(Mixer::nudge),-100);
-        button("+",161,94,.58f,menu_selector(Mixer::nudge),100);
+        label("Start B in level (s)",103,122,.37f);
+        label("Preview level time (s)",272,122,.37f);
+        offset=field(103,102,105,"0.000","-0123456789.");
+        listenFrom=field(272,102,115,"0.000","0123456789.");
+        button("-",43,102,.58f,menu_selector(Mixer::nudge),-100);
+        button("+",161,102,.58f,menu_selector(Mixer::nudge),100);
         offset->setCallback([this](std::string const&){ settingsChanged(); });
         listenFrom->setCallback([this](std::string const&){ settingsChanged(); });
-        status=label("Choose two songs to mix.",185,66,.36f);
-        button("Preview",107,33,.83f,menu_selector(Mixer::onPreview));
-        button("Save NONG",255,33,.83f,menu_selector(Mixer::onSave));
-        loadLevelSong();
+        label("Song time at level start (s)",138,76,.37f);
+        levelStart=field(280,76,100,"0.000","-0123456789.");
+        levelStart->setCallback([this](std::string const&){ settingsChanged(); });
+        status=label("Choose two songs to mix.",185,51,.36f);
+        button("Preview",107,27,.83f,menu_selector(Mixer::onPreview));
+        button("Save NONG",255,27,.83f,menu_selector(Mixer::onSave));
+        loadLevelSong(plus);
         return true;
     }
 public:
