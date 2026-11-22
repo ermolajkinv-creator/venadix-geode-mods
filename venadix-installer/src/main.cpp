@@ -53,10 +53,12 @@ namespace {
         Package{"venadix.friend-icon", "Friend Icon", "Insert a detailed one-block player icon",
                 {1,1,0}, {5,0,0}, "099fb23a2e1b7f5081797212d0d0c89e77d925af52bdb5df2c8834e618a432f7", true, {170,216,155}},
         Package{"venadix.jukebox-helper", "Jukebox Helper", "Video audio from Termux into Jukebox",
-                {1,0,0}, {5,10,1}, "83213a3705f5082ff8cda6b4589a9b1d648c270d98ff237331c114e6030f1445", true, {247,161,119}}
+                {1,0,0}, {5,10,1}, "83213a3705f5082ff8cda6b4589a9b1d648c270d98ff237331c114e6030f1445", true, {247,161,119}},
+        Package{"venadix.mashup-maker", "Mashup Maker", "Mix two tracks and preview the result",
+                {1,0,0}, {5,10,1}, "2718fec6f4244521c2b215caf54decca04ca36e5c3a0eb0506801f29b7634531", true, {191,156,248}}
     };
     constexpr size_t count = packages.size();
-    constexpr std::array<size_t, 10> catalogPackages{0, 1, 3, 4, 5, 6, 7, 8, 9, 10};
+    constexpr std::array<size_t, 11> catalogPackages{0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11};
     constexpr size_t rows = catalogPackages.size();
 
     struct Match {
@@ -104,6 +106,8 @@ namespace {
         bool available() const { return !destination.empty(); }
     };
 
+    constexpr bool usesJukebox(size_t package) { return package==10 || package==11; }
+
     bool needsJukebox() {
         auto mod = Loader::get()->getInstalledMod("fleym.nongd");
         return !mod || mod->getVersion() < VersionInfo(3,8,0) || !mod->isOrWillBeEnabled();
@@ -116,7 +120,7 @@ namespace {
 #ifndef GEODE_IS_ANDROID
         if (i == 10) return {"Android only", {}};
 #endif
-        if (i == 10 && !loader->isModVersionSupported(p.loader)) return {"Geode 5.10.1+", {}};
+        if (usesJukebox(i) && !loader->isModVersionSupported(p.loader)) return {"Geode 5.10.1+", {}};
 #ifdef GEODE_IS_ANDROID32
         if (!p.arm32) return {"ARM64 only", {}};
 #endif
@@ -252,7 +256,7 @@ namespace {
             bool pending = false;
             for (size_t i = 0; i < rows; ++i) {
                 auto state = groupAction(i, inventory);
-                bool getJukebox = catalogPackages[i] == 10 && state.available() && needsJukebox();
+                bool getJukebox = usesJukebox(catalogPackages[i]) && state.available() && needsJukebox();
                 buttons[i]->setVisible(state.available());
                 buttons[i]->setEnabled(state.available());
                 if (state.available()) {
@@ -273,19 +277,19 @@ namespace {
             setTitle("Venadix Installer", "goldFont.fnt", .75f, 20.f);
             for (size_t i = 0; i < rows; ++i) {
                 auto const& p = packages[catalogPackages[i]];
-                float y = height - 41.f - i * 24.f;
-                auto* card = CCLayerColor::create({20, 27, 39, 216}, width - 32.f, 24.f);
+                float y = height - 41.f - i * 22.f;
+                auto* card = CCLayerColor::create({20, 27, 39, 216}, width - 32.f, 22.f);
                 card->ignoreAnchorPointForPosition(false);
                 card->setAnchorPoint({0,0});
-                card->setPosition({16.f, y - 12.f});
+                card->setPosition({16.f, y - 11.f});
                 m_mainLayer->addChild(card, 1);
-                auto* edge = CCLayerColor::create({p.color.r,p.color.g,p.color.b,255}, 2.f, 24.f);
+                auto* edge = CCLayerColor::create({p.color.r,p.color.g,p.color.b,255}, 2.f, 22.f);
                 card->addChild(edge);
-                label(p.title, 26.f, y + 7.f, .46f, {255,255,255});
+                label(p.title, 26.f, y + 6.f, .43f, {255,255,255});
                 auto detail = fmt::format("{}   |   Geode {}+", p.version.toNonVString(), p.loader.toNonVString());
                 if (i==1) detail = group(i).size()==2 ? "Rooms + Offline   |   Geode 5.9+" : "Rooms   |   Geode 5.0+";
                 label(detail.c_str(), 26.f, y - 2.f, .29f, p.color);
-                label(i==1 && group(i).size()==1 ? packages[2].description : p.description, 26.f, y - 9.f, .30f, {194,204,215})->limitLabelWidth(196.f, .31f, .22f);
+                label(i==1 && group(i).size()==1 ? packages[2].description : p.description, 26.f, y - 8.f, .28f, {194,204,215})->limitLabelWidth(196.f, .31f, .22f);
                 buttons[i] = CCMenuItemSpriteExtra::create(ButtonSprite::create("Install", 76, 0, .55f, true),
                     this, menu_selector(CatalogPopup::onInstall));
                 buttons[i]->setTag(static_cast<int>(i));
@@ -310,7 +314,7 @@ namespace {
         void onInstall(CCObject* sender) {
             auto const i = static_cast<size_t>(static_cast<CCNode*>(sender)->getTag());
             if (i >= rows) return;
-            if (catalogPackages[i] == 10 && needsJukebox()) {
+            if (usesJukebox(catalogPackages[i]) && needsJukebox()) {
                 (void)geode::openInfoPopup(std::string("fleym.nongd"));
                 return;
             }

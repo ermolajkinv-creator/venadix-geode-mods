@@ -6,6 +6,7 @@
 | --- | --- |
 | [Venadix Installer](venadix-installer/about.md) | Устанавливает и обновляет моды из встроенного офлайн-каталога |
 | [Auto Decorator](auto-decorator/README.md) | Оформляет выделенные блоки, слоупы, шипы, зубчатые гряды, пилы, орбы и порталы |
+| [Mashup Maker](mashup-maker/about.md) | Смешивает две песни со сдвигом и раздельной громкостью для Jukebox |
 | [Jukebox Helper](jukebox-helper/about.md) | Берёт звук из видео YouTube, Shorts и TikTok для Jukebox на Android |
 | [Friend Icon](friend-icon/about.md) | Находит игрока по нику и вставляет его цветную иконку в уровень как декор |
 | [Venadix Nine Circles](nine-circles/about.md) | Заливка горок и фейковые пролёты в пяти стилях с [постоянной обводкой](nine-circles/docs/outline.gif). [Classic с пульсирующими шевронами и ромбами](nine-circles/docs/preview.gif) · [Modern с двойными световыми полосами вдоль скатов](nine-circles/docs/modern.gif) · [Modern с созвездиями Star Map, контактами или кристаллами](nine-circles/docs/styles.gif) |
