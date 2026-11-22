@@ -463,25 +463,51 @@ class Hub final : public Popup {
     void labelLayout() {
         auto& o=options();
         constexpr int perPage=6;
-        int count=int(o.order.size()),last=(count-1)/perPage;
+        int count=int(o.order.size()),last=std::max(0,count-1)/perPage;
+        labelPage=std::clamp(labelPage,0,last);
         for (int i=labelPage*perPage;i<std::min(count,(labelPage+1)*perPage);++i) {
-            auto t=o.order[i];
+            auto t=o.order[i].type;
             float y=215-28*(i%perPage);
-            checkAction(o.russian?ru[t]:entries[t].title,111,y,158,o.flags[t],[this,t]{
-                options().set(t,!options().checked(t)); rebuildLater();
+            checkAction(o.russian?ru[t]:entries[t].title,111,y,121,o.flags[t] && o.order[i].visible,[this,i,t]{
+                auto& o=options(); if (i>=int(o.order.size()) || o.order[i].type!=t) return;
+                bool visible=!(o.flags[t] && o.order[i].visible);
+                o.order[i].visible=visible;
+                if (visible) o.set(t,true);
+                o.saveLayout(); rebuildLater();
             });
-            auto move=[this,i,count](int d) {
+            auto move=[this,i,t](int d) {
+                auto& o=options();
                 int next=i+d;
-                if (next<0 || next>=count) return;
-                auto& o=options(); std::swap(o.order[i],o.order[next]); o.saveLayout();
+                if (i>=int(o.order.size()) || o.order[i].type!=t || next<0 || next>=int(o.order.size())) return;
+                std::swap(o.order[i],o.order[next]); o.saveLayout();
                 labelPage=next/perPage; rebuildLater();
             };
-            chip(menu,"^",282,y,21,20,[move]{move(-1);},false,i>0);
-            chip(menu,"v",308,y,21,20,[move]{move(1);},false,i+1<count);
+            chip(menu,"^",242,y,18,20,[move]{move(-1);},false,i>0);
+            chip(menu,"v",263,y,18,20,[move]{move(1);},false,i+1<count);
+            chip(menu,"+",285,y,18,20,[this,i,t]{
+                auto& o=options(); if (i>=int(o.order.size()) || o.order[i].type!=t || o.order.size()>=hud::maxRows) return;
+                o.order.insert(o.order.begin()+i+1,hud::Row{t}); o.set(t,true);
+                labelPage=(i+1)/perPage; o.saveLayout(); rebuildLater();
+            },false,o.order.size()<hud::maxRows);
+            chip(menu,"x",307,y,18,20,[this,i,t]{
+                auto& o=options(); if (i>=int(o.order.size()) || o.order[i].type!=t) return;
+                o.order.erase(o.order.begin()+i);
+                if (std::none_of(o.order.begin(),o.order.end(),[t](auto r){return r.type==t;})) o.set(t,false);
+                o.saveLayout(); rebuildLater();
+            });
         }
         chip(menu,"<",347,215,27,20,[this]{labelPage=std::max(0,labelPage-1); rebuildLater();},false,labelPage>0);
         placeText(section,fmt::format("{}/{}",labelPage+1,last+1),390,215,12,43);
         chip(menu,">",429,215,27,20,[this,last]{labelPage=std::min(last,labelPage+1); rebuildLater();},false,labelPage<last);
+        action("QOL Layout","Как в QOL",389,115,109,[this]{
+            createQuickPopup(tr("QOL Layout","Как в QOL"),tr("Apply the QOL label order and counters?","Применить набор и порядок надписей QOL?"),
+                tr("Cancel","Отмена"),tr("Apply","Применить"),[self=WeakRef<Hub>(this)](auto*,bool yes){
+                    if (auto hub=self.lock(); yes && hub && hub->isRunning()) {
+                        auto& o=options(); auto layout=hud::referenceProfile(); layout.text=o.customText;
+                        o.importLayout(layout); o.set(hideStats,false); hub->labelPage=0; hub->rebuildLater();
+                    }
+                });
+        });
         action("Import","Импорт",389,176,109,[this]{profileFile(false);});
         action("Export","Экспорт",389,146,109,[this]{profileFile(true);});
         auto* custom=TextInput::create(312,tr("Custom label text","Своя надпись"),"chatFont.fnt");
@@ -667,6 +693,11 @@ class Hub final : public Popup {
         return true;
     }
 public:
+    static void close() {
+        if (auto* scene=CCDirector::get()->getRunningScene()) {
+            if (auto* hub=static_cast<Hub*>(scene->getChildByID("suite-hub"_spr))) hub->onClose(nullptr);
+        }
+    }
     static void open() {
         auto* p=new Hub;
         if (!p->initHub()) { delete p; return; }
@@ -675,3 +706,4 @@ public:
 };
 }
 void openVenadixHub() { Hub::open(); }
+void closeVenadixHub() { Hub::close(); }

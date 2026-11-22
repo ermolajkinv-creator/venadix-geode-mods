@@ -110,6 +110,12 @@ void levelList() {
 }
 
 void hudProfiles() {
+    hud::BestRun best;
+    best.finish(33.f);
+    best.start=80.f; best.finish(98.f);
+    assert(best.bestStart==0 && best.bestEnd==33.f);
+    best.start=55.f; best.finish(100.f);
+    assert(best.bestStart==55.f && best.bestEnd==100.f);
     hud::Profile p;
     std::reverse(p.order.begin(),p.order.end());
     p.on[leveltools::fps]=p.on[leveltools::clock]=true;
@@ -119,7 +125,22 @@ void hudProfiles() {
     assert(loaded && loaded->text==p.text && loaded->order==p.order && loaded->on==p.on && loaded->corner==3);
     assert(!hud::decode(data+"extra") && !hud::decode(data.substr(0,data.size()-5)));
     auto duplicate=p; duplicate.order[0]=duplicate.order[1];
-    assert(!hud::decode(hud::encode(duplicate)));
+    duplicate.order[0].visible=false;
+    auto repeated=hud::decode(hud::encode(duplicate));
+    assert(repeated && repeated->order==duplicate.order);
+    auto reference=hud::referenceProfile();
+    assert(reference.order.size()==10 && reference.on[leveltools::precise] && reference.on[leveltools::best]);
+    assert(reference.order[2].type==leveltools::cps && reference.order[5].type==leveltools::cps);
+    assert(reference.order[3].type==leveltools::clock && reference.order[6].type==leveltools::clock);
+    assert(reference.order[7].type==leveltools::attempts && reference.order[9].type==leveltools::attempts);
+    std::string old="Venadix HUD 1\n1\nold text\n";
+    for (auto t:hud::metrics) old+=std::string(leveltools::entries[t].key)+(t==leveltools::cps?" 1\n":" 0\n");
+    auto legacy=hud::decode(old);
+    assert(legacy && legacy->corner==1 && legacy->text=="old text" && legacy->on[leveltools::cps]);
+    assert(legacy->order.size()==hud::metrics.size()-3);
+    assert(!hud::decode(old+leveltools::entries[leveltools::cps].key+" 1\n"));
+    duplicate.order.resize(hud::maxRows+1,{leveltools::cps}); assert(!hud::decode(hud::encode(duplicate)));
+    duplicate.order={{leveltools::best}}; assert(!hud::decode(hud::encode(duplicate)));
     p.on[leveltools::classic]=p.on[leveltools::precise]=true;
     assert(!hud::decode(hud::encode(p)));
     assert(!hud::decode(std::string(4097,'x')) && !hud::validText("two\nlines"));
@@ -213,8 +234,48 @@ void solvesAndReplays() {
     }
     assert(false && "route search did not improve");
 }
+void dashRoutes() {
+    RouteSearch search(54);
+    search.begin(false);
+    auto step=[&](unsigned t,DashContact p1={},DashContact p2={}) {
+        search.step(t,[](Input){},p1,p2);
+    };
+    // P1 meets a green orb, rides it for longer than the regular search's
+    // random input intervals, then chains into a gravity dash already holding.
+    for (unsigned t=0;t<180;++t) {
+        DashContact a,b;
+        if (t==10) a.ring=42;
+        a.active=t>10 && t<120;
+        if (t==120) a.ring=53;
+        if (t>121 && t<160) a.active=true;
+        if (t==25) b.ring=42;
+        b.active=t>25 && t<150;
+        step(t,a,b);
+        step(t,a,b); // Multiple command substeps may report the same physics tick.
+    }
+    Tape expected{{10,1,true,true},{25,1,true,false},{120,1,false,true},
+                  {121,1,true,true},{150,1,false,false},{160,1,false,true}};
+    assert(search.current==expected);
+    auto saved=decode(encode({180,search.current})); assert(saved);
+    Tape replayed; size_t cursor=0;
+    for (unsigned t=0;t<=180;++t) advance(saved->events,cursor,t,[&](Input e){replayed.push_back(e);});
+    assert(replayed==expected);
+    search.begin(false);
+    step(0,{42,false});
+    assert(search.current.front()==(Input{0,1,true,true}));
+
+    // A route can also explore an early manual release for an orb without a stop block.
+    RouteSearch exits(17);
+    for (int i=0;i<3;++i) exits.begin(false);
+    bool down=false, released=false;
+    for (unsigned t=0;t<=260;++t) {
+        DashContact ring; if (!t) ring.ring=9; else ring.active=down&&!released;
+        exits.step(t,[&](Input e){ if(e.p1 && e.button==1){released|=down&&!e.down; down=e.down;} },ring);
+    }
+    assert(released);
+}
 int main() {
-    safeAttempts(); levelList(); hudProfiles(); recordings(); mobileStartsAndSlots(); solvesAndReplays();
+    safeAttempts(); levelList(); hudProfiles(); recordings(); mobileStartsAndSlots(); solvesAndReplays(); dashRoutes();
     RouteSearch platformer;
     platformer.begin(true);
     platformer.step(0,[](Input e){assert(e.button==3 && e.down);});

@@ -30,34 +30,50 @@ struct Session {
     Mode mode=Mode::off, requested=Mode::off;
     bool restart=false, switching=false, ownTestFlag=false, injecting=false, finished=false;
     std::vector<Ref<StartPosObject>> starts;
+    std::optional<StartPosObject*> chosenStart;
     training::Recording tape;
     size_t cursor=0;
     std::array<bool,6> held{};
     training::RouteSearch search;
+    std::array<std::optional<int>,2> touchedDash{};
     double score=-std::numeric_limits<double>::infinity();
     float musicFactor=1.f;
-    bool startsSorted=false, fullRestart=false, loadedCheckpoint=false;
+    bool startsSorted=false, resetting=false, loadedCheckpoint=false;
     CCLabelBMFont* hud=nullptr;
     unsigned shownReasons=0, shownTrial=0;
     bool shownSafe=false;
     unsigned scoreTick=0;
     unsigned selectedSlot=0, recordingSlot=0;
     CCMenu* quickMenu=nullptr;
+    CCMenu* stopRouteMenu=nullptr;
     CCLabelBMFont* quickLabel=nullptr;
     StartPosObject* shownStart=nullptr;
     size_t shownStarts=0;
     std::string levelKey;
-    CCLabelTTF* runStats=nullptr;
+    struct HudLine {
+        CCLabelBMFont* text=nullptr;
+        CCLabelTTF* unicode=nullptr;
+        CCDrawNode* dot=nullptr;
+        void hide() const {
+            if (text) text->setVisible(false);
+            if (unicode) unicode->setVisible(false);
+            if (dot) dot->setVisible(false);
+        }
+    };
+    std::vector<HudLine> lines;
+    CCLabelBMFont* percent=nullptr;
+    CCDrawNode* percentBar=nullptr;
+    std::optional<GLubyte> nativePercentOpacity;
     CCDrawNode* breadcrumbs=nullptr;
     std::deque<std::array<CCRect,2>> history;
     WallClock::time_point entered=WallClock::now(), lastStatsUpdate{};
     std::deque<WallClock::time_point> recentInputs;
-    float peak=0, frameSeconds=0;
+    hud::BestRun bestRun;
+    float frameSeconds=0;
     bool pauseHidden=false, pauseWasVisible=true;
     unsigned lastTrailTick=0, inputCount=0;
     bool debugOwned=false, debugVisibleBefore=false, visibilityOverride=false, practiceChecked=false;
     std::array<bool,2> nativeVisibility{true,true};
-    std::string lastStats;
     bool manualJump=false, autoJump=false;
     double nextClick=0;
     unsigned hits=0, hitTicks=0, firstTick=0;
@@ -113,9 +129,9 @@ class $modify(VenadixRun,PlayLayer) {
         if (!s.hud) {
             s.hud=CCLabelBMFont::create("","bigFont.fnt");
             s.hud->setID("assists-hud"_spr);
-            s.hud->setAnchorPoint({0,1});
+            s.hud->setAnchorPoint({.5f,0});
             auto screen=CCDirector::get()->getWinSize();
-            s.hud->setPosition({9,screen.height-27});
+            s.hud->setPosition({screen.width*.5f,49});
             s.hud->setColor({255,215,145});
             m_uiLayer->addChild(s.hud,10);
         }
@@ -155,19 +171,15 @@ class $modify(VenadixRun,PlayLayer) {
             });
             s.startsSorted=true;
         }
-        for (size_t i=0;i<starts.size();++i) if (starts[i].data()==m_startPosObject) return i+1;
+        for (size_t i=0;i<starts.size();++i) if (starts[i].data()==s.chosenStart.value_or(m_startPosObject)) return i+1;
         return 0;
     }
     std::string startTitle() {
         auto index=startIndex();
         auto text=fmt::format("{} / {}",index,run().starts.size());
-        auto percent=training::startPercent(m_startPosObject ? m_startPosObject->getPositionX() : 0.f,m_levelLength,m_isPlatformer);
+        auto percent=training::startPercent(index ? run().starts[index-1]->getPositionX() : 0.f,m_levelLength,m_isPlatformer);
         if (percent) text+=fmt::format("  ~{}%",*percent);
         return text;
-    }
-    void onQuickStart(CCObject* sender) {
-        if (!m_isPaused && !m_hasCompletedLevel && !m_levelEndAnimationStarted)
-            switchStart(static_cast<CCNode*>(sender)->getTag());
     }
     void updateQuickStarts() {
         auto& s=run();
@@ -189,10 +201,11 @@ class $modify(VenadixRun,PlayLayer) {
                 s.quickMenu->setHandlerPriority(gameTouch->getPriority()-1);
             for (int direction : {-1,1}) {
                 auto* sprite=ButtonSprite::create(direction<0 ? "<" : ">",38,0,.65f,true);
-                auto* item=CCMenuItemSpriteExtra::create(sprite,this,menu_selector(VenadixRun::onQuickStart));
+                auto* item=CCMenuItemExt::createSpriteExtra(sprite,[this,direction](auto*){
+                    if (!m_isPaused) switchStart(direction);
+                });
                 item->setScale(.88f);
                 item->setPosition({direction*59.f,0});
-                item->setTag(direction);
                 s.quickMenu->addChild(item);
             }
             s.quickLabel=CCLabelBMFont::create("","bigFont.fnt");
@@ -202,10 +215,11 @@ class $modify(VenadixRun,PlayLayer) {
         s.quickMenu->setVisible(visible);
         s.quickMenu->setEnabled(visible);
         s.quickLabel->setVisible(visible);
-        if (visible && (s.shownStart!=m_startPosObject || s.shownStarts!=s.starts.size())) {
+        auto selected=s.chosenStart.value_or(m_startPosObject);
+        if (visible && (s.shownStart!=selected || s.shownStarts!=s.starts.size())) {
             s.quickLabel->setString(startTitle().c_str());
             s.quickLabel->limitLabelWidth(80,.43f,.26f);
-            s.shownStart=m_startPosObject;
+            s.shownStart=selected;
             s.shownStarts=s.starts.size();
         }
     }
@@ -215,7 +229,8 @@ class $modify(VenadixRun,PlayLayer) {
         finishRecording();
         auto next=training::cycleIndex(startIndex(),s.starts.size(),delta);
         stopBot();
-        setStartPosObject(next ? s.starts[next-1].data() : nullptr);
+        s.chosenStart=next ? s.starts[next-1].data() : nullptr;
+        setStartPosObject(*s.chosenStart);
         s.switching=true;
         s.requested=Mode::off;
         s.restart=true;
@@ -230,12 +245,36 @@ class $modify(VenadixRun,PlayLayer) {
     }
     void stopBot() {
         auto& s=run();
+        s.touchedDash={};
+        if (s.mode==Mode::search || s.mode==Mode::play) m_queuedButtons.clear();
+        if (s.stopRouteMenu) { s.stopRouteMenu->setEnabled(false); s.stopRouteMenu->setVisible(false); }
         finishRecording();
         for (int i=0;i<6;++i) if (s.held[i]) sendInput({tick(),i%3+1,false,i<3});
         s.autoJump=false;
         s.nextClick=0;
         s.mode=s.requested=Mode::off;
         s.restart=s.switching;
+    }
+    void onStopRoute(CCObject*) { stopBot(); }
+    void updateStopRoute() {
+        auto& s=run();
+        bool search=s.mode==Mode::search && !s.finished && !m_levelEndAnimationStarted;
+        if (!m_uiLayer || (!search && !s.stopRouteMenu)) return;
+        if (!s.stopRouteMenu) {
+            auto* menu=CCMenu::create();
+            auto* item=CCMenuItemSpriteExtra::create(ButtonSprite::create("Stop Auto Route",105,0,.5f,true),
+                this,menu_selector(VenadixRun::onStopRoute));
+            item->setScale(.78f); menu->addChild(item);
+            menu->setID("stop-auto-route"_spr); m_uiLayer->addChild(menu,13);
+            auto* dispatcher=CCTouchDispatcher::get();
+            auto* game=dispatcher->findHandler(m_uiLayer);
+            if (game && game->getPriority()>std::numeric_limits<int>::min())
+                menu->setHandlerPriority(game->getPriority()-1);
+            s.stopRouteMenu=menu;
+        }
+        auto size=CCDirector::get()->getWinSize();
+        s.stopRouteMenu->setPosition({size.width*.5f,size.height-32});
+        s.stopRouteMenu->setEnabled(search); s.stopRouteMenu->setVisible(search);
     }
     bool chooseMode(Mode mode,bool generated=false) {
         if (m_hasCompletedLevel) return false;
@@ -260,26 +299,29 @@ class $modify(VenadixRun,PlayLayer) {
 
     void addObject(GameObject* obj) {
         PlayLayer::addObject(obj);
-        if (obj && obj->m_objectID==31) {
+        if (obj && obj->m_objectID==31 && std::none_of(run().starts.begin(),run().starts.end(),[&](auto const& start){return start.data()==obj;})) {
             run().starts.emplace_back(static_cast<StartPosObject*>(obj));
             run().startsSorted=false;
         }
     }
-    void resetLevelFromStart() {
-        auto& s=run();
-        bool previous=s.fullRestart;
-        s.fullRestart=true;
-        PlayLayer::resetLevelFromStart();
-        s.fullRestart=previous;
-    }
+    void resetLevelFromStart() { resetAttempt(true); }
+    void resetLevel() { resetAttempt(false); }
     void loadFromCheckpoint(CheckpointObject* checkpoint) {
         if (checkpoint) run().loadedCheckpoint=true;
         PlayLayer::loadFromCheckpoint(checkpoint);
     }
-    void resetLevel() {
+    void resetAttempt(bool full) {
         auto& s=run();
+        auto nativeReset=[&]{
+            if (full) PlayLayer::resetLevelFromStart();
+            else PlayLayer::resetLevel();
+        };
+        // A full reset can call resetLevel internally. Arm the new mode only once,
+        // after both native calls finish releasing the previous attempt's buttons.
+        if (s.resetting) { nativeReset(); return; }
+        s.resetting=true;
         bool wasProtected=s.attempt.protectedRun;
-        bool fromStart=s.fullRestart || s.restart;
+        bool fromStart=full || s.restart;
         bool hasCheckpoint=(m_isPracticeMode || m_isPlatformer) &&
             (m_currentCheckpoint || m_activatedCheckpoint || (m_checkpointArray && m_checkpointArray->count()));
         s.loadedCheckpoint=false;
@@ -287,16 +329,26 @@ class $modify(VenadixRun,PlayLayer) {
         if (s.mode==Mode::search && !s.restart) s.search.finish(s.score,s.scoreTick);
         bool switched=s.switching;
         s.switching=false;
-        if (s.restart) s.mode=s.requested;
+        auto next=s.restart?s.requested:s.mode;
+        if (s.restart || s.mode==Mode::play || s.mode==Mode::search) m_queuedButtons.clear();
+        s.mode=s.requested=Mode::off;
         s.restart=false;
         for (int i=0;i<6;++i) if (s.held[i]) sendInput({tick(),i%3+1,false,i<3});
-        s.cursor=0; s.finished=false;
+        s.cursor=0; s.finished=false; s.touchedDash={};
         s.score=-std::numeric_limits<double>::infinity(); s.scoreTick=0;
-        if (s.mode==Mode::record) s.tape={};
-        if (s.mode==Mode::search) s.search.begin(m_isPlatformer);
         // Native reset may finalize the old attempt. Keep its save guard until it returns.
-        if (switched) { m_isTestMode=m_startPosObject!=nullptr; s.ownTestFlag=false; }
-        PlayLayer::resetLevel();
+        if (switched) {
+            removeAllCheckpoints();
+            m_currentCheckpoint=nullptr; m_activatedCheckpoint=nullptr;
+            setStartPosObject(*s.chosenStart);
+            m_isTestMode=m_startPosObject!=nullptr; s.ownTestFlag=false;
+        }
+        nativeReset();
+        if (!m_isPlatformer && m_player1) s.bestRun.start=getCurrentPercent();
+        s.resetting=false;
+        s.mode=next;
+        if (next==Mode::record) s.tape={};
+        if (next==Mode::search) s.search.begin(m_isPlatformer);
         s.history.clear(); s.recentInputs.clear(); s.inputCount=0; s.hits=0; s.hitTicks=0; s.firstTick=tick(); s.lastContact.reset(); s.lastHazard={};
         s.manualJump=false; s.autoJump=false; s.nextClick=0;
         if (s.breadcrumbs) s.breadcrumbs->clear();
@@ -371,45 +423,101 @@ class $modify(VenadixRun,PlayLayer) {
             if (obj->isVisible()!=desired) obj->setVisible(s.nativeVisibility[i]);
         }
     }
+    void progressHud(bool show,CCSize size) {
+        auto& s=run();
+        if (!show) {
+            if (s.percent) { s.percent->setVisible(false); s.percentBar->setVisible(false); }
+            if (m_percentageLabel && s.nativePercentOpacity) m_percentageLabel->setOpacity(*s.nativePercentOpacity);
+            s.nativePercentOpacity.reset(); return;
+        }
+        if (m_percentageLabel) {
+            if (!s.nativePercentOpacity) s.nativePercentOpacity=m_percentageLabel->getOpacity();
+            m_percentageLabel->setOpacity(0);
+        }
+        if (!s.percent) {
+            s.percent=CCLabelBMFont::create("","bigFont.fnt"); s.percent->setID("hud-percent"_spr);
+            m_uiLayer->addChild(s.percent,11);
+            s.percentBar=CCDrawNode::create(); m_uiLayer->addChild(s.percentBar,10);
+        }
+        float p=std::clamp(getCurrentPercent(),0.f,100.f);
+        auto& flags=options().flags;
+        if (flags[leveltools::classic] && m_levelLength>0) p=std::clamp(100*m_player1->getPositionX()/m_levelLength,0.f,100.f);
+        std::string value=flags[leveltools::precise]?fmt::format("{:.2f}%",p):fmt::format("{}%",int(p));
+        if (flags[leveltools::best]) value+=fmt::format(" / {}%",m_level->getNormalPercent());
+        s.percent->setString(value.c_str()); s.percent->setVisible(true);
+        float left=size.width*.30f,right=size.width*.755f,y=size.height-6;
+        bool native=m_progressBar && m_progressBar->isVisible();
+        s.percentBar->setVisible(!native);
+        if (native) {
+            auto bounds=m_progressBar->getContentSize();
+            auto edge=m_uiLayer->convertToNodeSpace(m_progressBar->convertToWorldSpace({bounds.width,bounds.height*.5f}));
+            right=edge.x; y=edge.y;
+        } else {
+            auto* bar=s.percentBar; bar->clear();
+            bar->drawSegment({left,y},{right,y},3.1f,{1,1,1,1});
+            bar->drawSegment({left,y},{right,y},2.1f,{.07f,.06f,.08f,1});
+            if (p>0) bar->drawSegment({left,y},{left+(right-left)*p/100,y},1.6f,{.96f,.94f,1,1});
+        }
+        if (size.width-right<48) { right=size.width*.72f; y-=11; }
+        s.percent->setAnchorPoint({0,.5f});
+        s.percent->limitLabelWidth(std::max(1.f,size.width-right-5),.48f,.1f);
+        s.percent->setPosition({right+3,y});
+    }
+    void drawHudLines(std::array<std::string,leveltools::total> const& values,CCSize size) {
+        auto& s=run(); auto& o=options();
+        bool right=o.labelCorner%2,bottom=o.labelCorner>=2;
+        int count=0;
+        for (auto row:o.order) if (row.visible && o.flags[row.type] && (row.type==leveltools::indicator || !values[row.type].empty())) ++count;
+        float gap=std::min(12.8f,(size.height-18)/std::max(1,count));
+        float x=right?size.width-1.5f:1.5f,top=bottom?gap*count+3:size.height-1;
+        if (right && !bottom && s.percent && s.percent->isVisible()) top-=14;
+        size_t index=0;
+        for (auto row:o.order) {
+            if (!row.visible || !o.flags[row.type]) continue;
+            auto t=row.type; auto const& value=values[t];
+            if (t!=leveltools::indicator && value.empty()) continue;
+            if (s.lines.size()<=index) s.lines.emplace_back();
+            auto& line=s.lines[index]; line.hide();
+            float y=top-gap*(index++ + .5f);
+            if (t==leveltools::indicator) {
+                if (!line.dot) { line.dot=CCDrawNode::create(); m_uiLayer->addChild(line.dot,11); }
+                line.dot->clear(); line.dot->drawDot({0,0},std::min(2.1f,gap*.27f),s.attempt.used?ccColor4F{1,.22f,.26f,1}:ccColor4F{.15f,1,.12f,1});
+                line.dot->setPosition({x+(right?-2.6f:2.6f),y}); line.dot->setVisible(true); continue;
+            }
+            CCNode* node=nullptr;
+            if (t==leveltools::customLabel && value.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,!?-+/:_()")!=std::string::npos) {
+                if (!line.unicode) { line.unicode=CCLabelTTF::create("","Arial",24); m_uiLayer->addChild(line.unicode,11); }
+                if (value!=line.unicode->getString()) line.unicode->setString(value.c_str());
+                node=line.unicode;
+            } else {
+                if (!line.text) { line.text=CCLabelBMFont::create("","bigFont.fnt"); m_uiLayer->addChild(line.text,11); }
+                if (value!=line.text->getString()) line.text->setString(value.c_str());
+                node=line.text;
+            }
+            node->setVisible(true); node->setAnchorPoint({right?1.f:0.f,.5f}); node->setPosition({x,y});
+            node->setScale(std::min(.48f*gap/12.8f,size.width*.65f/std::max(1.f,node->getContentWidth())));
+        }
+        for (;index<s.lines.size();++index) s.lines[index].hide();
+    }
     void updateRunStats() {
         auto& s=run();
         auto const& f=options().flags;
         if (!m_uiLayer || !m_player1) return;
         auto now=WallClock::now();
         using namespace std::chrono;
-        if (f[leveltools::bestRun] && !m_isPlatformer) s.peak=std::max(s.peak,getCurrentPercent());
         if (f[leveltools::fps]) {
             auto dt=CCDirector::get()->getActualDeltaTime();
             if (dt>0 && dt<1) s.frameSeconds=s.frameSeconds>0 ? s.frameSeconds*.9f+.1f*dt : dt;
         }
         if (now-s.lastStatsUpdate<milliseconds(90)) return;
         s.lastStatsUpdate=now;
-        if (f[leveltools::hideStats] || !(f[leveltools::indicator] || f[leveltools::accuracy] || f[leveltools::fps] || f[leveltools::cps] || f[leveltools::clock] ||
-              f[leveltools::customLabel] || f[leveltools::bestRun] || f[leveltools::sessionTime] || f[leveltools::precise] || f[leveltools::classic] || f[leveltools::best] ||
-              f[leveltools::gravity] || f[leveltools::timer] || f[leveltools::attempts] || f[leveltools::clicks] || f[leveltools::noclipHits])) {
-            if (s.runStats) s.runStats->setVisible(false);
-            return;
-        }
-        if (!s.runStats) {
-            #ifdef GEODE_IS_ANDROID
-            s.runStats=CCLabelTTF::create("","sans-serif",11);
-#else
-            s.runStats=CCLabelTTF::create("","Arial",11);
-#endif
-            s.runStats->setAnchorPoint({0,1});
-            s.runStats->setPosition({9,CCDirector::get()->getWinSize().height-44});
-            s.runStats->setColor({200,236,255});
-            m_uiLayer->addChild(s.runStats,10);
-        }
+        auto size=CCDirector::get()->getWinSize();
+        progressHud(!f[leveltools::hideStats] && !m_isPlatformer &&
+            (f[leveltools::precise] || f[leveltools::classic] || f[leveltools::best]),size);
+        if (f[leveltools::hideStats]) { for (auto& line:s.lines) line.hide(); return; }
         std::array<std::string,leveltools::total> values;
         auto append=[&](leveltools::Tool t,std::string value){values[t]=std::move(value);};
-        if (!m_isPlatformer) {
-            if (f[leveltools::precise]) append(leveltools::precise,fmt::format("{:.2f}%",getCurrentPercent()));
-            if (f[leveltools::classic] && m_levelLength>0)
-                append(leveltools::classic,fmt::format("{}%",int(std::clamp(m_player1->getPositionX()/m_levelLength,0.f,1.f)*100)));
-            if (f[leveltools::best]) append(leveltools::best,fmt::format("Best {}%",m_level->getNormalPercent()));
-        }
-        if (f[leveltools::attempts]) append(leveltools::attempts,fmt::format("Att {}",m_attempts));
+        if (f[leveltools::attempts]) append(leveltools::attempts,fmt::format("Attempt {}",m_attempts));
         if (f[leveltools::timer]) append(leveltools::timer,fmt::format("{:.1f}s",std::max(0.,m_attemptTime)));
         if (f[leveltools::noclipHits]) append(leveltools::noclipHits,fmt::format("Hits {}",s.hits));
         if (f[leveltools::clicks]) append(leveltools::clicks,fmt::format("Inputs {}",s.inputCount));
@@ -421,34 +529,24 @@ class $modify(VenadixRun,PlayLayer) {
         }
         if (f[leveltools::clock]) {
             auto raw=std::time(nullptr);
-            if (auto local=std::localtime(&raw)) append(leveltools::clock,fmt::format("{:02}:{:02}",local->tm_hour,local->tm_min));
+            if (auto local=std::localtime(&raw)) append(leveltools::clock,fmt::format("{:02}:{:02}:{:02}",local->tm_hour,local->tm_min,local->tm_sec));
         }
-        if (f[leveltools::bestRun] && !m_isPlatformer) append(leveltools::bestRun,fmt::format("Run {:.1f}%",s.peak));
-        if (f[leveltools::sessionTime]) append(leveltools::sessionTime,fmt::format("Session {}s",duration_cast<seconds>(now-s.entered).count()));
-        if (f[leveltools::indicator]) values[leveltools::indicator]=s.attempt.protectedRun ? "Safe Mode" : s.attempt.used ? "Assists ON" : "Clean";
+        if (f[leveltools::bestRun] && !m_isPlatformer) {
+            auto const& b=s.bestRun;
+            append(leveltools::bestRun,b.bestStart<.005f ? fmt::format("Best Run: {:.2f}%",b.bestEnd)
+                : fmt::format("Best Run: {:.2f}% - {:.2f}%",b.bestStart,b.bestEnd));
+        }
+        if (f[leveltools::sessionTime]) {
+            auto secs=duration_cast<seconds>(now-s.entered).count();
+            append(leveltools::sessionTime,fmt::format("{:02}:{:02}:{:02}",secs/3600,secs/60%60,secs%60));
+        }
         if (f[leveltools::accuracy] && (s.attempt.used & training::noclip)) {
             auto totalTicks=std::max(tick(),s.firstTick)-s.firstTick+1;
             auto hit=std::min(s.hitTicks,totalTicks);
             values[leveltools::accuracy]=fmt::format("Accuracy {:.1f}%",100.f*(totalTicks-hit)/totalTicks);
         }
         if (f[leveltools::customLabel]) values[leveltools::customLabel]=options().customText;
-        std::string line;
-        for (auto t:options().order) if (!values[t].empty()) {
-            if (!line.empty()) line+='\n';
-            line+=values[t];
-        }
-        auto size=CCDirector::get()->getWinSize();
-        bool right=options().labelCorner%2, bottom=options().labelCorner>=2;
-        s.runStats->setHorizontalAlignment(right?kCCTextAlignmentRight:kCCTextAlignmentLeft);
-        s.runStats->setAnchorPoint({right?1.f:0.f,bottom?0.f:1.f});
-        s.runStats->setPosition({right?size.width-9:9,bottom?32:size.height-44});
-        s.runStats->setVisible(!line.empty());
-        if (s.lastStats!=line) {
-            s.lastStats=line;
-            s.runStats->setString(line.c_str());
-            auto bounds=s.runStats->getContentSize();
-            s.runStats->setScale(std::min({1.f,size.width*.65f/std::max(1.f,bounds.width),size.height*.58f/std::max(1.f,bounds.height)}));
-        }
+        drawHudLines(values,size);
     }
     void postUpdate(float dt) {
         PlayLayer::postUpdate(dt);
@@ -486,6 +584,27 @@ class $modify(VenadixRun,PlayLayer) {
         sendInput({tick(),1,s.autoJump,true});
         s.nextClick=m_gameState.m_levelTime+.5/leveltools::clickRates[options().clickRate];
     }
+    static bool usableDash(GameObject* ring,PlayerObject* player) {
+        return (ring->m_objectType==GameObjectType::DashRing || ring->m_objectType==GameObjectType::GravityDashRing) &&
+            !ring->m_isDisabled && !ring->hasBeenActivatedByPlayer(player);
+    }
+    training::DashContact dashContact(PlayerObject* player) {
+        training::DashContact state;
+        if (!player || player->m_isDead) return state;
+        state.active=player->m_isDashing;
+        auto& touched=run().touchedDash[player==m_player2?1:0];
+        state.ring=touched;
+        touched.reset();
+        if (state.ring) return state;
+        if (auto* rings=player->m_touchingRings) {
+            for (auto* ring:CCArrayExt<GameObject*>(rings)) {
+                if (usableDash(ring,player)) {
+                    state.ring=ring->m_uniqueID; break;
+                }
+            }
+        }
+        return state;
+    }
     void stepBot() {
         auto& s=run();
         if (s.restart || s.finished || !m_player1 || !isGameplayActive() || m_levelEndAnimationStarted) return;
@@ -510,7 +629,17 @@ class $modify(VenadixRun,PlayLayer) {
                 s.score=progress; s.scoreTick=std::max(1u,frame);
             }
             if (frame>s.scoreTick+1200 && m_isPlatformer) { retrySearch(); return; }
-            s.search.step(frame,send);
+            auto p1=dashContact(m_player1);
+            training::DashContact p2;
+            if (m_gameState.m_isDualMode) {
+                p2=dashContact(m_player2);
+                if (!m_levelSettings || !m_levelSettings->m_twoPlayerMode) {
+                    if (!p1.ring) p1.ring=p2.ring;
+                    p1.active|=p2.active;
+                    p2={};
+                }
+            }
+            s.search.step(frame,send,p1,p2);
         }
     }
     void destroyPlayer(PlayerObject* player,GameObject* object) {
@@ -526,10 +655,12 @@ class $modify(VenadixRun,PlayLayer) {
                 return;
             }
         }
-        finishRecording();
         bool alreadyDead=m_playerDied;
+        auto end=(!m_isPlatformer && !alreadyDead && m_player1) ? getCurrentPercent() : 0.f;
         PlayLayer::destroyPlayer(player,object);
         if (alreadyDead || !m_playerDied) return;
+        if (object!=m_anticheatSpike && !m_isPlatformer) s.bestRun.finish(end);
+        finishRecording();
         showDebugGeometry();
         auto& o=options();
         constexpr int nativeRespawnAction=0x10;
@@ -546,7 +677,11 @@ class $modify(VenadixRun,PlayLayer) {
         if (s.finished && s.attempt.protectedRun) return;
         mark();
         s.finished=true;
-        if (s.mode==Mode::search) saveTape(true,{tick(),s.search.current});
+        if (!m_isPlatformer) s.bestRun.finish(100.f);
+        if (s.mode==Mode::search) {
+            saveTape(true,{tick(),s.search.current});
+            stopBot();
+        }
         finishRecording();
         if (!s.attempt.protectedRun) { PlayLayer::levelComplete(); return; }
         // The native completion routine grants rewards and verifies local levels.
@@ -595,10 +730,14 @@ class $modify(VenadixPhysics,GJBaseGameLayer) {
                 if (options().flags[leveltools::autoPractice] && !p->m_isPracticeMode && !p->m_hasCompletedLevel)
                     p->togglePracticeMode(true);
             }
-            if (s.restart) p->resetLevelFromStart();
+            if (s.restart) {
+                if (s.switching && !p->m_isPracticeMode && !p->m_isPlatformer) p->resetLevel();
+                else p->resetLevelFromStart();
+            }
             p->mark();
             p->updateHUD();
             p->updateQuickStarts();
+            p->updateStopRoute();
             auto rate=options().factor();
             p->musicSpeed(options().flags[leveltools::speedMusic] ? rate : 1.f);
             dt*=rate;
@@ -620,15 +759,25 @@ class $modify(VenadixPhysics,GJBaseGameLayer) {
         }
         GJBaseGameLayer::toggleFlipped(flip,noEffects);
     }
+    void playerTouchedRing(PlayerObject* player,RingObject* ring) {
+        auto* p=active();
+        if (p && static_cast<GJBaseGameLayer*>(p)==this && p->run().mode==Mode::search &&
+            !p->run().restart && player && ring && p->usableDash(ring,player)) {
+            // Collision and command processing can occur in different physics substeps.
+            p->run().touchedDash[player==p->m_player2?1:0]=ring->m_uniqueID;
+        }
+        GJBaseGameLayer::playerTouchedRing(player,ring);
+    }
     void processCommands(float dt,bool half,bool last) {
         auto* p=active();
-        if (p && static_cast<GJBaseGameLayer*>(p)==this) { p->stepClicker(); p->stepBot(); }
+        if (p && static_cast<GJBaseGameLayer*>(p)==this && !p->m_isPaused && !p->run().resetting) { p->stepClicker(); p->stepBot(); }
         GJBaseGameLayer::processCommands(dt,half,last);
     }
     void handleButton(bool down,int button,bool p1) {
         auto* p=active();
         if (p && static_cast<GJBaseGameLayer*>(p)==this && button>=1 && button<=3) {
             auto& s=p->run();
+            if (s.resetting) { GJBaseGameLayer::handleButton(down,button,p1); return; }
             if (!s.injecting && (s.mode==Mode::play || s.mode==Mode::search)) return;
             if (!s.injecting && p1 && button==1) {
                 s.manualJump=down;
@@ -683,6 +832,7 @@ namespace {
 class TrainingPanel final : public Popup {
     enum Tab { game, replays };
     int building=-1;
+    bool starting=false;
     Tab current=game;
     std::array<std::vector<CCNode*>,2> controls;
     std::array<CCMenuItemSpriteExtra*,2> tabs{};
@@ -817,17 +967,36 @@ class TrainingPanel final : public Popup {
     }
     void startBot(Mode mode,bool generated=false) {
         auto* p=active();
-        if (!p) return;
-        if (p->chooseMode(mode,generated)) message("Resume to start a new attempt.");
-        else message(generated ? "Could not open this route." : "Could not start this recording.");
-        refresh();
+        if (!p || starting) return;
+        if (!p->chooseMode(mode,generated)) {
+            message(p->m_hasCompletedLevel ? "Retry the level to start a new attempt." :
+                generated ? "Could not open this route." : "Could not start this recording.");
+            refresh(); return;
+        }
+        resumeFromPanel(p);
+    }
+    void resumeFromPanel(VenadixRun* p) {
+        starting=true;
+        queueInMainThread([self=WeakRef<TrainingPanel>(this),play=WeakRef<PlayLayer>(p)]{
+            auto panel=self.lock(); auto layer=play.lock();
+            if (!panel || !panel->isRunning() || !layer || layer.data()!=active()) return;
+            auto* scene=CCDirector::get()->getRunningScene();
+            auto* pause=scene?scene->getChildByType<PauseLayer>(0):nullptr;
+            if (!pause) pause=layer->getChildByType<PauseLayer>(0);
+            panel->onClose(nullptr);
+            closeVenadixHub();
+            if (pause && layer->m_isPaused) pause->onResume(nullptr);
+        });
     }
     void onBot(CCObject* node) {
         auto* p=active();
-        if (!p) return;
+        if (!p || starting) return;
         int action=static_cast<CCNode*>(node)->getTag();
         if (action==0) {
-            p->stopBot(); message("Stopped."); refresh();
+            bool running=p->run().mode!=Mode::off || p->run().requested!=Mode::off;
+            p->stopBot();
+            if (running) resumeFromPanel(p);
+            else { message("Stopped."); refresh(); }
         } else if (action==1) {
             auto& s=p->run();
             if (training::inspectTake(p->tapePath(false,s.selectedSlot)).exists ||
@@ -839,11 +1008,12 @@ class TrainingPanel final : public Popup {
             } else startBot(Mode::record);
         } else startBot(action==3 ? Mode::search : Mode::play,action==4);
     }
-    void onStart(CCObject* sender) {
-        if (auto* p=active(); p && p->switchStart(static_cast<CCNode*>(sender)->getTag()))
-            message("Resume to play from this start.");
+    void selectStart(int direction) {
+        if (auto* p=active(); p && p->switchStart(direction)) message("Resume to play from this start.");
         refresh();
     }
+    void onPreviousStart(CCObject*) { selectStart(-1); }
+    void onNextStart(CCObject*) { selectStart(1); }
     void onMods(CCObject*) { openVenadixCatalog(); }
     bool setup(bool replayTab) {
         if (!Popup::init(468,276,"GJ_square05.png")) return false;
@@ -868,8 +1038,8 @@ class TrainingPanel final : public Popup {
         button("+",297,147,41,menu_selector(TrainingPanel::onRate),1);
         bool starts=p && !p->run().starts.empty();
         start=label(170,112,.43f);
-        button("<",44,112,43,menu_selector(TrainingPanel::onStart),-1,starts);
-        button(">",296,112,43,menu_selector(TrainingPanel::onStart),1,starts);
+        button("<",44,112,43,menu_selector(TrainingPanel::onPreviousStart),0,starts);
+        button(">",296,112,43,menu_selector(TrainingPanel::onNextStart),0,starts);
         quick=button("On-screen arrows: ON",170,80,195,menu_selector(TrainingPanel::onQuick));
 
         building=replays;

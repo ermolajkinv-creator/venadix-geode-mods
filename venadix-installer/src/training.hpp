@@ -126,6 +126,11 @@ void advance(Tape const& tape,size_t& cursor,unsigned tick,Send send) {
     while (cursor<tape.size() && tape[cursor].tick<=tick) send(tape[cursor++]);
 }
 
+struct DashContact {
+    std::optional<int> ring;
+    bool active=false;
+};
+
 // Retry a promising sequence, changing inputs near the last failure. Occasional
 // longer rewinds can escape a route that went wrong several obstacles earlier.
 class RouteSearch {
@@ -133,13 +138,44 @@ class RouteSearch {
     Tape best, prefix;
     size_t cursor=0;
     unsigned bestTick=0, nextChange=0;
-    int held=0;
+    std::array<int,2> held{};
+    struct DashInput {
+        std::optional<int> ring;
+        std::optional<unsigned> pressAfter, releaseAt;
+        bool active=false;
+    };
+    std::array<DashInput,2> dash{};
+    unsigned prefixEnd=0;
     bool platformer=false;
     unsigned between(unsigned lo,unsigned hi) { return std::uniform_int_distribution<unsigned>(lo,hi)(random); }
     void apply(Input e) {
         int bit=1<<e.button;
-        held=e.down ? held|bit : held&~bit;
+        int& buttons=held[e.p1?0:1];
+        buttons=e.down ? buttons|bit : buttons&~bit;
         current.push_back(e);
+    }
+    std::optional<bool> dashJump(unsigned tick,size_t player,DashContact contact) {
+        auto& state=dash[player];
+        bool fresh=contact.ring && contact.ring!=state.ring;
+        bool ended=state.active && !contact.active;
+        state.ring=contact.ring;
+        if (contact.active && !state.active) {
+            state.pressAfter.reset();
+            state.releaseAt.reset();
+            // Some routes need a manual exit. Other trials ride to a native dash stop.
+            if (trial%3==0) state.releaseAt=tick+between(8,240);
+        }
+        state.active=contact.active;
+        if (contact.active) return !state.releaseAt || tick<*state.releaseAt;
+        if (fresh && (held[player] & (1<<1))) state.pressAfter=tick+1;
+        if (state.pressAfter) {
+            if (tick<*state.pressAfter) return false;
+            state.pressAfter.reset();
+            return true;
+        }
+        if (ended) return false;
+        if (contact.ring) return true;
+        return {};
     }
 public:
     unsigned trial=0;
@@ -153,24 +189,28 @@ public:
         unsigned keep=bestTick>rewind ? bestTick-rewind : 0;
         auto end=std::lower_bound(best.begin(),best.end(),keep,[](Input e,unsigned t){return e.tick<t;});
         prefix.assign(best.begin(),end);
-        current.clear(); cursor=0; held=0;
+        current.clear(); cursor=0; held={}; dash={}; prefixEnd=keep;
         nextChange=trial==1 ? 0 : keep;
     }
-    template<class Send> void step(unsigned tick,Send send) {
+    template<class Send> void step(unsigned tick,Send send,DashContact p1={},DashContact p2={}) {
         advance(prefix,cursor,tick,[&](Input e){apply(e);send(e);});
-        if (tick<nextChange || current.size()+3>maxInputs) return;
-        int buttons=0;
-        // First attempt walks the simple route and measures where it fails.
-        if (trial>1 && between(0,99)<52) buttons |= 1<<1;
-        if (platformer) buttons |= 1<<(trial>1 && between(0,99)<15 ? 2 : 3);
-        for (int b=1;b<=3;++b) {
-            int bit=1<<b;
-            if ((held ^ buttons)&bit) {
-                Input e{tick,b,(buttons&bit)!=0,true};
-                apply(e); send(e);
-            }
+        if (tick<prefixEnd || current.size()+4>maxInputs) return;
+        int buttons=held[0];
+        if (tick>=nextChange) {
+            buttons=0;
+            if (trial>1 && between(0,99)<52) buttons |= 1<<1;
+            if (platformer) buttons |= 1<<(trial>1 && between(0,99)<15 ? 2 : 3);
+            nextChange=tick+between(5,42);
         }
-        nextChange=tick+between(5,42);
+        auto jump=dashJump(tick,0,p1);
+        if (jump) buttons=*jump ? buttons|(1<<1) : buttons&~(1<<1);
+        auto setButton=[&](int button,bool down,bool player1) {
+            if (bool(held[player1?0:1]&(1<<button))==down) return;
+            Input event{tick,button,down,player1};
+            apply(event); send(event);
+        };
+        for (int b=1;b<=3;++b) setButton(b,(buttons&(1<<b))!=0,true);
+        setButton(1,dashJump(tick,1,p2).value_or(false),false);
     }
     void finish(double score,unsigned bestAt) {
         if (score<=bestScore) return;

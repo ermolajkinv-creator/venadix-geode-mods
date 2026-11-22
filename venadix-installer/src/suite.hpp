@@ -52,13 +52,13 @@ struct Options {
     bool russian=mod->getSavedValue<bool>("menu-russian",false);
     bool blur=mod->getSavedValue<bool>("blur-background",false);
     int theme, animation, labelCorner;
-    std::array<Tool,hud::metrics.size()> order=hud::metrics;
+    std::vector<hud::Row> order=hud::referenceRows();
     std::string customText;
     hud::Profile profile() const { return {order,flags,labelCorner,customText}; }
     void saveLayout() { mod->setSavedValue("hud-layout",hud::encode(profile())); }
     void importLayout(hud::Profile const& p) {
+        for (auto t:hud::metrics) set(t,p.on[t]);
         order=p.order; labelCorner=p.corner; customText=p.text;
-        for (auto t:order) set(t,p.on[t]);
         mod->setSavedValue("label-corner",labelCorner); saveLayout();
     }
     Options() {
@@ -66,9 +66,11 @@ struct Options {
             auto v=mod->getSavedValue<float>("speed-preset-"+std::to_string(i),0);
             if (v>=.1f && v<=3.f) customPresets[i]=v;
         }
+        auto savedLayout=hud::decode(mod->getSavedValue<std::string>("hud-layout",""));
+        auto defaults=savedLayout.value_or(hud::referenceProfile());
         for (int i=0;i<leveltools::total;++i) {
             auto entry=leveltools::entries[i];
-            flags[i]=mod->getSavedValue<bool>(entry.key,entry.defaultOn);
+            flags[i]=mod->getSavedValue<bool>(entry.key,entry.defaultOn || defaults.on[i]);
             fav[i]=mod->getSavedValue<bool>(std::string("fav-")+entry.key,false);
         }
         for (int i=0;i<7;++i) {
@@ -80,12 +82,14 @@ struct Options {
         speedOn=mod->getSavedValue<bool>("speed-enabled",old!=1);
         buttonScale=std::clamp(mod->getSavedValue<float>("button-scale",1),.65f,1.7f);
         uiScale=std::clamp(mod->getSavedValue<float>("panel-scale",1),.72f,1.f);
-        if (auto p=hud::decode(mod->getSavedValue<std::string>("hud-layout",""))) {
-            order=p->order; customText=p->text;
+        if (savedLayout) {
+            order=savedLayout->order; customText=savedLayout->text;
+        } else {
+            for (auto t:hud::metrics) if (flags[t]) ensureRow(t);
         }
         theme=mod->getSavedValue<int>("panel-color",palettes[0]);
         animation=std::clamp(mod->getSavedValue<int>("panel-animation",1),0,6);
-        labelCorner=std::clamp(mod->getSavedValue<int>("label-corner",0),0,3);
+        labelCorner=std::clamp(mod->getSavedValue<int>("label-corner",defaults.corner),0,3);
     }
     int icon(int channel,bool secondPlayer) const {
         if (secondPlayer && iconMode==2) return secondColors[channel];
@@ -96,6 +100,10 @@ struct Options {
         if (auto key=nativeVar(t)) return GameManager::get()->getGameVariable(key);
         return flags[t];
     }
+    void ensureRow(Tool t) {
+        if (hud::progressMetric(t) || std::find(hud::metrics.begin(),hud::metrics.end(),t)==hud::metrics.end()) return;
+        if (order.size()<hud::maxRows && std::none_of(order.begin(),order.end(),[t](auto r){return r.type==t;})) order.push_back({t});
+    }
     void set(Tool tool,bool on) {
         if (auto key=nativeVar(tool)) {
             GameManager::get()->setGameVariable(key,on);
@@ -104,6 +112,11 @@ struct Options {
         flags[tool]=on; mod->setSavedValue(leveltools::entries[tool].key,on);
         auto other=leveltools::exclusive(tool);
         if (on && other!=leveltools::total && flags[other]) set(other,false);
+        if (on) {
+            auto previous=order.size();
+            ensureRow(tool);
+            if (order.size()!=previous) saveLayout();
+        }
     }
     void star(Tool tool) {
         fav[tool]=!fav[tool];
