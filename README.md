@@ -6,6 +6,7 @@
 | --- | --- |
 | [Venadix Installer](venadix-installer/about.md) | Устанавливает и обновляет моды из встроенного офлайн-каталога |
 | [Auto Decorator](auto-decorator/README.md) | Оформляет выделенные блоки, слоупы, шипы, зубчатые гряды, пилы, орбы и порталы |
+| [Jukebox Helper](jukebox-helper/about.md) | Берёт звук из видео YouTube, Shorts и TikTok для Jukebox на Android |
 | [Friend Icon](friend-icon/about.md) | Находит игрока по нику и вставляет его цветную иконку в уровень как декор |
 | [Venadix Nine Circles](nine-circles/about.md) | Заливка горок и фейковые пролёты в пяти стилях с [постоянной обводкой](nine-circles/docs/outline.gif). [Classic с пульсирующими шевронами и ромбами](nine-circles/docs/preview.gif) · [Modern с двойными световыми полосами вдоль скатов](nine-circles/docs/modern.gif) · [Modern с созвездиями Star Map, контактами или кристаллами](nine-circles/docs/styles.gif) |
 | [Background Maker](background-maker/about.md) | Создаёт шесть фонов размером 18 × 11,5 блоков с автоматическим подбором двух цветов земли. Центр фона при движении на два блока опережает куб по горизонтали, нижний край общего фона стоит на линии земли. Для каждой доступен эффект Nine Circles. [Примеры фонов](background-maker/docs/presets.png) |
@@ -22,4 +23,4 @@
 
 При отправке изменений в `main` GitHub Actions проверяет пакеты каталога и запускает тесты генератора монстров, импорта изображений, эффекта Nine Circles и генератора фонов. [Запуски проверок](https://github.com/ermolajkinv-creator/venadix-geode-mods/actions)
 
-Чтобы подготовить релиз, обнови готовый установщик в `packages/` и пакеты каталога в `venadix-installer/packages/`. Во вкладке **Actions** запусти **Prepare private Geode release** на ветке `main`. После проверки пакетов в **Releases** появится черновик с десятью файлами.
+Чтобы подготовить релиз, обнови готовый установщик в `packages/` и пакеты каталога в `venadix-installer/packages/`. Во вкладке **Actions** запусти **Prepare private Geode release** на ветке `main`. После проверки пакетов в **Releases** появится черновик с установщиком и отдельными модами.

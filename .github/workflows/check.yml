@@ -15,6 +15,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify bundled Geode packages
         run: python3 tools/check_packages.py packages/venadix.installer.geode
+      - name: Test Jukebox Helper imports
+        run: python3 -m unittest discover -s jukebox-helper/tests
       - name: Test monster gallery
         run: python3 -m unittest discover -s clubstep-monster-maker/tools
       - name: Test image conversion

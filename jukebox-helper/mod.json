@@ -1,0 +1,11 @@
+{
+  "geode": "5.0.0",
+  "gd": {"android": "2.2081"},
+  "id": "venadix.jukebox-helper",
+  "name": "Venadix Jukebox Helper",
+  "version": "v1.0.0",
+  "developer": "Venadix",
+  "description": "Import audio from YouTube, Shorts and TikTok into Jukebox on Android using Termux.",
+  "dependencies": { "fleym.nongd": ">=v3.8.0" },
+  "resources": {"files": ["resources/nong.py"]}
+}

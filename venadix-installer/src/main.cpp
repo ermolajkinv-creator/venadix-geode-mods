@@ -5,6 +5,7 @@
 #include <Geode/loader/Dirs.hpp>
 #include <Geode/ui/BasedButtonSprite.hpp>
 #include <Geode/ui/Popup.hpp>
+#include <Geode/ui/GeodeUI.hpp>
 #include <Geode/utils/file.hpp>
 #include <Geode/utils/general.hpp>
 #include <array>
@@ -50,10 +51,12 @@ namespace {
         Package{"venadix.background-maker", "Background Maker", "Timed player X lock and six backgrounds",
                 {1,5,0}, {5,0,0}, "5fe1a376ec610421b2417c94eb7e0be29a7eb302e1aaf812ba0a2eb89fe9dc6b", true, {139,211,225}},
         Package{"venadix.friend-icon", "Friend Icon", "Insert a detailed one-block player icon",
-                {1,1,0}, {5,0,0}, "099fb23a2e1b7f5081797212d0d0c89e77d925af52bdb5df2c8834e618a432f7", true, {170,216,155}}
+                {1,1,0}, {5,0,0}, "099fb23a2e1b7f5081797212d0d0c89e77d925af52bdb5df2c8834e618a432f7", true, {170,216,155}},
+        Package{"venadix.jukebox-helper", "Jukebox Helper", "Video audio from Termux into Jukebox",
+                {1,0,0}, {5,10,1}, "83213a3705f5082ff8cda6b4589a9b1d648c270d98ff237331c114e6030f1445", true, {247,161,119}}
     };
     constexpr size_t count = packages.size();
-    constexpr std::array<size_t, 9> catalogPackages{0, 1, 3, 4, 5, 6, 7, 8, 9};
+    constexpr std::array<size_t, 10> catalogPackages{0, 1, 3, 4, 5, 6, 7, 8, 9, 10};
     constexpr size_t rows = catalogPackages.size();
 
     struct Match {
@@ -101,10 +104,19 @@ namespace {
         bool available() const { return !destination.empty(); }
     };
 
+    bool needsJukebox() {
+        auto mod = Loader::get()->getInstalledMod("fleym.nongd");
+        return !mod || mod->getVersion() < VersionInfo(3,8,0) || !mod->isOrWillBeEnabled();
+    }
+
     Action actionFor(size_t i, Inventory const& inventory) {
         auto const& p = packages[i];
         auto const& disk = inventory.disk[i];
         auto* loader = Loader::get();
+#ifndef GEODE_IS_ANDROID
+        if (i == 10) return {"Android only", {}};
+#endif
+        if (i == 10 && !loader->isModVersionSupported(p.loader)) return {"Geode 5.10.1+", {}};
 #ifdef GEODE_IS_ANDROID32
         if (!p.arm32) return {"ARM64 only", {}};
 #endif
@@ -240,10 +252,11 @@ namespace {
             bool pending = false;
             for (size_t i = 0; i < rows; ++i) {
                 auto state = groupAction(i, inventory);
+                bool getJukebox = catalogPackages[i] == 10 && state.available() && needsJukebox();
                 buttons[i]->setVisible(state.available());
                 buttons[i]->setEnabled(state.available());
                 if (state.available()) {
-                    static_cast<ButtonSprite*>(buttons[i]->getNormalImage())->setString(state.text);
+                    static_cast<ButtonSprite*>(buttons[i]->getNormalImage())->setString(getJukebox ? "Get Jukebox" : state.text);
                 }
                 bool const needsRestart = std::string_view(state.text) == "Restart game";
                 statuses[i]->setVisible(!state.available());
@@ -260,13 +273,13 @@ namespace {
             setTitle("Venadix Installer", "goldFont.fnt", .75f, 20.f);
             for (size_t i = 0; i < rows; ++i) {
                 auto const& p = packages[catalogPackages[i]];
-                float y = height - 41.f - i * 27.f;
-                auto* card = CCLayerColor::create({20, 27, 39, 216}, width - 32.f, 27.f);
+                float y = height - 41.f - i * 24.f;
+                auto* card = CCLayerColor::create({20, 27, 39, 216}, width - 32.f, 24.f);
                 card->ignoreAnchorPointForPosition(false);
                 card->setAnchorPoint({0,0});
-                card->setPosition({16.f, y - 13.5f});
+                card->setPosition({16.f, y - 12.f});
                 m_mainLayer->addChild(card, 1);
-                auto* edge = CCLayerColor::create({p.color.r,p.color.g,p.color.b,255}, 2.f, 27.f);
+                auto* edge = CCLayerColor::create({p.color.r,p.color.g,p.color.b,255}, 2.f, 24.f);
                 card->addChild(edge);
                 label(p.title, 26.f, y + 7.f, .46f, {255,255,255});
                 auto detail = fmt::format("{}   |   Geode {}+", p.version.toNonVString(), p.loader.toNonVString());
@@ -297,6 +310,10 @@ namespace {
         void onInstall(CCObject* sender) {
             auto const i = static_cast<size_t>(static_cast<CCNode*>(sender)->getTag());
             if (i >= rows) return;
+            if (catalogPackages[i] == 10 && needsJukebox()) {
+                (void)geode::openInfoPopup(std::string("fleym.nongd"));
+                return;
+            }
             auto message = installGroup(i);
             refresh();
             if (!message.empty()) FLAlertLayer::create("Venadix Installer", message, "OK")->show();
