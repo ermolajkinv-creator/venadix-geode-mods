@@ -3,7 +3,7 @@
   "gd": {"win": "2.2081", "android": "2.2081", "ios": "2.2081"},
   "id": "venadix.installer",
   "name": "Venadix Installer",
-  "version": "v1.40.2",
+  "version": "v1.40.3",
   "developer": "Venadix",
   "description": "Install Auto Decorator, Editor Collab, Venadix Toolkit, Venadix Ruler, Clubstep Monster Maker, Image Importer, Nine Circles and Background Maker from an offline catalog inside Geometry Dash.",
   "resources": {"files": ["packages/*.bundle"]}

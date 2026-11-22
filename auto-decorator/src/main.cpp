@@ -2458,7 +2458,8 @@ namespace {
             size_t count;
             auto records = batches.take(count);
             auto start = std::chrono::steady_clock::now();
-            auto* objects = editor->createObjectsFromString(records.c_str(),true,false);
+            // Each batch belongs to one undo entry and must finish even past the manual paste limit.
+            auto* objects = editor->createObjectsFromString(records.c_str(), /* noUndo */ true, /* noLimit */ true);
             unsigned before = added->count();
             if (objects) for (auto* obj : CCArrayExt<GameObject*>(objects)) {
                 if (obj) added->addObject(obj);
