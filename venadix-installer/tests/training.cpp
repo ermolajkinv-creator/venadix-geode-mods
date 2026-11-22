@@ -1,5 +1,7 @@
 #include "../src/training.hpp"
-#include "../src/level-tools.hpp"
+#include "../src/hub-model.hpp"
+#include "../src/hud.hpp"
+#include "../src/control-values.hpp"
 #include <cassert>
 #include <iostream>
 #include <set>
@@ -25,7 +27,7 @@ void safeAttempts() {
     a.restart(false);
     a.note(route,true);
     assert(a.protectedRun);
-    for (auto assist : {hitboxView,mirror,visiblePlayer,gravityGuide,autoClick}) {
+    for (auto assist : {hitboxView,mirror,visiblePlayer,gravityGuide,autoClick,manual}) {
         a.restart(false);
         a.note(assist,true);
         a.note(0,false);
@@ -43,21 +45,71 @@ void levelList() {
         auto tool=static_cast<Tool>(i);
         auto other=exclusive(tool);
         assert(other==total || (other!=tool && exclusive(other)==tool));
-        float x=(i%columns+.5f)*listWidth/columns;
-        float y=contentHeight-(i/columns+.5f)*rowHeight;
-        assert(toolAt(x,y)==tool);
     }
-    assert(contentHeight>listHeight);
-    assert(toolAt(0,contentHeight)==leveltools::noclip);
-    assert(toolAt(listWidth/columns,contentHeight)==safe);
-    assert(toolAt(listWidth-1,1)==noclipHits);
-    assert(!toolAt(-1,1) && !toolAt(listWidth,1) && !toolAt(1,0) && !toolAt(1,contentHeight+1));
+    std::array<bool,total> favourites{};
+    auto all=hub::tools(hub::Page::Search,hub::Config::Menu,"",favourites);
+    auto first=hub::tools(hub::Page::Level,hub::Config::Menu,"",favourites);
+    assert(all.size()==total && first.size()==26 && first.back()==noclipHits);
+    for (int count : {0,1,2,13,26,int(total)}) {
+        float height=std::max(162.f,27.f*((count+1)/2));
+        for (int i=0;i<count;++i)
+            assert(hub::hit(float((i%2)*170+14),height-(i/2+.5f)*27,height,count)==i);
+        assert(hub::hit(-1,1,height,count)==-1 && hub::hit(341,1,height,count)==-1);
+        assert(hub::hit(2,0,height,count)==-1 && hub::hit(2,height+1,height,count)==-1);
+        if (count%2) assert(hub::hit(171,height-(count/2+.5f)*27,height,count)==-1);
+    }
+    auto search=[&](std::string_view q) {return hub::tools(hub::Page::Search,hub::Config::Menu,q,favourites);};
+    assert(search("rEspAWn").size()>=1);
+    assert(search("СвОя НаДпИсЬ")==std::vector{customLabel});
+    assert(search("unknown feature").empty());
+    assert(hub::tools(hub::Page::Favourites,hub::Config::Menu,"",favourites).empty());
+    favourites[glow]=true; favourites[drag]=true;
+    assert((hub::tools(hub::Page::Favourites,hub::Config::Menu,"",favourites)==std::vector{glow,drag}));
+    std::set<Tool> listed;
+    for (auto page : {hub::Page::Level,hub::Page::Universal,hub::Page::Creator,hub::Page::Cosmetic,hub::Page::Speedhack,hub::Page::Icons,hub::Page::Labels,hub::Page::Config})
+        for (auto cfg : {hub::Config::Menu,hub::Config::Button}) {
+            auto subset=hub::tools(page,cfg,"",favourites);
+            assert(std::set<Tool>(subset.begin(),subset.end()).size()==subset.size());
+            listed.insert(subset.begin(),subset.end());
+        }
+    assert(listed.size()==total);
+    using controls::Screen;
+    for (auto screen : {Screen::Menu,Screen::Editor,Screen::Game,Screen::Pause,Screen::Finish}) {
+        assert(controls::showLauncher(screen,false,true,true,true));
+        assert(!controls::showLauncher(screen,true,true,true,true));
+    }
+    assert(controls::showLauncher(Screen::Pause,false,false,false,false));
+    assert(!controls::showLauncher(Screen::Game,false,true,false,true));
+    assert(!controls::mayHidePause(true,true,true,true) && !controls::mayHidePause(true,false,false,true));
+    assert(!controls::mayHidePause(true,false,true,false) && controls::mayHidePause(true,false,true,true));
+    assert(controls::parseSpeed("0.10")==.1f && controls::parseSpeed(",75")==.75f);
+    assert(controls::parseSpeed("3")==3.f && !controls::parseSpeed("3.01"));
+    assert(!controls::parseSpeed("") && !controls::parseSpeed("nan") && !controls::parseSpeed("1..2"));
+    assert(!controls::parseSpeed("0.00") && !controls::parseSpeed("0.123"));
+    assert(controls::previousSpeed(4)==1.f && controls::previousSpeed(2)==.75f);
+    assert(controls::previousSpeed(-200)==.25f && controls::previousSpeed(50)==3.f);
+    for (int i=0;i<total;++i) assert(hub::ru[i] && *hub::ru[i]);
     assert(exclusive(instantRestart)==respawn && exclusive(precise)==classic);
     assert(exclusive(hidePlayer)==showPlayer && exclusive(noMirror)==instantMirror);
     assert(std::is_sorted(delays.begin(),delays.end()) && delays.front()>0);
     assert(std::is_sorted(clickRates.begin(),clickRates.end()) && clickRates.front()>0);
 }
 
+void hudProfiles() {
+    hud::Profile p;
+    std::reverse(p.order.begin(),p.order.end());
+    p.on[leveltools::fps]=p.on[leveltools::clock]=true;
+    p.corner=3; p.text="Попытка 123";
+    auto data=hud::encode(p);
+    auto loaded=hud::decode(data);
+    assert(loaded && loaded->text==p.text && loaded->order==p.order && loaded->on==p.on && loaded->corner==3);
+    assert(!hud::decode(data+"extra") && !hud::decode(data.substr(0,data.size()-5)));
+    auto duplicate=p; duplicate.order[0]=duplicate.order[1];
+    assert(!hud::decode(hud::encode(duplicate)));
+    p.on[leveltools::classic]=p.on[leveltools::precise]=true;
+    assert(!hud::decode(hud::encode(p)));
+    assert(!hud::decode(std::string(4097,'x')) && !hud::validText("two\nlines"));
+}
 void recordings() {
     Recording manual{40,{{2,1,true,true},{2,3,true,false},{15,1,false,true},{40,3,false,false}}};
     auto loaded=decode(encode(manual));
@@ -148,7 +200,7 @@ void solvesAndReplays() {
     assert(false && "route search did not improve");
 }
 int main() {
-    safeAttempts(); levelList(); recordings(); mobileStartsAndSlots(); solvesAndReplays();
+    safeAttempts(); levelList(); hudProfiles(); recordings(); mobileStartsAndSlots(); solvesAndReplays();
     RouteSearch platformer;
     platformer.begin(true);
     platformer.step(0,[](Input e){assert(e.button==3 && e.down);});

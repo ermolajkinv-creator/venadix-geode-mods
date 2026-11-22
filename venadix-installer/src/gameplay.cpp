@@ -1,6 +1,8 @@
 #include "panel.hpp"
 #include "training.hpp"
-#include "level-tools.hpp"
+#include "suite.hpp"
+#include <chrono>
+#include <ctime>
 #include <Geode/modify/PlayerObject.hpp>
 #include <Geode/ui/ScrollLayer.hpp>
 #include <Geode/ui/Scrollbar.hpp>
@@ -16,32 +18,13 @@
 #include <Geode/utils/file.hpp>
 
 using namespace geode::prelude;
+void applyPlayerAppearance(PlayerObject*);
+using WallClock=std::chrono::steady_clock;
 using training::Mode;
 using training::Input;
 
 namespace {
-constexpr std::array<float,9> speeds{.25f,.5f,.75f,.9f,1.f,1.25f,1.5f,2.f,3.f};
-constexpr int normal=4;
-struct Options {
-    std::array<bool,leveltools::total> flags{};
-    int clickRate=std::clamp(Mod::get()->getSavedValue<int>("click-rate-preset",1),0,int(leveltools::clickRates.size()-1));
-    int delay=std::clamp(Mod::get()->getSavedValue<int>("respawn-preset",1),0,int(leveltools::delays.size()-1));
-    Options() {
-        for (int i=0;i<leveltools::total;++i) {
-            auto const& entry=leveltools::entries[i];
-            flags[i]=Mod::get()->getSavedValue<bool>(entry.key,entry.defaultOn);
-        }
-    }
-    void set(leveltools::Tool tool,bool on) {
-        flags[tool]=on;
-        Mod::get()->setSavedValue(leveltools::entries[tool].key,on);
-        auto other=leveltools::exclusive(tool);
-        if (on && other!=leveltools::total && flags[other]) set(other,false);
-    }
-    int rate=std::clamp(Mod::get()->getSavedValue<int>("speed-index",normal),0,int(speeds.size()-1));
-};
-Options& options() { static Options o; return o; }
-
+using suite::options;
 struct Session {
     training::Attempt attempt;
     Mode mode=Mode::off, requested=Mode::off;
@@ -64,16 +47,21 @@ struct Session {
     StartPosObject* shownStart=nullptr;
     size_t shownStarts=0;
     std::string levelKey;
-    CCLabelBMFont* runStats=nullptr;
+    CCLabelTTF* runStats=nullptr;
     CCDrawNode* breadcrumbs=nullptr;
     std::deque<std::array<CCRect,2>> history;
+    WallClock::time_point entered=WallClock::now(), lastStatsUpdate{};
+    std::deque<WallClock::time_point> recentInputs;
+    float peak=0, frameSeconds=0;
+    bool pauseHidden=false, pauseWasVisible=true;
     unsigned lastTrailTick=0, inputCount=0;
     bool debugOwned=false, debugVisibleBefore=false, visibilityOverride=false, practiceChecked=false;
     std::array<bool,2> nativeVisibility{true,true};
     std::string lastStats;
     bool manualJump=false, autoJump=false;
     double nextClick=0;
-    unsigned hits=0;
+    unsigned hits=0, hitTicks=0, firstTick=0;
+    std::optional<unsigned> lastContact;
     std::array<GameObject*,2> lastHazard{};
     std::array<unsigned,2> lastHitTick{};
 };
@@ -94,9 +82,9 @@ class $modify(VenadixRun,PlayLayer) {
     }
     unsigned enabledReasons(Mode mode) {
         auto& o=options();
-        unsigned reasons=0;
+        unsigned reasons=o.flags[leveltools::manualSafe] ? training::manual : 0u;
         if (o.flags[leveltools::noclip] && mode!=Mode::search) reasons |= training::noclip;
-        if (o.rate!=normal) reasons |= training::speed;
+        if (o.factor()!=1.f) reasons |= training::speed;
         if (mode==Mode::play) reasons |= training::replay;
         if (mode==Mode::search) reasons |= training::route;
         if (m_startPosObject) reasons |= training::startPos;
@@ -109,7 +97,7 @@ class $modify(VenadixRun,PlayLayer) {
     }
     void mark() {
         auto& s=run();
-        s.attempt.note(enabledReasons(s.mode),options().flags[leveltools::safe]);
+        s.attempt.note(enabledReasons(s.mode),options().flags[leveltools::safe] || options().flags[leveltools::manualSafe]);
         if (s.attempt.protectedRun && !m_isTestMode) {
             m_isTestMode=true;
             s.ownTestFlag=true;
@@ -309,7 +297,7 @@ class $modify(VenadixRun,PlayLayer) {
         // Native reset may finalize the old attempt. Keep its save guard until it returns.
         if (switched) { m_isTestMode=m_startPosObject!=nullptr; s.ownTestFlag=false; }
         PlayLayer::resetLevel();
-        s.history.clear(); s.inputCount=0; s.hits=0; s.lastHazard={};
+        s.history.clear(); s.recentInputs.clear(); s.inputCount=0; s.hits=0; s.hitTicks=0; s.firstTick=tick(); s.lastContact.reset(); s.lastHazard={};
         s.manualJump=false; s.autoJump=false; s.nextClick=0;
         if (s.breadcrumbs) s.breadcrumbs->clear();
         bool checkpoint=s.loadedCheckpoint || (!fromStart && hasCheckpoint);
@@ -387,44 +375,94 @@ class $modify(VenadixRun,PlayLayer) {
         auto& s=run();
         auto const& f=options().flags;
         if (!m_uiLayer || !m_player1) return;
-        if (!(f[leveltools::precise] || f[leveltools::classic] || f[leveltools::best] ||
+        auto now=WallClock::now();
+        using namespace std::chrono;
+        if (f[leveltools::bestRun] && !m_isPlatformer) s.peak=std::max(s.peak,getCurrentPercent());
+        if (f[leveltools::fps]) {
+            auto dt=CCDirector::get()->getActualDeltaTime();
+            if (dt>0 && dt<1) s.frameSeconds=s.frameSeconds>0 ? s.frameSeconds*.9f+.1f*dt : dt;
+        }
+        if (now-s.lastStatsUpdate<milliseconds(90)) return;
+        s.lastStatsUpdate=now;
+        if (f[leveltools::hideStats] || !(f[leveltools::indicator] || f[leveltools::accuracy] || f[leveltools::fps] || f[leveltools::cps] || f[leveltools::clock] ||
+              f[leveltools::customLabel] || f[leveltools::bestRun] || f[leveltools::sessionTime] || f[leveltools::precise] || f[leveltools::classic] || f[leveltools::best] ||
               f[leveltools::gravity] || f[leveltools::timer] || f[leveltools::attempts] || f[leveltools::clicks] || f[leveltools::noclipHits])) {
             if (s.runStats) s.runStats->setVisible(false);
             return;
         }
         if (!s.runStats) {
-            s.runStats=CCLabelBMFont::create("","bigFont.fnt");
+            #ifdef GEODE_IS_ANDROID
+            s.runStats=CCLabelTTF::create("","sans-serif",11);
+#else
+            s.runStats=CCLabelTTF::create("","Arial",11);
+#endif
             s.runStats->setAnchorPoint({0,1});
             s.runStats->setPosition({9,CCDirector::get()->getWinSize().height-44});
             s.runStats->setColor({200,236,255});
             m_uiLayer->addChild(s.runStats,10);
         }
-        std::string line;
-        auto append=[&](std::string value) {
-            if (!line.empty()) line+="  |  ";
-            line+=value;
-        };
+        std::array<std::string,leveltools::total> values;
+        auto append=[&](leveltools::Tool t,std::string value){values[t]=std::move(value);};
         if (!m_isPlatformer) {
-            if (f[leveltools::precise]) append(fmt::format("{:.2f}%",getCurrentPercent()));
+            if (f[leveltools::precise]) append(leveltools::precise,fmt::format("{:.2f}%",getCurrentPercent()));
             if (f[leveltools::classic] && m_levelLength>0)
-                append(fmt::format("{}%",int(std::clamp(m_player1->getPositionX()/m_levelLength,0.f,1.f)*100)));
-            if (f[leveltools::best]) append(fmt::format("Best {}%",m_level->getNormalPercent()));
+                append(leveltools::classic,fmt::format("{}%",int(std::clamp(m_player1->getPositionX()/m_levelLength,0.f,1.f)*100)));
+            if (f[leveltools::best]) append(leveltools::best,fmt::format("Best {}%",m_level->getNormalPercent()));
         }
-        if (f[leveltools::attempts]) append(fmt::format("Att {}",m_attempts));
-        if (f[leveltools::timer]) append(fmt::format("{:.1f}s",std::max(0.,m_attemptTime)));
-        if (f[leveltools::noclipHits]) append(fmt::format("Hits {}",s.hits));
-        if (f[leveltools::clicks]) append(fmt::format("Inputs {}",s.inputCount));
-        if (f[leveltools::gravity]) append(m_player1->m_isUpsideDown ? "Gravity ^" : "Gravity v");
+        if (f[leveltools::attempts]) append(leveltools::attempts,fmt::format("Att {}",m_attempts));
+        if (f[leveltools::timer]) append(leveltools::timer,fmt::format("{:.1f}s",std::max(0.,m_attemptTime)));
+        if (f[leveltools::noclipHits]) append(leveltools::noclipHits,fmt::format("Hits {}",s.hits));
+        if (f[leveltools::clicks]) append(leveltools::clicks,fmt::format("Inputs {}",s.inputCount));
+        if (f[leveltools::gravity]) append(leveltools::gravity,m_player1->m_isUpsideDown ? "Gravity ^" : "Gravity v");
+        if (f[leveltools::fps] && s.frameSeconds>0) append(leveltools::fps,fmt::format("{} FPS",int(std::round(1.f/s.frameSeconds))));
+        if (f[leveltools::cps]) {
+            while (!s.recentInputs.empty() && now-s.recentInputs.front()>=seconds(1)) s.recentInputs.pop_front();
+            append(leveltools::cps,fmt::format("{} CPS",s.recentInputs.size()));
+        }
+        if (f[leveltools::clock]) {
+            auto raw=std::time(nullptr);
+            if (auto local=std::localtime(&raw)) append(leveltools::clock,fmt::format("{:02}:{:02}",local->tm_hour,local->tm_min));
+        }
+        if (f[leveltools::bestRun] && !m_isPlatformer) append(leveltools::bestRun,fmt::format("Run {:.1f}%",s.peak));
+        if (f[leveltools::sessionTime]) append(leveltools::sessionTime,fmt::format("Session {}s",duration_cast<seconds>(now-s.entered).count()));
+        if (f[leveltools::indicator]) values[leveltools::indicator]=s.attempt.protectedRun ? "Safe Mode" : s.attempt.used ? "Assists ON" : "Clean";
+        if (f[leveltools::accuracy] && (s.attempt.used & training::noclip)) {
+            auto totalTicks=std::max(tick(),s.firstTick)-s.firstTick+1;
+            auto hit=std::min(s.hitTicks,totalTicks);
+            values[leveltools::accuracy]=fmt::format("Accuracy {:.1f}%",100.f*(totalTicks-hit)/totalTicks);
+        }
+        if (f[leveltools::customLabel]) values[leveltools::customLabel]=options().customText;
+        std::string line;
+        for (auto t:options().order) if (!values[t].empty()) {
+            if (!line.empty()) line+='\n';
+            line+=values[t];
+        }
+        auto size=CCDirector::get()->getWinSize();
+        bool right=options().labelCorner%2, bottom=options().labelCorner>=2;
+        s.runStats->setHorizontalAlignment(right?kCCTextAlignmentRight:kCCTextAlignmentLeft);
+        s.runStats->setAnchorPoint({right?1.f:0.f,bottom?0.f:1.f});
+        s.runStats->setPosition({right?size.width-9:9,bottom?32:size.height-44});
         s.runStats->setVisible(!line.empty());
         if (s.lastStats!=line) {
             s.lastStats=line;
             s.runStats->setString(line.c_str());
-            s.runStats->limitLabelWidth(CCDirector::get()->getWinSize().width*.77f,.37f,.22f);
+            auto bounds=s.runStats->getContentSize();
+            s.runStats->setScale(std::min({1.f,size.width*.65f/std::max(1.f,bounds.width),size.height*.58f/std::max(1.f,bounds.height)}));
         }
     }
     void postUpdate(float dt) {
         PlayLayer::postUpdate(dt);
         showDebugGeometry(); drawTrail(); playerVisibility(); updateRunStats();
+        applyPlayerAppearance(m_player1);
+        if (m_gameState.m_isDualMode) applyPlayerAppearance(m_player2);
+        auto& s=run(); auto& f=options().flags;
+        bool hide=controls::mayHidePause(f[leveltools::hidePause],f[leveltools::hideV],f[leveltools::inLevel],f[leveltools::openInLevel]);
+        if (m_uiLayer && m_uiLayer->m_pauseBtn && (hide || s.pauseHidden)) {
+            auto* btn=m_uiLayer->m_pauseBtn;
+            if (!s.pauseHidden) s.pauseWasVisible=btn->isVisible();
+            btn->setVisible(!hide && s.pauseWasVisible);
+            s.pauseHidden=hide;
+        }
     }
 
     void retrySearch() {
@@ -481,6 +519,7 @@ class $modify(VenadixRun,PlayLayer) {
         if (object && object!=m_anticheatSpike && !m_levelEndAnimationStarted) {
             if (s.mode==Mode::search) { retrySearch(); return; }
             if (options().flags[leveltools::noclip]) {
+                if (s.lastContact!=tick()) { ++s.hitTicks; s.lastContact=tick(); }
                 size_t i=player==m_player2 ? 1 : 0;
                 if (s.lastHazard[i]!=object || tick()-s.lastHitTick[i]>1) ++s.hits;
                 s.lastHazard[i]=object; s.lastHitTick[i]=tick();
@@ -560,11 +599,15 @@ class $modify(VenadixPhysics,GJBaseGameLayer) {
             p->mark();
             p->updateHUD();
             p->updateQuickStarts();
-            auto rate=speeds[options().rate];
-            p->musicSpeed(rate);
+            auto rate=options().factor();
+            p->musicSpeed(options().flags[leveltools::speedMusic] ? rate : 1.f);
             dt*=rate;
         }
         GJBaseGameLayer::update(dt);
+    }
+    void lightningFlash(CCPoint from,CCPoint to,ccColor3B color,float width,float duration,int displacement,bool flash,float opacity) {
+        if (static_cast<GJBaseGameLayer*>(active())==this && options().flags[leveltools::noLightning]) return;
+        GJBaseGameLayer::lightningFlash(from,to,color,width,duration,displacement,flash,opacity);
     }
     void shakeCamera(float duration,float strength,float interval) {
         if (static_cast<GJBaseGameLayer*>(active())==this && options().flags[leveltools::noShake]) return;
@@ -591,7 +634,14 @@ class $modify(VenadixPhysics,GJBaseGameLayer) {
                 s.manualJump=down;
                 if (down && s.autoJump) { s.autoJump=false; s.held[0]=false; }
             }
-            if (down && !s.finished && !s.restart) ++s.inputCount;
+            if (down && !s.finished && !s.restart) {
+                ++s.inputCount;
+                if (!s.injecting && options().flags[leveltools::cps]) {
+                    auto now=WallClock::now();
+                    while (!s.recentInputs.empty() && now-s.recentInputs.front()>=std::chrono::seconds(1)) s.recentInputs.pop_front();
+                    s.recentInputs.push_back(now);
+                }
+            }
             if (!s.injecting && s.mode==Mode::record && !s.restart && !s.finished) {
                 if (s.tape.events.size()==training::maxInputs) p->finishRecording();
                 else s.tape.events.push_back({p->tick(),button,down,p1});
@@ -630,103 +680,12 @@ class $modify(VenadixResults,EndLevelLayer) {
 };
 
 namespace {
-class LevelOptionsList final : public ScrollLayer {
-    std::array<CCSprite*,leveltools::total> checks{};
-    CCLabelBMFont *delaySetting=nullptr,*rateSetting=nullptr;
-    std::function<void()> changed;
-    CCPoint pressed{};
-    bool moved=false;
-    int finger=-1;
-    explicit LevelOptionsList(std::function<void()> callback)
-      : ScrollLayer({0,0,leveltools::listWidth,leveltools::listHeight},true,true),changed(std::move(callback)) {}
-    bool inside(CCPoint world) {
-        return CCRect{0,0,leveltools::listWidth,leveltools::listHeight}.containsPoint(convertToNodeSpace(world));
-    }
-    bool ccTouchBegan(CCTouch* touch,CCEvent* event) override {
-        if (finger!=-1 || !inside(touch->getLocation()) || !ScrollLayer::ccTouchBegan(touch,event)) return false;
-        finger=touch->getID(); moved=false; pressed=touch->getLocation();
-        return true;
-    }
-    void ccTouchMoved(CCTouch* touch,CCEvent* event) override {
-        if (finger!=touch->getID()) return;
-        moved |= pressed.getDistance(touch->getLocation())>4.f;
-        ScrollLayer::ccTouchMoved(touch,event);
-    }
-    void ccTouchEnded(CCTouch* touch,CCEvent* event) override {
-        if (finger!=touch->getID()) return;
-        finger=-1;
-        auto world=touch->getLocation();
-        auto point=m_contentLayer->convertToNodeSpace(world);
-        auto tool=leveltools::toolAt(point.x,point.y);
-        ScrollLayer::ccTouchEnded(touch,event);
-        if (moved || pressed.getDistance(world)>4.f || !inside(world) || !tool) return;
-        auto& o=options();
-        float xInColumn=std::fmod(point.x,leveltools::listWidth/2);
-        if (*tool==leveltools::respawn && xInColumn>leveltools::listWidth/2-46) {
-            o.delay=(o.delay+1)%int(leveltools::delays.size());
-            Mod::get()->setSavedValue("respawn-preset",o.delay);
-            o.set(*tool,true);
-        } else if (*tool==leveltools::autoClick && xInColumn>leveltools::listWidth/2-46) {
-            o.clickRate=(o.clickRate+1)%int(leveltools::clickRates.size());
-            Mod::get()->setSavedValue("click-rate-preset",o.clickRate);
-            o.set(*tool,true);
-        } else o.set(*tool,!o.flags[*tool]);
-        if (*tool==leveltools::safe && active()) active()->run().attempt.note(0,o.flags[*tool]);
-        changed();
-    }
-    void ccTouchCancelled(CCTouch* touch,CCEvent* event) override {
-        if (finger==touch->getID()) { finger=-1; ScrollLayer::ccTouchCancelled(touch,event); }
-    }
-    void populate() {
-        using namespace leveltools;
-        m_contentLayer->setContentSize({listWidth,contentHeight});
-        for (int i=0;i<total;++i) {
-            float width=listWidth/columns;
-            auto* row=CCLayerColor::create(i/2%2 ? ccc4(40,34,50,246) : ccc4(33,28,41,246),width-2,rowHeight-1);
-            row->setPosition({(i%columns)*width,contentHeight-(i/columns+1)*rowHeight});
-            m_contentLayer->addChild(row);
-            auto* off=CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
-            auto* on=CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
-            for (auto* icon:{off,on}) {
-                icon->setScale(21.f/icon->getContentWidth());
-                icon->setPosition({14,rowHeight/2}); row->addChild(icon);
-            }
-            checks[i]=on;
-            auto* title=CCLabelBMFont::create(entries[i].title,"bigFont.fnt");
-            title->setAnchorPoint({0,.5f}); title->setPosition({29,rowHeight/2});
-            title->limitLabelWidth(width-(i==respawn || i==autoClick ? 81 : 35),.43f,.24f); row->addChild(title);
-            if (i==respawn || i==autoClick) {
-                auto*& setting=i==respawn ? delaySetting : rateSetting;
-                setting=CCLabelBMFont::create("","goldFont.fnt");
-                setting->setPosition({width-25,rowHeight/2});
-                row->addChild(setting);
-            }
-        }
-        refresh(); scrollToTop();
-    }
-public:
-    static LevelOptionsList* create(std::function<void()> cb) {
-        auto* list=new LevelOptionsList(std::move(cb));
-        list->populate(); list->autorelease(); return list;
-    }
-    void refresh() {
-        auto& o=options();
-        for (int i=0;i<leveltools::total;++i) checks[i]->setVisible(o.flags[i]);
-        delaySetting->setString(fmt::format("{}s +",leveltools::delays[o.delay]).c_str());
-        delaySetting->limitLabelWidth(43,.42f,.25f);
-        rateSetting->setString(fmt::format("{}cps +",leveltools::clickRates[o.clickRate]).c_str());
-        rateSetting->limitLabelWidth(43,.42f,.23f);
-    }
-};
-
 class TrainingPanel final : public Popup {
-    enum Tab { level, game, replays };
+    enum Tab { game, replays };
     int building=-1;
-    Tab current=level;
-    LevelOptionsList* list=nullptr;
-    Scrollbar* bar=nullptr;
-    std::array<std::vector<CCNode*>,3> controls;
-    std::array<CCMenuItemSpriteExtra*,3> tabs{};
+    Tab current=game;
+    std::array<std::vector<CCNode*>,2> controls;
+    std::array<CCMenuItemSpriteExtra*,2> tabs{};
     CCLabelBMFont *status=nullptr,*hint=nullptr,*rate=nullptr,*start=nullptr,*slot=nullptr,*details=nullptr;
     CCMenuItemSpriteExtra *clip=nullptr,*safe=nullptr,*quick=nullptr,*playTake=nullptr,*playRoute=nullptr;
     void track(CCNode* node) {
@@ -763,7 +722,7 @@ class TrainingPanel final : public Popup {
         face(clip)->setString(o.flags[leveltools::noclip] ? "Noclip: ON":"Noclip: OFF");
         face(safe)->setString(o.flags[leveltools::safe] ? "Auto Safe: ON":"Auto Safe: OFF");
         face(quick)->setString(o.flags[leveltools::starts] ? "On-screen arrows: ON":"On-screen arrows: OFF");
-        rate->setString(fmt::format("{:.2f}x",speeds[o.rate]).c_str());
+        rate->setString(fmt::format("{:.2f}x",o.factor()).c_str());
         if (!p) { start->setString("StartPos"); return; }
         start->setString(("StartPos  "+p->startTitle()).c_str());
         start->limitLabelWidth(220,.44f,.32f);
@@ -789,8 +748,7 @@ class TrainingPanel final : public Popup {
     }
     void refresh() {
         auto* p=active();
-        if (current==level) list->refresh();
-        else if (current==game) gameState(p);
+        if (current==game) gameState(p);
         else replayState(p);
         std::string text;
         ccColor3B color{205,220,232};
@@ -823,9 +781,7 @@ class TrainingPanel final : public Popup {
             tabs[i]->setEnabled(i!=size_t(tab));
             face(tabs[i])->setColor(i==size_t(tab) ? ccColor3B{255,226,139} : ccColor3B{185,192,210});
         }
-        list->enableScrollWheel(tab==level);
-        bar->setTarget(tab==level ? list : nullptr);
-        message(tab==level ? "" : !active() ? "Open this panel in a level to train." :
+        message(!active() ? "Open this panel in a level to train." :
             tab==replays ? "Record or play from the selected StartPos." : "");
         refresh();
     }
@@ -848,8 +804,8 @@ class TrainingPanel final : public Popup {
     }
     void onRate(CCObject* node) {
         auto& o=options();
-        o.rate=std::clamp(o.rate+static_cast<CCNode*>(node)->getTag(),0,int(speeds.size()-1));
-        Mod::get()->setSavedValue("speed-index",o.rate);
+        o.setSpeed(o.factor()+static_cast<CCNode*>(node)->getTag()*.05f);
+        o.speedOn=true; o.mod->setSavedValue("speed-enabled",true);
         refresh();
     }
     void onSlot(CCObject* node) {
@@ -889,7 +845,7 @@ class TrainingPanel final : public Popup {
         refresh();
     }
     void onMods(CCObject*) { openVenadixCatalog(); }
-    bool setup() {
+    bool setup(bool replayTab) {
         if (!Popup::init(468,276,"GJ_square05.png")) return false;
         auto screen=CCDirector::get()->getWinSize();
         auto scale=std::min({1.f,(screen.width-22.f)/468.f,(screen.height-18.f)/276.f});
@@ -898,20 +854,11 @@ class TrainingPanel final : public Popup {
         auto* p=active();
         auto* rail=CCLayerColor::create({24,21,30,240},91,191);
         rail->setPosition({10,34}); m_mainLayer->addChild(rail);
-        tabs[level]=button("Level",56,204,93,menu_selector(TrainingPanel::onTab),level);
         tabs[game]=button("Training",56,165,93,menu_selector(TrainingPanel::onTab),game);
         tabs[replays]=button("Replays",56,126,93,menu_selector(TrainingPanel::onTab),replays);
         button("My Mods",56,65,93,menu_selector(TrainingPanel::onMods));
         status=label(281,235,.43f);
         hint=label(280,23,.35f);
-        building=level;
-        list=LevelOptionsList::create([this]{refresh();});
-        list->setPosition({108,41}); list->setID("level-options"_spr);
-        m_mainLayer->addChild(list); track(list);
-        bar=Scrollbar::create(list);
-        bar->setPosition({454,41+leveltools::listHeight/2});
-        m_mainLayer->addChild(bar); track(bar);
-
         building=game;
         clip=button("Noclip: OFF",88,183,151,menu_selector(TrainingPanel::onClip));
         safe=button("Auto Safe: ON",252,183,151,menu_selector(TrainingPanel::onSafe));
@@ -937,13 +884,13 @@ class TrainingPanel final : public Popup {
         playRoute=button("Play route",246,87,143,menu_selector(TrainingPanel::onBot),4,p);
         building=-1;
         setID("training-panel"_spr);
-        select(level);
+        select(replayTab ? replays : game);
         return true;
     }
 public:
-    static void open() {
+    static void open(bool replayTab) {
         auto* popup=new TrainingPanel;
-        if (popup->setup()) {
+        if (popup->setup(replayTab)) {
             popup->autorelease();
             popup->show();
             cocos::handleTouchPriority(popup);
@@ -953,14 +900,16 @@ public:
 };
 
 }
+void openVenadixTraining(bool replays) { TrainingPanel::open(replays); }
 void openVenadixPanel() {
     auto* scene=CCDirector::get()->getRunningScene();
-    if (!scene || typeinfo_cast<CCTransitionScene*>(scene) || scene->getChildByID("training-panel"_spr)) return;
+    if (!scene || typeinfo_cast<CCTransitionScene*>(scene) || (scene->getChildByID("suite-hub"_spr) || scene->getChildByID("training-panel"_spr))) return;
     if (auto* play=active(); play && play->isRunning() && !play->m_hasCompletedLevel && !play->m_levelEndAnimationStarted && !play->m_isPaused) {
+        if (!options().flags[leveltools::openInLevel]) return;
         play->pauseGame(false);
         if (!play->m_isPaused) return;
     }
-    TrainingPanel::open();
+    openVenadixHub();
 }
 
 class $modify(VenadixPausePanel,PauseLayer) {
