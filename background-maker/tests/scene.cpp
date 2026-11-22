@@ -54,9 +54,26 @@ int main() {
                 auto panel=panelArt(t,palette,seed,pulses);
                 assert(!panel.empty() && panel.front().shape==Shape::Box);
                 auto const& sky=panel.front();
-                assert(sky.x==270 && sky.y==165 && sky.w==540 && sky.h==330);
+                assert(sky.x==270 && sky.y==172.5f && sky.w==540 && sky.h==345);
                 assert(std::count_if(panel.begin(),panel.end(),[](auto& p){return p.depth==0;})==1);
-                for(auto const& piece:panel)checkFootprint(piece,540,330);
+                for(auto const& piece:panel)checkFootprint(piece,540,345);
+                auto colors=groundColors(panel);
+                assert(colors[0]!=colors[1]);
+                auto recolored=panelArt(t,{{230,96,35},{161,20,220}},seed,pulses);
+                assert(groundColors(recolored)!=colors);
+                assert(groundColors(panelArt(t,palette,seed,!pulses))==colors);
+                auto full=groundRecords(level,7,colors,0), section=groundRecords(small,7,colors,22);
+                assert(full.size()==2 && section.size()==4);
+                for(int i=0;i<2;++i) {
+                    auto c=colors[i];
+                    auto rgb=",7,"+std::to_string(c.r)+",8,"+std::to_string(c.g)+",9,"+std::to_string(c.b);
+                    auto channel=std::to_string(i?1009:1001);
+                    assert(full[i].starts_with("1,899,2,0.0000,") && full[i].ends_with(rgb+",23,"+channel+",10,0,35,1;"));
+                    assert(section[i].starts_with("1,1006,2,900.0000,") &&
+                           section[i].ends_with(rgb+",51,"+channel+",52,0,48,0,45,0,46,99999,47,0,62,1,57,22;"));
+                }
+                assert(section[2]==controlRecord(1268,900,small.origin.y+120,7,22,",63,0"));
+                assert(section[3]==controlRecord(1616,1440,small.origin.y+120,7,22,""));
                 auto original=Scene(t,palette,seed,540.f/480,300.f/240).generate(1,pulses);
                 assert(panel.size()==original.size() && std::equal(panel.begin()+1,panel.end(),original.begin()+1));
             }
