@@ -27,7 +27,7 @@ namespace {
 
     const std::array packages{
         Package{"editortools.auto-decorator", "Auto Decorator", "17 styles for structures, spike strips and portals",
-                {1,22,4}, {5,0,0}, "e710a380191664e2fa580fe291cd58d3e02f13eba0f55ff85562faa2a8a9391d",
+                {1,23,0}, {5,0,0}, "d25eb61d79eb411e9f71b20cbbb33c6f46e0a4a239be35db0cf9442df99aa277",
                 false, {151, 240, 104}},
         Package{"offline.editor-collab", "Editor Collab", "Code rooms and offline level snapshots",
                 {1,0,0}, {5,9,0}, "793e964c5172ea35cbbc550a5c2ead3dedc640958f86377214be179ab9261932",

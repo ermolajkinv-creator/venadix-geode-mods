@@ -149,11 +149,12 @@ namespace {
     void appendDecoration(std::string& output, GameObject* block, int id, CCPoint position,
                           float scale, int order, std::string_view hsv = {},
                           std::optional<CCSize> axisScales = std::nullopt, float axisRotation = 0.f, bool flipX = false, bool flipY = false,
-                          std::string_view groupList = {}) {
+                          std::string_view groupList = {}, ZLayer zLayer = ZLayer::T3, bool noTouch = false) {
         fmt::format_to(std::back_inserter(output),
             "1,{},2,{:.4f},3,{:.4f},6,{:.4f},20,{},24,{},25,{},61,{}",
             id, position.x, position.y, axisScales ? axisRotation : block->getRotation(), block->m_editorLayer,
-            static_cast<int>(ZLayer::T3), order, block->m_editorLayer2);
+            static_cast<int>(zLayer), order, block->m_editorLayer2);
+        if (noTouch) output += ",121,1";
         if (axisScales) {
             fmt::format_to(std::back_inserter(output), ",128,{:.5f},129,{:.5f}",
                            axisScales->width, axisScales->height);
@@ -1393,8 +1394,7 @@ namespace {
                            Pose{std::abs(obj->m_scaleX),std::abs(obj->m_scaleY),obj->getRotation(),obj->isFlipX(),obj->m_objectID,groupKey});
         }
 
-        bool claim(int order, PositionKey key, Pose pose) {
-            if (checking) ++checking->total;
+        bool contains(int order, PositionKey key, Pose pose) const {
             auto [x,y,layer,layer2] = key;
             for (int dx : {-1,0,1}) for (int dy : {-1,0,1}) {
                 auto [first,last] = pieces.equal_range({order,{x+dx,y+dy,layer,layer2}});
@@ -1403,10 +1403,18 @@ namespace {
                     if (p.id == pose.id && p.groupKey == pose.groupKey && p.flipX == pose.flipX && std::abs(p.sx-pose.sx) < .001f &&
                         std::abs(p.sy-pose.sy) < .001f &&
                         std::abs(std::remainder(p.angle-pose.angle,360.f)) < .02f) {
-                        if (checking) ++checking->found;
-                        return false;
+                        return true;
                     }
                 }
+            }
+            return false;
+        }
+
+        bool claim(int order, PositionKey key, Pose pose) {
+            if (checking) ++checking->total;
+            if (contains(order,key,pose)) {
+                if (checking) ++checking->found;
+                return false;
             }
             if (checking) return false;
             pieces.emplace(std::pair{order,key},pose);
@@ -1460,7 +1468,15 @@ namespace {
         TrimKind kind;
         ridges::Profile const* ridge = nullptr;
     };
+    constexpr int fringeOrder = -500;
+    bool generatedFringe(GameObject* object) {
+        return object->m_objectID >= 18 && object->m_objectID <= 21 && object->m_isNoTouch &&
+               object->m_zOrder <= fringeOrder &&
+               (fringeOrder - object->m_zOrder) % 32 < static_cast<int>(styles::themes.size());
+    }
+
     ObjectTrim objectTrim(GameObject* object) {
+        if (generatedFringe(object)) return {TrimKind::None};
         if (auto ridge = ridges::forID(object->m_objectID)) {
             if (ridge == &ridges::original[0]) {
                 // The editor can select any of three native frames for the full pit.
@@ -1562,6 +1578,93 @@ namespace {
         float y = .5f - (std::lerp(float(p.y), float(ridge.base), inset) + .5f) / ridge.height;
         return g.offset(g.width*x, g.height*y);
     }
+
+    // These four native decorations already have the fading tips seen behind black pits.
+    class PitBackings {
+        struct Row {
+            int angle, phase, pitch, scaleY, layer, layer2, depth, order, base;
+            int64_t across;
+            uint64_t groups;
+            auto operator<=>(Row const&) const = default;
+        };
+        struct Piece { CCPoint offset; FacetIndex::Pose pose; };
+        struct Tile {
+            Row row;
+            int64_t cell;
+            CCPoint along, up;
+            float pitch, scaleY, baseline, angle;
+
+            Piece fringe(int span, int index, CCSize native) const {
+                constexpr float heights[] = {19, 25, 30, 34, 37, 40};
+                float width = pitch * span * (span < 3 ? .92f : .76f);
+                float height = scaleY * heights[span-1];
+                auto offset = along * (pitch * (.5f * (span-1) - index)) + up * (baseline + .5f * height);
+                return {offset,{width/native.width,height/native.height,angle,false,fringeID(span),row.groups}};
+            }
+        };
+
+        std::map<Row,ridges::Runs> rows;
+        std::map<ZLayer,FacetIndex> existing, placed;
+        CCSize sizes[4] = {spriteSize(18),spriteSize(19),spriteSize(20),spriteSize(21)};
+
+        static int fringeID(int span) { return span >= 4 ? 18 : 22 - span; }
+
+        static Tile locate(GameObject* source, Theme const& theme, uint64_t groups) {
+            // Reversing the outward normal also reverses the row axis on a ceiling.
+            int angle = static_cast<int>(std::lround(source->getRotation()*100)) % 36000;
+            angle = (angle + 36000 + (source->isFlipY() ? 18000 : 0)) % 36000;
+            double rad = angle * std::numbers::pi / 18000.;
+            double dx = std::cos(rad), dy = -std::sin(rad);
+            auto center = source->getPosition();
+            float pitch = 30.f * std::abs(source->m_scaleX), scaleY = std::abs(source->m_scaleY);
+            auto tick = std::llround(32 * (center.x*dx+center.y*dy) / pitch);
+            int phase = static_cast<int>((tick % 32 + 32) % 32);
+            auto const& profile = *ridges::forID(source->m_objectID);
+            float baseline = spriteSize(source->m_objectID).height * scaleY * (.5f - (profile.base+.5f)/profile.height);
+            int order = fringeOrder - static_cast<int>(theme.style);
+            int sourceOrder = source->getObjectZOrder();
+            if (sourceOrder <= order) order -= 32 * (1 + (order-sourceOrder)/32);
+            Row row{angle,phase,static_cast<int>(std::lround(pitch*100)),static_cast<int>(std::lround(scaleY*1000)),
+                    source->m_editorLayer,source->m_editorLayer2,static_cast<int>(source->getObjectZLayer()),order,
+                    static_cast<int>(std::lround(baseline*100)),std::llround((-center.x*dy+center.y*dx)*100),groups};
+            return {row,(tick-phase)/32,{float(dx),float(dy)},{float(-dy),float(dx)},pitch,scaleY,baseline,angle*.01f};
+        }
+
+    public:
+        void index(GameObject* obj) {
+            existing[obj->getObjectZLayer()].index(obj,Membership(obj).signature());
+        }
+
+        void select(GameObject* source, Theme const& theme) {
+            if (std::abs(source->m_scaleX) < .001f || std::abs(source->m_scaleY) < .001f) return;
+            auto tile = locate(source,theme,Membership(source).signature());
+            auto previous = existing.find(source->getObjectZLayer());
+            if (previous != existing.end()) {
+                // An earlier selection may have covered only part of the current strip.
+                for (int span=1; span<=6; ++span) for (int i=0; i<span; ++i) {
+                    auto piece = tile.fringe(span,i,sizes[fringeID(span)-18]);
+                    if (previous->second.contains(tile.row.order,positionKey(source,source->getPosition()+piece.offset),piece.pose))
+                        return;
+                }
+            }
+            rows[tile.row].add(tile.cell);
+        }
+
+        void paint(DetailBrush& brush) {
+            if (rows.empty() || std::abs(brush.source->m_scaleX) < .001f || std::abs(brush.source->m_scaleY) < .001f) return;
+            auto tile = locate(brush.source,brush.theme,brush.groupKey);
+            auto row = rows.find(tile.row);
+            if (row == rows.end()) return;
+            int span = row->second.spanStartingAt(tile.cell);
+            if (!span) return;
+            auto [offset,pose] = tile.fringe(span,0,sizes[fringeID(span)-18]);
+            auto layer = brush.source->getObjectZLayer();
+            if (!placed[layer].claim(tile.row.order,positionKey(brush.source,brush.source->getPosition()+offset),pose)) return;
+            auto tint = brush.theme.style == Style::Stars ? "-78a0.18a0a1a1" : brush.theme.glow;
+            appendDecoration(brush.out,brush.source,pose.id,brush.saved+offset,1.f,tile.row.order,tint,
+                             CCSize{pose.sx,pose.sy},pose.angle,false,false,brush.groupList,layer,true);
+        }
+    };
 
     void ridgeTrim(DetailBrush& brush, Slope g, ridges::Profile const& ridge, LightSprites const& tex, bool glow) {
         auto const& t = brush.theme;
@@ -2096,6 +2199,7 @@ namespace {
         FinishIndex finishes;
         SpikePanels spikePanels;
         FacetIndex facets;
+        PitBackings pitBackings;
         std::multimap<PositionKey, GameObject*> previousGlows;
         Ref<CCArray> replaced = CCArray::create();
         std::unordered_set<GameObject*> replacementSet;
@@ -2219,7 +2323,10 @@ namespace {
             Membership groups(source);
             auto ids=groups.serialize();
             DetailBrush brush{out,source,pos,theme,facets,panelWidth,circleWidth,theme.effectOrder(),ids,groups.signature()};
-            if (trim.kind == TrimKind::Ridge) ridgeTrim(brush,g,*trim.ridge,lightSprites,heavyGlow);
+            if (trim.kind == TrimKind::Ridge) {
+                if (ridges::isPit(source->m_objectID)) pitBackings.paint(brush);
+                ridgeTrim(brush,g,*trim.ridge,lightSprites,heavyGlow);
+            }
             else if (trim.kind == TrimKind::Speed || trim.kind == TrimKind::Portal) portalTrim(brush,g,trim.kind==TrimKind::Speed,lightSprites,heavyGlow);
             else if (trim.kind != TrimKind::None) roundTrim(brush,g,trim.kind,lightSprites,heavyGlow);
             else if(rail) appendRail(brush,g,existingPanel);
@@ -2238,6 +2345,7 @@ namespace {
 
         void indexObject(GameObject* object) {
             if (hiddenSource(object) && object->m_objectID != pulseID && object->m_objectID != 1007) return;
+            if (generatedFringe(object)) { pitBackings.index(object); return; }
             if (hasLegacyLights && object->m_objectID == 1754 && object->m_zOrder == (dark ? 86 : 87)
                 && object->getObjectZLayer() == ZLayer::T3 && object->m_groupCount == 0) {
                 previousGlows.emplace(positionKey(object, object->getPosition()), object);
@@ -2293,6 +2401,7 @@ namespace {
 
         void mapStructure(GameObject* block) {
             if (hiddenSource(block)) return;
+            if (ridges::isPit(block->m_objectID)) pitBackings.select(block,theme);
             if(triggerDeco)planLamp(block);
             bool const slope = block->m_objectType == GameObjectType::Slope;
             if (slope || isBlockSource(block)) {

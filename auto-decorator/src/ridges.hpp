@@ -1,5 +1,8 @@
 #pragma once
 
+#include <cstdint>
+#include <iterator>
+#include <map>
 #include <span>
 
 namespace ridges {
@@ -23,6 +26,51 @@ namespace ridges {
     inline constexpr Profile low{61,53,27,pit1};
     inline constexpr Profile fringe[] = {{256,83,74,fringe1},{208,73,66,fringe2},
                                          {146,58,51,fringe3},{84,26,22,fringe4}};
+
+    inline constexpr bool isPit(int id) {
+        return id == 9 || id == 365 || id == 1715 || id == 1716;
+    }
+
+    // Adjacent selected cells share a native fringe. Keep breaks and isolated pits.
+    class Runs {
+        std::map<std::int64_t, std::int64_t> intervals;
+    public:
+        void add(std::int64_t cell) {
+            auto right = intervals.upper_bound(cell);
+            if (right != intervals.begin()) {
+                auto left = std::prev(right);
+                if (left->second >= cell) return;
+                if (left->second == cell - 1) {
+                    left->second = cell;
+                    if (right != intervals.end() && right->first == cell + 1) {
+                        left->second = right->second;
+                        intervals.erase(right);
+                    }
+                    return;
+                }
+            }
+            auto end = cell;
+            if (right != intervals.end() && right->first == cell + 1) {
+                end = right->second;
+                intervals.erase(right);
+            }
+            intervals.emplace(cell, end);
+        }
+
+        // Divide long runs evenly so the last cell doesn't get a miniature tail.
+        int spanStartingAt(std::int64_t cell) const {
+            auto it = intervals.upper_bound(cell);
+            if (it == intervals.begin()) return 0;
+            auto [start, end] = *std::prev(it);
+            if (cell > end) return 0;
+            auto length = end - start + 1;
+            auto chunks = (length + 5) / 6;
+            auto offset = cell - start;
+            auto chunk = offset * chunks / length;
+            auto boundary = [&](auto i) { return (i * length + chunks - 1) / chunks; };
+            return boundary(chunk) == offset ? static_cast<int>(boundary(chunk + 1) - offset) : 0;
+        }
+    };
 
     inline constexpr Profile const* forID(int id) {
         if (id >= 18 && id <= 21) return &fringe[id-18];

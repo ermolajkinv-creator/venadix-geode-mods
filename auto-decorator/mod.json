@@ -6,7 +6,7 @@
   },
   "id": "editortools.auto-decorator",
   "name": "Auto Decorator",
-  "version": "v1.22.4",
+  "version": "v1.23.0",
   "developer": "Editor Tools",
   "description": "Decorates blocks, slopes, spikes, spike strips, orbs, saws and portals with optional glow and pulse effects.",
   "settings": {
