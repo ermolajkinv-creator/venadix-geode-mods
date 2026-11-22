@@ -5,7 +5,7 @@
 #include <string_view>
 
 namespace styles {
-    enum class Style { Neon, Dark, Glacier, Magma, Stars, Synthwave, Copper, Classic, Inferno, Solar, Bloom, Prism, Mint, Lime, Depressed, Harbor, Canyon };
+    enum class Style { Neon, Dark, Glacier, Magma, Stars, Synthwave, Copper, Classic, Inferno, Solar, Bloom, Prism, Mint, Lime, Depressed, Harbor, Canyon, Foundry, Dusk, Noir };
 
     struct Theme {
         Style style;
@@ -67,7 +67,13 @@ namespace styles {
         Theme{Style::Harbor, "Rainy Harbor", 384, 391, .025f, .10f,
               "-171a0.325a-0.529a1a1", "-164a0.472a-0.718a1a1", "-176a0.235a-0.216a1a1", "33a0.534a-0.067a1a1", "177a0.258a-0.392a1a1"},
         Theme{Style::Canyon, "Red Canyon", 392, 399, .025f, .10f,
-              "14a0.612a-0.373a1a1", "9a0.548a-0.592a1a1", "24a0.546a-0.102a1a1", "35a0.380a-0.039a1a1", "19a0.577a-0.259a1a1"}
+              "14a0.612a-0.373a1a1", "9a0.548a-0.592a1a1", "24a0.546a-0.102a1a1", "35a0.380a-0.039a1a1", "19a0.577a-0.259a1a1"},
+        Theme{Style::Foundry, "Society Foundry", 568, 575, .025f, .10f,
+              "-136a0.16a-0.59a1a1","-132a0.21a-0.87a1a1","-142a0.12a-0.38a1a1","28a0.52a-0.07a1a1","-129a0.19a-0.67a1a1"},
+        Theme{Style::Dusk, "Society Dusk", 576, 583, .025f, .10f,
+              "-104a0.56a-0.55a1a1","-113a0.62a-0.89a1a1","-105a0.42a-0.18a1a1","-16a0.65a-0.10a1a1","-118a0.62a-0.65a1a1"},
+        Theme{Style::Noir, "Society Noir", 584, 591, .025f, .10f,
+              "-138a0.05a-0.66a1a1","-135a0.10a-0.96a1a1","-144a0.04a-0.18a1a1","-146a0.02a-0.05a1a1","-132a0.09a-0.76a1a1"}
     };
 
     inline constexpr Theme const& resolve(std::string_view name) {
@@ -83,7 +89,7 @@ namespace styles {
     };
     inline constexpr std::array minimalistic{Style::Bloom, Style::Prism, Style::Mint, Style::Lime, Style::Solar};
 
-    inline constexpr std::array realistic{Style::Depressed, Style::Harbor, Style::Canyon};
+    inline constexpr std::array realistic{Style::Depressed, Style::Harbor, Style::Canyon, Style::Foundry, Style::Dusk, Style::Noir};
 
     constexpr Tab tabFor(Style style) {
         for (auto item : realistic) if (item == style) return Tab::Realistic;

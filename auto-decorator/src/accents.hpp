@@ -15,7 +15,7 @@ namespace accents {
     inline EdgeFinish edgeFinish(styles::Theme const& t) {
         using enum styles::Style;
         switch (t.style) {
-            case Depressed: case Harbor: case Canyon: return {.10f,.02f,0,t.frame,t.glow};
+            case Depressed: case Harbor: case Canyon: case Foundry: case Dusk: case Noir: return {.10f,.02f,0,t.frame,t.glow};
             case Dark:      return {.135f,.041f,.024f,"0a0a-0.48a1a1",t.glow};
             case Classic:   return {.160f,.028f,0,t.secondary,t.accent};
             case Glacier:   return {.104f,.022f,0,t.secondary,t.accent};
@@ -45,6 +45,22 @@ namespace accents {
             line(x+w,y,x,y-h,.043f,tint); line(x,y-h,x-w,y,.043f,tint);
         };
         switch (t.style) {
+            case Foundry:
+                line(-.25f,-.11f,.25f,-.11f,.047f,t.secondary);
+                for(int i=-1;i<=1;++i)line(i*.13f-.048f,-.07f,i*.13f+.035f,.15f,.035f,t.glow);
+                if(focal)disc(.25f,.15f,.065f,t.accent);
+                break;
+            case Dusk:
+                line(-.24f,0,0,.20f,.046f,t.glow);
+                line(0,.20f,.24f,0,.046f,t.secondary);
+                line(.24f,0,0,-.20f,.040f,t.accent);
+                line(0,-.20f,-.24f,0,.042f,t.secondary);
+                break;
+            case Noir:
+                line(-.23f,.18f,-.23f,-.14f,.038f,t.accent);
+                line(-.23f,-.14f,.17f,-.14f,.036f,t.glow);
+                if(focal)line(.14f,.16f,.25f,.16f,.032f,t.secondary);
+                break;
             case Depressed:
                 line(-.30f,-.19f,-.30f,.20f,.045f,b);
                 line(-.30f,.20f,.18f,.20f,.038f,g);
@@ -227,6 +243,18 @@ namespace accents {
             line(-span,base,0,tip,weight,l);line(0,tip,span,base,weight,r);
         };
         switch (t.style) {
+            case Foundry:
+                line(-.21f,.18f,.21f,.18f,.048f,t.secondary);
+                line(-.11f,.23f,0,.49f,.046f,t.accent);
+                break;
+            case Dusk:
+                line(-.18f,.20f,0,.60f,.043f,t.glow);
+                line(0,.60f,.09f,.39f,.033f,t.accent);
+                break;
+            case Noir:
+                line(-s*.20f,.17f,0,.66f,.033f,t.accent);
+                line(s*.09f,.17f,s*.16f,.17f,.029f,t.glow);
+                break;
             case Depressed:
                 line(-s*.25f,.14f,0,.82f,.029f,t.glow);
                 line(-s*.12f,.40f,-s*.09f,.20f,.022f,t.accent);

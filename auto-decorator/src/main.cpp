@@ -407,7 +407,7 @@ namespace {
         if (slot != 0) {
             int const family = slot % 4;
             switch (theme.style) {
-                case Style::Depressed: case Style::Harbor: case Style::Canyon: return;
+                case Style::Depressed: case Style::Harbor: case Style::Canyon: case Style::Foundry: case Style::Dusk: case Style::Noir: return;
                 case Style::Synthwave:
                     if (family == 1) {
                         float peak = slot == 1 ? -.12f : .06f;
@@ -541,7 +541,7 @@ namespace {
             }
         }
         switch (theme.style) {
-            case Style::Depressed: case Style::Harbor: case Style::Canyon: return;
+            case Style::Depressed: case Style::Harbor: case Style::Canyon: case Style::Foundry: case Style::Dusk: case Style::Noir: return;
             case Style::Neon: {
                 float const cx = alternate ? -0.11f : 0.09f;
                 // An acid-coloured disc with a violet crescent and a diagonal highlight.
@@ -920,7 +920,7 @@ namespace {
         };
         float const apex = .46f + .045f*(variant%4);
         switch (theme.style) {
-            case Style::Depressed: case Style::Harbor: case Style::Canyon: return;
+            case Style::Depressed: case Style::Harbor: case Style::Canyon: case Style::Foundry: case Style::Dusk: case Style::Noir: return;
             case Style::Bloom: case Style::Prism: case Style::Mint: case Style::Lime: break;
             case Style::Inferno:
                 switch (variant / 2) {
@@ -1085,7 +1085,7 @@ namespace {
                     };
                     float const tip = .16f + .035f * (variant % 4);
                     switch (theme.style) {
-                        case Style::Depressed: case Style::Harbor: case Style::Canyon: return;
+                        case Style::Depressed: case Style::Harbor: case Style::Canyon: case Style::Foundry: case Style::Dusk: case Style::Noir: return;
                         case Style::Bloom: case Style::Prism: case Style::Mint: case Style::Lime: break;
                         case Style::Inferno:
                             if (variant < 3) {
@@ -1890,7 +1890,7 @@ namespace {
 
     struct LandscapeCanvas {
         DetailBrush& brush;
-        CCSize triangle,halo;
+        CCSize triangle,halo,washSize;
         relief::Polygon const& outline;
         float left, bottom, width, height;
 
@@ -1944,6 +1944,12 @@ namespace {
             if (inside({p.x-r,p.y-r})&&inside({p.x+r,p.y-r})&&inside({p.x-r,p.y+r})&&inside({p.x+r,p.y+r}))
                 brush.dot({p.x,p.y},size,color,layer);
         }
+        // Keep the soft edge of a native gradient inside the source silhouette.
+        void wash(float x,float y,float u,float v,std::string_view tint,int layer,bool top=false) {
+            auto a=at(x,y), b=at(u,v);
+            if (inside(a)&&inside({b.x,a.y})&&inside(b)&&inside({a.x,b.y}))
+                brush.sprite(glowID,washSize,{(a.x+b.x)*.5f,(a.y+b.y)*.5f},b.x-a.x,b.y-a.y,top?180.f:0.f,tint,layer);
+        }
         void bloom(float x,float y,float diameter,std::string_view color,int layer) {
             auto p=at(x,y);
             float size=diameter*std::min(width,height),r=size*.5f;
@@ -1953,7 +1959,7 @@ namespace {
 
     };
 
-    void landscape(DetailBrush brush,Slope g,bool ramp,bool spike,classic::Edges const& perimeter,CCSize triangle,CCSize halo) {
+    void landscape(DetailBrush brush,Slope g,bool ramp,bool spike,classic::Edges const& perimeter,CCSize triangle,LightSprites const& light) {
         if (std::min(g.width,g.height)<.05f) return;
         auto const& t=brush.theme;
         brush.baseOrder=t.frameOrder;
@@ -1972,7 +1978,7 @@ namespace {
             x0=std::min(x0,p.x); x1=std::max(x1,p.x);
             y0=std::min(y0,p.y); y1=std::max(y1,p.y);
         }
-        LandscapeCanvas whole{brush,triangle,halo,outline,x0,y0,x1-x0,y1-y0};
+        LandscapeCanvas whole{brush,triangle,light.halo,light.strip,outline,x0,y0,x1-x0,y1-y0};
         float unit=std::min(whole.width,whole.height);
         bool top=false,base=false;
         for(size_t i=0;i<outline.size();++i) {
@@ -2015,7 +2021,7 @@ namespace {
             float twiceArea=0;
             for (size_t k=2;k<mask.size();++k) twiceArea+=relief::cross(mask[0],mask[k-1],mask[k]);
             if (twiceArea<.0003f) continue;
-            LandscapeCanvas c{brush,triangle,halo,mask,left,bottom,w,h};
+            LandscapeCanvas c{brush,triangle,light.halo,light.strip,mask,left,bottom,w,h};
             scenery::Site site{int64_t(std::floor((brush.saved.x+left+w*.5f)/w+.0001f)),
                                int64_t(std::floor((brush.saved.y+bottom+h*.5f)/h+.0001f))};
             bool open=top && j==ny-1;
@@ -2023,6 +2029,9 @@ namespace {
                 case Style::Depressed: scenery::winter(c,site,open,base && j==0,t); break;
                 case Style::Harbor: scenery::harbor(c,site,open,t); break;
                 case Style::Canyon: scenery::sandstone(c,site,open,t); break;
+                case Style::Foundry: scenery::foundry(c,site,open,t); break;
+                case Style::Dusk: scenery::dusk(c,site,t); break;
+                case Style::Noir: scenery::noir(c,site,t); break;
                 default: break;
             }
         }
@@ -2371,7 +2380,7 @@ namespace {
             }
             if (theme.realistic()) {
                 if (onDecorationLayer && object->m_zOrder>=frameOrder && object->m_zOrder<=frameOrder+7 &&
-                    (object->m_objectID==panelID || object->m_objectID==circleID || object->m_objectID==slopePanelID || object->m_objectID==haloID))
+                    (object->m_objectID==panelID || object->m_objectID==circleID || object->m_objectID==slopePanelID || object->m_objectID==haloID || object->m_objectID==glowID))
                     facets.index(object,Membership(object).signature());
                 return;
             }
@@ -2460,7 +2469,7 @@ namespace {
                 Membership groups(block);
                 auto ids=groups.serialize();
                 DetailBrush brush{motif,block,position,theme,facets,panelWidth,circleWidth,frameOrder,ids,groups.signature()};
-                landscape(brush,geometry,slope,spike,perimeter,triangleSize,lightSprites.halo);
+                landscape(brush,geometry,slope,spike,perimeter,triangleSize,lightSprites);
                 return batches.append(motif);
             }
             finishes.hasPanel = hasPanels;

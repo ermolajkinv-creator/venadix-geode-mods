@@ -25,6 +25,7 @@ namespace relief {
     inline Stone material(styles::Style style) {
         using enum styles::Style;
         switch (style) {
+            case Foundry: case Dusk: case Noir: return {styles::themes[int(style)].face,styles::themes[int(style)].secondary,styles::themes[int(style)].glow,.55f};
             case Depressed: return {"-145a0.38a-0.78a1a1","-147a0.28a-0.56a1a1","-152a0.14a-0.36a1a1",.55f};
             case Harbor:   return {"-163a0.49a-0.78a1a1","-180a0.35a-0.49a1a1","34a0.53a-0.31a1a1",.60f};
             case Canyon:   return {"13a0.61a-0.64a1a1","19a0.59a-0.29a1a1","32a0.48a-0.17a1a1",.72f};
@@ -211,7 +212,7 @@ namespace relief {
             draw({{x-rx,y},{x,y-ry},{x+rx,y},{x,y+ry}},tint);
         };
         switch (theme.style) {
-            case styles::Style::Depressed: case styles::Style::Harbor: case styles::Style::Canyon: return;
+            case styles::Style::Depressed: case styles::Style::Harbor: case styles::Style::Canyon: case styles::Style::Foundry: case styles::Style::Dusk: case styles::Style::Noir: return;
             case Dark:
                 ribbon(-.13f,.11f,stone.body);
                 ribbon(-.13f,-.104f,stone.plane);
@@ -355,7 +356,7 @@ namespace relief {
             paint(std::move(points),tint);
         };
         switch (theme.style) {
-            case styles::Style::Depressed: case styles::Style::Harbor: case styles::Style::Canyon: return;
+            case styles::Style::Depressed: case styles::Style::Harbor: case styles::Style::Canyon: case styles::Style::Foundry: case styles::Style::Dusk: case styles::Style::Noir: return;
             case Bloom: {
                 // Mauve mountains share endpoints across a run of adjacent blocks.
                 constexpr float peaks[]{.12f,.73f,.25f,.41f,.88f,.17f,.35f};
