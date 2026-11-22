@@ -47,8 +47,8 @@ namespace {
                 {1,2,0}, {5,0,0}, "c7cb601f89d397951c87faa2b9935293d24a23146d94b273864246d053ffb50b", true, {111,205,246}},
         Package{"venadix.nine-circles", "Nine Circles", "Outline and glow with editable edge opacity",
                 {1,8,0}, {5,0,0}, "b73bea1eb4160e8d0d3ad7ed788dff0b1f6e23a79588f98f766f15624de87339", true, {255,174,66}},
-        Package{"venadix.background-maker", "Background Maker", "18 x 10 backgrounds that track player X",
-                {1,3,1}, {5,0,0}, "6a8d6328585d983196940863bfd1c8aa14b0795a80c1643d69cbc709cb69c8d9", true, {139,211,225}}
+        Package{"venadix.background-maker", "Background Maker", "Timed player X lock and six backgrounds",
+                {1,4,0}, {5,0,0}, "c37b75821419d3cc9586adb74820cc48031e1199c101130047a752422ae60df5", true, {139,211,225}}
     };
     constexpr size_t count = packages.size();
     constexpr std::array<size_t, 8> catalogPackages{0, 1, 3, 4, 5, 6, 7, 8};

@@ -18,26 +18,30 @@ struct Field {
 };
 
 inline Field fieldFor(std::optional<Bounds> selection) {
-    if(!selection)return {{0,0},0,std::nullopt};
+    if(!selection)return {{-panelWidth*.5f,0},0,std::nullopt};
     auto b=*selection;
-    float left=std::max(0.f,(b.left+b.right-panelWidth)*.5f);
-    float entry=std::max(0.f,std::min(b.left,left));
+    float entry=std::max(0.f,b.left);
     float bottom=std::max(0.f,(b.bottom+b.top-panelHeight)*.5f);
-    return {{entry,bottom},entry,std::max(entry+panelWidth,b.right)};
+    return {{entry-panelWidth*.5f,bottom},entry,std::max(entry+panelWidth,b.right)};
 }
 
 inline std::vector<Piece> panelArt(Theme theme,Palette palette,uint32_t seed,bool pulses) {
     return Scene(theme,palette,seed,panelWidth/480.f,panelHeight/240.f).generate(1,pulses);
 }
 
-struct FollowGroups {
-    int art,center,loop,relay;
-    std::string memberships(bool sky) const {
-        std::string ids=std::to_string(art);
-        if(sky)ids+="."+std::to_string(center);
-        return ids;
-    }
-};
+// Store hundredths so the slider label and the serialized GD duration agree.
+inline constexpr int defaultMoveTime=50, maxMoveTime=12000;
+
+inline int sliderTime(float value) {
+    value=std::clamp(value,0.f,1.f);
+    if(value<=.5f)return 5*int(std::lround(value*200));
+    return 500+100*int(std::lround((value-.5f)*230));
+}
+
+inline float sliderPosition(int time) {
+    time=std::clamp(time,0,maxMoveTime);
+    return time<=500 ? time/1000.f : .5f+(time-500)/23000.f;
+}
 
 inline std::string controlRecord(int id,float x,float y,int layer,int target,std::string const& properties) {
     std::ostringstream out;
@@ -47,32 +51,24 @@ inline std::string controlRecord(int id,float x,float y,int layer,int target,std
     return out.str();
 }
 
-// The sky sprite is centered in the panel. A native target-mode Move samples
-// P1's X directly on each pass, including after reversals or teleports.
-inline std::vector<std::string> trackingRecords(float entry,float y,FollowGroups groups,int layer) {
-    auto spawn=[](int group){return ",62,1,87,1,57,"+std::to_string(group);};
-    return {
-        controlRecord(901,entry,y+24,layer,groups.art,",10,0,100,1,101,1,138,1,395,"+
-                      std::to_string(groups.center)+",544,1"+spawn(groups.loop)),
-        controlRecord(1268,entry,y+36,layer,groups.relay,",63,0.01"+spawn(groups.loop)),
-        controlRecord(1268,entry,y+48,layer,groups.loop,",63,0"+spawn(groups.relay))
-    };
+// Lock X copies player displacement. Place the panel center on the activation X.
+inline std::string playerMove(Field field,int art,int layer,int time) {
+    time=std::clamp(time,0,maxMoveTime);
+    std::ostringstream props;
+    props.imbue(std::locale::classic());
+    props<<",58,1,143,1,29,0,30,0,10,"<<std::fixed<<std::setprecision(2)<<time/100.;
+    return controlRecord(901,field.entry,field.origin.y+panelHeight*.5f,layer,art,props.str());
 }
 
-inline std::vector<std::string> followRecords(Field field,FollowGroups groups,int layer) {
-    float y=std::max(0.f,field.origin.y-60);
-    auto records=trackingRecords(field.entry,y,groups,layer);
-    auto add=[&](int id,float x,float dy,int target,std::string const& properties) {
-        records.push_back(controlRecord(id,x,y+dy,layer,target,properties));
-    };
+inline std::vector<std::string> followRecords(Field field,int art,int layer,int time) {
+    std::vector<std::string> records;
     if(field.exit) {
-        add(1007,-30,0,groups.art,",10,0,35,0");
-        add(1007,field.entry,0,groups.art,",10,0,35,1");
-        add(1007,*field.exit,0,groups.art,",10,0,35,0");
-        add(1049,*field.exit,12,groups.loop,",56,0");
-        add(1616,*field.exit,24,groups.loop,"");
+        float y=std::max(0.f,field.origin.y-60);
+        records.push_back(controlRecord(1007,-30,y,layer,art,",10,0,35,0"));
+        records.push_back(controlRecord(1007,field.entry,y,layer,art,",10,0,35,1"));
+        records.push_back(controlRecord(1007,*field.exit,y,layer,art,",10,0,35,0"));
     }
-    add(1268,field.entry,12,groups.loop,",63,0");
+    records.push_back(playerMove(field,art,layer,time));
     return records;
 }
 }

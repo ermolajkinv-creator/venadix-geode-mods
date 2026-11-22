@@ -15,33 +15,35 @@ void checkFootprint(Piece const& p,float width,float height) {
 
 int main() {
     auto level=fieldFor(std::nullopt);
-    assert(level.origin.x==0 && level.origin.y==0 && level.entry==0 && !level.exit);
+    assert(level.origin.x+panelWidth*.5f==0 && level.origin.y==0 && level.entry==0 && !level.exit);
     auto small=fieldFor(Bounds{900,10,930,40});
     auto wide=fieldFor(Bounds{900,90,99900,810});
-    assert(small.entry<=900 && *small.exit>=930 && *small.exit-small.entry==540);
+    assert(small.entry==900 && *small.exit>=930 && *small.exit-small.entry==540);
     assert(wide.entry==900 && wide.exit==99900);
-    FollowGroups follow{12,13,14,15};
-    assert(follow.memberships(true)=="12.13" && follow.memberships(false)=="12");
-    auto fullFollow=followRecords(level,follow,7);
-    assert(fullFollow.size()==4);
-    auto const& sample=fullFollow[0];
-    assert(sample.starts_with("1,901,") && sample.find(",51,12,10,0,100,1,101,1,138,1,395,13,")!=sample.npos);
-    assert(sample.ends_with(",62,1,87,1,57,14;"));
-    assert(fullFollow[1].ends_with(",51,15,63,0.01,62,1,87,1,57,14;"));
-    assert(fullFollow[2].ends_with(",51,14,63,0,62,1,87,1,57,15;"));
-    assert(fullFollow[3].starts_with("1,1268,2,0.") && fullFollow[3].ends_with(",51,14,63,0;"));
-    for(auto const& record:fullFollow) {
-        assert(record.find(",59,1")==record.npos && record.find(",29,")==record.npos);
+    assert(defaultMoveTime==50 && sliderTime(0)==0 && sliderTime(1)==maxMoveTime);
+    int previousTime=-1;
+    for(int step=0;step<=10000;++step) {
+        int time=sliderTime(step/10000.f);
+        assert(time>=previousTime && time==sliderTime(sliderPosition(time)));
+        previousTime=time;
     }
-    auto partFollow=followRecords(wide,follow,7);
-    assert(partFollow.size()==9 && partFollow[5].starts_with("1,1007,2,99900."));
-    assert(partFollow[5].ends_with(",51,12,10,0,35,0;"));
-    assert(partFollow[6].ends_with(",51,14,56,0;") && partFollow[7].starts_with("1,1616,"));
-    assert(partFollow[7].ends_with(",51,14;"));
-    auto upgrade=trackingRecords(wide.entry,std::max(0.f,wide.origin.y-60),follow,7);
-    assert(std::equal(upgrade.begin(),upgrade.end(),partFollow.begin()));
-    assert(level.origin.y==0 && small.origin.y==0 && wide.origin.y>=0);
-
+    assert(sliderTime(sliderPosition(defaultMoveTime))==defaultMoveTime);
+    for(auto field:{level,small,wide}) {
+        assert(field.origin.x+panelWidth*.5f==field.entry && field.origin.y>=0);
+        auto controls=followRecords(field,12,7,defaultMoveTime);
+        assert(controls.size()==(field.exit?4u:1u));
+        auto at=controls.back();
+        assert(at==controlRecord(901,field.entry,field.origin.y+150,7,12,",58,1,143,1,29,0,30,0,10,0.50"));
+        assert(playerMove(field,12,7,0).ends_with(",10,0.00;"));
+        assert(playerMove(field,12,7,1234).ends_with(",10,12.34;"));
+        assert(playerMove(field,12,7,maxMoveTime).ends_with(",10,120.00;"));
+        if(field.exit) {
+            float y=std::max(0.f,field.origin.y-60);
+            assert(controls[0]==controlRecord(1007,-30,y,7,12,",10,0,35,0"));
+            assert(controls[1]==controlRecord(1007,field.entry,y,7,12,",10,0,35,1"));
+            assert(controls[2]==controlRecord(1007,*field.exit,y,7,12,",10,0,35,0"));
+        }
+    }
     for(Theme t:{Theme::Alpine,Theme::City,Theme::Orbit,Theme::Inferno,Theme::Aurora,Theme::Abyss}) {
         auto palette=palettes[int(t)];
         for(unsigned seed:{0u,1u,23u,41u,999999u}) {
