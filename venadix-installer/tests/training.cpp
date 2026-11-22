@@ -58,6 +58,20 @@ void levelList() {
         assert(hub::hit(2,0,height,count)==-1 && hub::hit(2,height+1,height,count)==-1);
         if (count%2) assert(hub::hit(171,height-(count/2+.5f)*27,height,count)==-1);
     }
+    for (int i=0;i<7;++i) {
+        assert(hub::hit(158,195-(i+.5f)*27,195,7,1)==i);
+        assert(hub::hit(172,195-(i+.5f)*27,195,7,1)==-1);
+    }
+    for (auto [w,h]:{std::pair{355.f,320.f},{320.f,355.f},{568.f,320.f},{480.f,270.f},{734.f,320.f}}) {
+        auto s=hub::panelFit(w,h);
+        assert(s>0 && s<=1);
+        float left=(w-s*hub::panelWidth)/2,top=(h-s*hub::panelHeight)/2;
+        assert(left>=3.99f && top>=5.99f && (left>=33.99f || top>=33.99f));
+        for (int col=0;col<2;++col) {
+            float cell=17+109+170*col;
+            assert(cell>118 && cell+170<hub::panelWidth-10);
+        }
+    }
     auto search=[&](std::string_view q) {return hub::tools(hub::Page::Search,hub::Config::Menu,q,favourites);};
     assert(search("rEspAWn").size()>=1);
     assert(search("СвОя НаДпИсЬ")==std::vector{customLabel});

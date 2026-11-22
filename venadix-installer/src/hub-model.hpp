@@ -57,9 +57,15 @@ inline std::vector<Tool> tools(Page p,Config config,std::string_view query,std::
     }
     return result;
 }
-inline int hit(float x,float y,float height,int count) {
-    if (!(x>=0 && x<340 && y>0 && y<=height)) return -1;
-    int i=2*int((height-y)/27)+int(x/170);
+inline constexpr float panelWidth=482,panelHeight=282;
+inline float panelFit(float width,float height) {
+    // At least one edge has room for the screen-anchored back arrow.
+    float arrowRoom=std::max((width-68)/panelWidth,(height-68)/panelHeight);
+    return std::min({1.f,(width-8)/panelWidth,(height-12)/panelHeight,arrowRoom});
+}
+inline int hit(float x,float y,float height,int count,int columns=2) {
+    if (!(x>=0 && x<170*columns && y>0 && y<=height)) return -1;
+    int i=columns*int((height-y)/27)+int(x/170);
     return i<count ? i : -1;
 }
 }

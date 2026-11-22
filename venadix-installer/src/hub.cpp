@@ -1,5 +1,6 @@
 #include "panel.hpp"
-#include "hub-model.hpp"
+#include "hub-skin.hpp"
+#include "hub-help.hpp"
 #include "suite.hpp"
 #include <Geode/ui/ColorPickPopup.hpp>
 #include <Geode/ui/Popup.hpp>
@@ -44,9 +45,55 @@ CCLayerColor* buttonFace(ccColor4B color,float width,float height) {
 
 bool tintTool(Tool t) { return (t>=primary && t<=dashColor) || t==ghostColor; }
 int channel(Tool t) { return t==ghostColor ? 6 : int(t-primary); }
+bool adjustable(Tool t) { return t==respawn || t==autoClick || t==waveSize || t==pitchShift || tintTool(t); }
+std::string valueOf(Tool t) {
+    auto& o=options();
+    if (t==respawn) return fmt::format("{}s",delays[o.delay]);
+    if (t==pitchShift) return fmt::format("{:+} st",(o.semitones-3)*2);
+    if (t==waveSize) return fmt::format("{:.2f}x",.5+.25*o.waveWidth);
+    if (t==autoClick) return fmt::format("{} CPS",clickRates[o.clickRate]);
+    return {};
+}
+CCMenuItemSpriteExtra* menuItem(CCMenu* menu,CCNode* face,float x,float y,std::function<void()> cb) {
+    auto* item=CCMenuItemExt::createSpriteExtra(face,[cb=std::move(cb)](auto*){cb();});
+    item->setPosition({x,y}); menu->addChild(item);
+    return item;
+}
+CCNode* checkmark(bool on,float width) {
+    auto* box=CCSprite::createWithSpriteFrameName(on ? "GJ_checkOn_001.png" : "GJ_checkOff_001.png");
+    box->setScale(width/box->getContentWidth()); return box;
+}
+class ToolCard final : public Popup {
+    bool setup(Tool t,std::function<void(bool)> callback) {
+        if (!Popup::init(252,132,"GJ_square01.png")) return false;
+        auto& o=options();
+        placeText(m_mainLayer,o.russian?ru[t]:entries[t].title,126,112,18,208);
+        auto const& help=helpText[t];
+        auto* body=CCLabelTTF::create(o.russian?help.ru:help.en,"Arial",12,{218,0},kCCTextAlignmentCenter);
+        body->setPosition({126,77}); m_mainLayer->addChild(body);
+        auto action=[&](std::string text,float x,float width,bool change){
+            auto* face=skin::face(width,24,false);
+            placeText(face,text,width/2,12,12,width-8);
+            menuItem(m_buttonMenu,face,x,31,[this,callback,change]{
+                queueInMainThread([callback,change]{callback(change);}); onClose(nullptr);
+            });
+        };
+        bool custom=adjustable(t);
+        action(o.fav[t]?tr("Remove favourite","Убрать из избранного"):tr("Add favourite","В избранное"),custom?70:126,112,false);
+        if (custom) action(tintTool(t)?tr("Pick colour","Выбрать цвет"):std::string(tr("Change","Изменить"))+"  "+valueOf(t),184,105,true);
+        return true;
+    }
+public:
+    static void open(Tool t,std::function<void(bool)> callback) {
+        auto* card=new ToolCard;
+        if (!card->setup(t,std::move(callback))) { delete card; return; }
+        card->autorelease(); card->show(); cocos::handleTouchPriority(card);
+    }
+};
+
 class Grid final : public ScrollLayer {
 public:
-    enum Action { Toggle,Star,Adjust };
+    enum Action { Toggle,Details,Star,Adjust };
     using Callback=std::function<void(Tool,Action)>;
 private:
     std::vector<Tool> items;
@@ -55,11 +102,12 @@ private:
     int finger=-1;
     bool moved=false;
     bool secondPalette=false;
+    int columns;
     float fullHeight;
-    Grid(float h,std::vector<Tool> values,Callback cb,bool second)
-      : ScrollLayer({0,0,340,h},true,true),items(std::move(values)),callback(std::move(cb)),secondPalette(second),fullHeight(std::max(h,27.f*((items.size()+1)/2))) {}
+    Grid(float h,std::vector<Tool> values,Callback cb,bool second,int cols)
+      : ScrollLayer({0,0,170.f*cols,h},true,true),items(std::move(values)),callback(std::move(cb)),
+        secondPalette(second),columns(cols),fullHeight(std::max(h,27.f*((items.size()+cols-1)/cols))) {}
     bool inside(CCPoint world) { return CCRect{{0,0},getContentSize()}.containsPoint(convertToNodeSpace(world)); }
-    static bool adjustable(Tool t) { return t==respawn || t==autoClick || t==waveSize || t==pitchShift || tintTool(t); }
     bool ccTouchBegan(CCTouch* t,CCEvent* e) override {
         if (finger!=-1 || !inside(t->getLocation()) || !ScrollLayer::ccTouchBegan(t,e)) return false;
         finger=t->getID(); down=t->getLocation(); moved=false; return true;
@@ -78,40 +126,47 @@ private:
         auto world=t->getLocation(), local=m_contentLayer->convertToNodeSpace(world);
         ScrollLayer::ccTouchEnded(t,e);
         if (moved || down.getDistance(world)>4 || !inside(world)) return;
-        auto i=hit(local.x,local.y,fullHeight,int(items.size()));
+        auto i=hit(local.x,local.y,fullHeight,int(items.size()),columns);
         if (i<0) return;
         Tool tool=items[i]; auto x=std::fmod(local.x,170.f);
-        callback(tool,x>=150 ? Star : adjustable(tool) && x>=116 ? Adjust : Toggle);
+        if (x>=148) callback(tool,Details);
+        else if (tintTool(tool) && x>=129) callback(tool,Adjust);
+        else callback(tool,Toggle);
     }
     void populate() {
-        m_contentLayer->setContentSize({340,fullHeight});
+        m_contentLayer->setContentSize({170.f*columns,fullHeight});
         for (size_t i=0;i<items.size();++i) {
             auto t=items[i]; auto& o=options();
-            auto* row=CCLayerColor::create(i/2%2 ? ccc4(44,38,48,237) : ccc4(34,30,39,235),169,26);
-            row->setAnchorPoint({0,0}); // ScrollLayer culls rows using their anchor.
-            row->setPosition({float(i%2)*170,fullHeight-float(i/2+1)*27}); m_contentLayer->addChild(row);
-            auto* box=CCSprite::createWithSpriteFrameName(o.checked(t) ? "GJ_checkOn_001.png" : "GJ_checkOff_001.png");
-            box->setScale(18.f/box->getContentWidth()); box->setPosition({12,13}); row->addChild(box);
-            placeText(row,o.russian ? ru[t] : entries[t].title,24,13,11,adjustable(t)?89:123,true);
-            if (t==respawn || t==autoClick || t==waveSize || t==pitchShift) {
-                std::string v=t==respawn ? fmt::format("{}s+",delays[o.delay]) : t==pitchShift ? fmt::format("{:+} st",(o.semitones-3)*2) : t==waveSize ? fmt::format("{:.2g}x+",.5+.25*o.waveWidth) : fmt::format("{}+",clickRates[o.clickRate]);
-                placeText(row,v,133,13,10,32,false,{255,210,110});
-            } else if (tintTool(t)) {
+            auto* row=CCNode::create(); row->setContentSize({170,27});
+            row->setAnchorPoint({0,0});
+            row->setPosition({float(i%columns)*170,fullHeight-float(i/columns+1)*27}); m_contentLayer->addChild(row);
+            auto* box=checkmark(o.checked(t),23);
+            box->setPosition({14,13.5f}); row->addChild(box);
+            auto color=skin::assist(t)?ccc3(255,103,112):ccc3(246,242,248);
+            bool tint=tintTool(t);
+            placeText(row,o.russian ? ru[t] : entries[t].title,29,13.5f,15,tint?98:117,true,color);
+            if (tint) {
                 auto c=suite::rgb((secondPalette?o.secondColors:o.colors)[channel(t)]);
-                auto* swatch=CCLayerColor::create({c.r,c.g,c.b,255},24,13);
-                swatch->setPosition({120,6}); row->addChild(swatch);
+                auto* swatch=CCLayerColor::create({c.r,c.g,c.b,255},14,14);
+                swatch->setPosition({131,6.5f}); row->addChild(swatch);
             }
-            auto* star=CCSprite::createWithSpriteFrameName("GJ_starsIcon_001.png");
-            if (star) {
-                star->setScale(10.f/star->getContentWidth()); star->setPosition({159,13});
-                star->setOpacity(o.fav[t]?255:65); row->addChild(star);
-            } else placeText(row,"*",159,13,14,17,false,o.fav[t]?ccc3(255,218,99):ccc3(115,107,123));
+            if (adjustable(t)) {
+                auto* plus=CCDrawNode::create(); row->addChild(plus); plus->setPosition({151,5});
+                skin::plate(plus,0,0,17,17,2,0x0b100c);
+                skin::plate(plus,1,1,15,15,1.6f,0xdce2d1);
+                skin::plate(plus,2,2,13,13,1.4f,0x54b72a);
+                plus->drawSegment({4.5f,8.5f},{12.5f,8.5f},1.4f,skin::ink(0xffffff));
+                plus->drawSegment({8.5f,4.5f},{8.5f,12.5f},1.4f,skin::ink(0xffffff));
+            } else {
+                auto* info=CCSprite::createWithSpriteFrameName("GJ_infoIcon_001.png");
+                info->setScale(12.f/info->getContentWidth()); info->setPosition({159,14}); row->addChild(info);
+            }
         }
         scrollToTop();
     }
 public:
-    static Grid* create(float height,std::vector<Tool> values,Callback callback,bool second) {
-        auto* g=new Grid(height,std::move(values),std::move(callback),second); g->populate(); g->autorelease(); return g;
+    static Grid* create(float height,std::vector<Tool> values,Callback callback,bool second,int columns) {
+        auto* g=new Grid(height,std::move(values),std::move(callback),second,columns); g->populate(); g->autorelease(); return g;
     }
     float scrollY() const { return m_contentLayer->getPositionY(); }
     void restore(float pos) { m_contentLayer->setPositionY(std::clamp(pos,getContentHeight()-fullHeight,0.f)); }
@@ -125,37 +180,44 @@ class Hub final : public Popup {
     Grid* grid=nullptr;
     Scrollbar* bar=nullptr;
     CCNode* empty=nullptr;
-    bool secondPalette=false,editingLabels=false,picking=false;
-    int metricIndex=0;
+    bool secondPalette=false,editingLabels=true,picking=false;
+    int labelPage=0;
     async::TaskHolder<file::PickResult> picker;
     std::string query;
-    float gridY=0, gridH=0, panelScale=1;
+    float gridX=109,gridY=0,gridH=0,panelScale=1;
+    int gridColumns=2;
+    CCMenu* backMenu=nullptr;
+    CCNode* version=nullptr;
     CCSize viewport{};
     Slider* scaleControl=nullptr;
     Slider* speedControl=nullptr;
     TextInput* speedInput=nullptr;
     void update(float) override {
         auto size=CCDirector::get()->getWinSize();
+        if (size.width<=0 || size.height<=0) return;
         bool resized=size.width!=viewport.width || size.height!=viewport.height;
         if (resized) {
             viewport=size;
             m_mainLayer->stopAllActions();
             m_mainLayer->setPosition(size/2);
             setContentSize(size);
+            backMenu->setPosition({19,size.height-19});
+            version->setPosition({size.width-5,4});
             if (backdrop) updateBlur();
         } else if (scaleControl && scaleControl->getThumb()->isSelected()) return;
-        auto fit=std::min({1.f,(size.width-18)/m_size.width,(size.height-14)/m_size.height})*options().uiScale;
+        auto fit=panelFit(size.width,size.height)*options().uiScale;
         if (resized || std::abs(panelScale-fit)>.001f) { panelScale=fit; m_mainLayer->setScale(fit); }
     }
     void chip(CCMenu* target,std::string const& text,float x,float y,float w,float h,std::function<void()> cb,bool selected=false,bool enabled=true) {
-        auto c=suite::rgb(options().theme);
-        auto* tile=buttonFace(selected?ccc4(c.r+int((255-c.r)*.20),c.g+int((255-c.g)*.20),c.b+int((255-c.b)*.20),255):ccc4(28,25,34,244),w,h);
-        if (selected) {
-            auto* stripe=CCLayerColor::create({255,207,107,255},2,h); tile->addChild(stripe);
-        }
-        placeText(tile,text,w/2,h/2,h>=24?13:11,w-6,false,enabled ? ccc3(250,245,250):ccc3(130,126,135));
-        auto* item=CCMenuItemExt::createSpriteExtra(tile,[cb=std::move(cb)](CCMenuItemSpriteExtra*){cb();});
-        item->setPosition({x,y}); item->setEnabled(enabled); target->addChild(item);
+        auto* tile=skin::face(w,h,selected);
+        placeText(tile,text,w/2,h/2,h>=23?14:12,w-8,false,enabled ? ccc3(250,245,250):ccc3(135,128,141));
+        menuItem(target,tile,x,y,std::move(cb))->setEnabled(enabled);
+    }
+    void checkAction(std::string const& name,float x,float y,float w,bool on,std::function<void()> callback,bool assisted=false) {
+        auto* area=CCNode::create(); area->setContentSize({w,25});
+        auto* box=checkmark(on,22); box->setPosition({13,12.5f}); area->addChild(box);
+        placeText(area,name,28,12.5f,15,w-31,true,assisted?ccc3(255,103,112):ccc3(246,242,248));
+        menuItem(menu,area,x+w/2,y,std::move(callback));
     }
     void action(char const* en,char const* ru,float x,float y,float w,std::function<void()> cb,bool selected=false,bool enabled=true) {
         chip(menu,tr(en,ru),x,y,w,23,std::move(cb),selected,enabled);
@@ -174,6 +236,12 @@ class Hub final : public Popup {
     }
     void edit(Tool t,Grid::Action a) {
         auto& o=options();
+        if (a==Grid::Details) {
+            ToolCard::open(t,[weak=WeakRef<Hub>(this),t](bool change){
+                if (auto self=weak.lock();self && self->isRunning()) self->edit(t,change?Grid::Adjust:Grid::Star);
+            });
+            return;
+        }
         if (a==Grid::Star) o.star(t);
         else if (a==Grid::Adjust && tintTool(t)) {
             int i=channel(t); bool second=page==Page::Icons && secondPalette && o.iconMode==2;
@@ -195,6 +263,7 @@ class Hub final : public Popup {
         queueInMainThread([weak=WeakRef<Hub>(this),t]{
             if (auto self=weak.lock(); self && self->isRunning()) {
                 if (t==enableFaves || t==enableSearch || t==enableShortcuts) self->build();
+                else if (self->page==Page::Icons) self->build();
                 else self->fill(true);
             }
         });
@@ -207,19 +276,21 @@ class Hub final : public Popup {
         auto items=tools(page,config,query,options().fav);
         if (items.empty()) {
             if (page!=Page::Search && page!=Page::Favourites) return;
-            auto message=page==Page::Favourites ? tr("Tap a star beside a tool.","Нажми звезду рядом с функцией.") : tr("No matches","Ничего не найдено");
+            auto message=page==Page::Favourites ? tr("Open a tool’s info and choose Add favourite.","Открой описание функции и нажми «В избранное».") : tr("No matches","Ничего не найдено");
             empty=caption(message,14,316); empty->setPosition({279,133}); section->addChild(empty); return;
         }
-        bool scroll=27*((items.size()+1)/2)>gridH;
-        grid=Grid::create(gridH,std::move(items),[this](Tool t,Grid::Action a){edit(t,a);},page==Page::Icons && secondPalette && options().iconMode==2);
-        grid->setPosition({109,gridY}); section->addChild(grid);
+        bool scroll=27*((items.size()+gridColumns-1)/gridColumns)>gridH;
+        grid=Grid::create(gridH,std::move(items),[this](Tool t,Grid::Action a){edit(t,a);},page==Page::Icons && secondPalette && options().iconMode==2,gridColumns);
+        grid->setPosition({gridX,gridY}); section->addChild(grid);
         if (keep) grid->restore(old);
         if (scroll) {
-            bar=Scrollbar::create(grid); bar->setPosition({455,gridY+gridH/2}); section->addChild(bar);
+            bar=Scrollbar::create(grid); bar->setPosition({gridX+170.f*gridColumns+3,gridY+gridH/2}); section->addChild(bar);
         }
         cocos::handleTouchPriority(this);
     }
-    void showGrid(float y,float height) { gridY=y; gridH=height; fill(); }
+    void showGrid(float y,float height,int columns=2,float x=109) {
+        gridY=y; gridH=height; gridColumns=columns; gridX=x; fill();
+    }
     void nav(Page p) { page=p; rebuildLater(); }
     void sidebar() {
         auto& o=options(); std::vector<Page> visible;
@@ -230,16 +301,25 @@ class Hub final : public Popup {
             visible.push_back(p);
         }
         if (std::find(visible.begin(),visible.end(),page)==visible.end()) page=Page::Config;
-        float y=238;
+        // Keep Search and Favourites at the foot of the rail, even if optional tabs are hidden.
+        float y=261;
+        int pinned=std::count_if(visible.begin(),visible.end(),[](Page p){return p==Page::Search || p==Page::Favourites;});
         for (auto p:visible) {
-            chip(menu,(o.russian?pagesRu:pages)[int(p)],56,y,91,18,[this,p]{nav(p);},p==page);
-            y-=19.6f;
+            bool footer=p==Page::Search || p==Page::Favourites;
+            float cy=footer?21.f+23*(--pinned):y;
+            bool selected=p==page;
+            auto* face=skin::face(106,20,selected,true);
+            auto* icon=skin::tabIcon(p,selected?0xffffff:0x9a929f);
+            icon->setPosition({10,10}); face->addChild(icon);
+            placeText(face,(o.russian?pagesRu:pages)[int(p)],20,10,13.5f,82,true,selected?ccc3(255,255,255):ccc3(166,157,170));
+            menuItem(menu,face,48,cy,[this,p]{nav(p);});
+            if (!footer) y-=23.f;
         }
     }
     void headerTabs() {
         constexpr std::array en{"Menu","Button","Theme","Language"};
         constexpr std::array ru{"Меню","Кнопка","Тема","Язык"};
-        for (int i=0;i<4;++i) chip(menu,(options().russian?ru:en)[i],151+85*i,234,81,21,
+        for (int i=0;i<4;++i) chip(menu,(options().russian?ru:en)[i],151+85*i,260,81,21,
             [this,i]{ config=Config(i); rebuildLater(); },int(config)==i);
     }
     void displayValue(std::string value,float x,float y) {
@@ -270,7 +350,7 @@ class Hub final : public Popup {
         auto& o=options();
         speedInput=TextInput::create(104,"1.00","bigFont.fnt");
         speedInput->setFilter("0123456789.,"); speedInput->setMaxCharCount(4);
-        speedInput->setPosition({280,216}); speedInput->setScale(.8f);
+        speedInput->setPosition({307,219});
         speedInput->setString(fmt::format("{:.2f}",o.speed),false);
         speedInput->setCallback([this](std::string const& value) {
             if (auto v=controls::parseSpeed(value)) {
@@ -279,44 +359,44 @@ class Hub final : public Popup {
             }
         });
         section->addChild(speedInput);
-        placeText(section,tr("Speed","Скорость"),193,216,13,78);
-        slider(279,178,(o.speed-.1f)/2.9f,.85f);
-        action(o.speedOn?"Enabled":"Disabled",o.speedOn?"Включено":"Выключено",170,141,115,[this]{
+        placeText(section,tr("Speed","Скорость"),210,219,18,72);
+        chip(menu,"1x",386,219,34,22,[this]{ options().setSpeed(1); rebuildLater(); });
+        slider(280,181,(o.speed-.1f)/2.9f,1.1f);
+        checkAction(tr("Enabled","Включено"),191,145,167,o.speedOn,[this]{
             auto& o=options(); o.speedOn=!o.speedOn; o.mod->setSavedValue("speed-enabled",o.speedOn); rebuildLater();
-        },o.speedOn);
-        action("Reset to 1x","Сброс до 1x",379,141,112,[this]{ options().setSpeed(1); rebuildLater(); });
-        showGrid(96,29);
+        },true);
+        showGrid(77,54,1,190);
         for (size_t i=0;i<suite::presets.size();++i) {
             float value=suite::presets[i];
-            chip(menu,fmt::format("{:.2f}",value),130+i*42,81,39,21,[this,value]{options().setSpeed(value); rebuildLater();},std::abs(value-o.speed)<.004f);
+            chip(menu,fmt::format("{:.2f}",value),130+i*42,24,39,17,[this,value]{options().setSpeed(value); rebuildLater();},std::abs(value-o.speed)<.004f);
         }
         size_t count=std::count_if(o.customPresets.begin(),o.customPresets.end(),[](float v){return v>0;});
         for (size_t i=0;i<count;++i) {
             float value=o.customPresets[i];
-            chip(menu,fmt::format("{:.2f}",value),132+i*48,54,45,20,[this,value]{options().setSpeed(value); rebuildLater();});
+            chip(menu,fmt::format("{:.2f}",value),132+i*48,49,45,18,[this,value]{options().setSpeed(value); rebuildLater();});
         }
-        chip(menu,"+",392,54,32,20,[this,count]{
+        chip(menu,"+",392,49,32,18,[this,count]{
             if (count>=4) return;
             auto& o=options(); o.customPresets[count]=o.speed;
             o.mod->setSavedValue("speed-preset-"+std::to_string(count),o.speed); rebuildLater();
         },false,count<4);
-        chip(menu,"-",430,54,32,20,[this,count]{
+        chip(menu,"-",430,49,32,18,[this,count]{
             if (!count) return;
             auto& o=options(); o.customPresets[count-1]=0;
             o.mod->setSavedValue("speed-preset-"+std::to_string(count-1),0.f); rebuildLater();
         },false,count>0);
     }
     void creator() {
-        showGrid(100,141);
+        showGrid(51,219);
         auto zoom=[](float factor){
             auto* ed=LevelEditorLayer::get();
             if (ed && ed->m_editorUI && ed->m_objectLayer)
                 ed->m_editorUI->updateZoom(factor==0 ? 1.f : std::clamp(ed->m_objectLayer->getScale()*factor,.05f,12.f));
         };
         bool active=EditorUI::get()!=nullptr;
-        action("Zoom -","Зум -",164,79,100,[=]{zoom(.75f);},false,active);
-        action("1:1","1:1",280,79,100,[=]{zoom(0);},false,active);
-        action("Zoom +","Зум +",396,79,100,[=]{zoom(1.3333f);},false,active);
+        action("Zoom -","Зум -",164,29,100,[=]{zoom(.75f);},false,active);
+        action("1:1","1:1",280,29,100,[=]{zoom(0);},false,active);
+        action("Zoom +","Зум +",396,29,100,[=]{zoom(1.3333f);},false,active);
 
     }
     template<class T> static T* find(CCNode* parent) {
@@ -381,33 +461,55 @@ class Hub final : public Popup {
             });
     }
     void labelLayout() {
-        auto& o=options(); auto t=o.order[metricIndex];
-        auto choose=[this](int delta) {
-            int n=int(hud::metrics.size());
-            metricIndex=(metricIndex+delta+n)%n; rebuildLater();
-        };
-        auto move=[this](int delta) {
-            auto& o=options(); int i=metricIndex+delta;
-            if (i<0 || i>=int(o.order.size())) return;
-            std::swap(o.order[i],o.order[metricIndex]); metricIndex=i; o.saveLayout(); rebuildLater();
-        };
-        action("<","<",131,199,39,[=]{choose(-1);});
-        action(">",">",427,199,39,[=]{choose(+1);});
-        placeText(section,o.russian?ru[t]:entries[t].title,279,199,15,236);
-        chip(menu,o.flags[t]?tr("Visible","Видно"):tr("Hidden","Скрыто"),171,166,111,21,[this,t]{
-            auto& o=options(); o.set(t,!o.flags[t]); rebuildLater();
-        },o.flags[t]);
-        action("Move up","Выше",291,166,106,[=]{move(-1);},false,metricIndex>0);
-        action("Move down","Ниже",397,166,98,[=]{move(1);},false,metricIndex+1<int(o.order.size()));
-        auto* custom=TextInput::create(308,tr("Custom label text","Своя надпись"),"chatFont.fnt");
-        custom->setPosition({278,124}); custom->setScale(.91f); custom->setMaxCharCount(48); custom->setString(o.customText);
+        auto& o=options();
+        constexpr int perPage=6;
+        int count=int(o.order.size()),last=(count-1)/perPage;
+        for (int i=labelPage*perPage;i<std::min(count,(labelPage+1)*perPage);++i) {
+            auto t=o.order[i];
+            float y=215-28*(i%perPage);
+            checkAction(o.russian?ru[t]:entries[t].title,111,y,158,o.flags[t],[this,t]{
+                options().set(t,!options().checked(t)); rebuildLater();
+            });
+            auto move=[this,i,count](int d) {
+                int next=i+d;
+                if (next<0 || next>=count) return;
+                auto& o=options(); std::swap(o.order[i],o.order[next]); o.saveLayout();
+                labelPage=next/perPage; rebuildLater();
+            };
+            chip(menu,"^",282,y,21,20,[move]{move(-1);},false,i>0);
+            chip(menu,"v",308,y,21,20,[move]{move(1);},false,i+1<count);
+        }
+        chip(menu,"<",347,215,27,20,[this]{labelPage=std::max(0,labelPage-1); rebuildLater();},false,labelPage>0);
+        placeText(section,fmt::format("{}/{}",labelPage+1,last+1),390,215,12,43);
+        chip(menu,">",429,215,27,20,[this,last]{labelPage=std::min(last,labelPage+1); rebuildLater();},false,labelPage<last);
+        action("Import","Импорт",389,176,109,[this]{profileFile(false);});
+        action("Export","Экспорт",389,146,109,[this]{profileFile(true);});
+        auto* custom=TextInput::create(312,tr("Custom label text","Своя надпись"),"chatFont.fnt");
+        custom->setPosition({279,35}); custom->setScale(.98f); custom->setMaxCharCount(48); custom->setString(o.customText);
         custom->setCallback([](std::string const& text) {
             auto& o=options(); if (!hud::validText(text)) return;
             o.customText=text; o.set(customLabel,!text.empty()); o.saveLayout();
         });
         section->addChild(custom);
-        action("Import","Импорт",193,78,153,[this]{profileFile(false);});
-        action("Export","Экспорт",365,78,153,[this]{profileFile(true);});
+    }
+    void iconEffects() {
+        auto& o=options(); bool second=secondPalette && o.iconMode==2;
+        auto* gm=GameManager::get();
+        auto* icon=SimplePlayer::create(gm->getPlayerFrame());
+        auto first=o.flags[primary]?suite::rgb(o.icon(0,second)):gm->colorForIdx(gm->getPlayerColor());
+        auto other=o.flags[secondary]?suite::rgb(o.icon(1,second)):gm->colorForIdx(gm->getPlayerColor2());
+        icon->setColors(first,other);
+        if (o.flags[glow]) icon->setGlowOutline(suite::rgb(o.icon(2,second)));
+        icon->setScale(1.4f); icon->setPosition({186,195}); section->addChild(icon);
+        constexpr std::array en{"Same","Invert","Separate"}, ruNames{"Вместе","Инверсия","Раздельно"};
+        for (int i=0;i<3;++i) {
+            checkAction((o.russian?ruNames:en)[i],114,141-i*28,135,i==o.iconMode,[this,i]{
+                auto& o=options(); o.iconMode=i; o.mod->setSavedValue("icon-mode",i); secondPalette=false; rebuildLater();
+            });
+        }
+        chip(menu,"P1",147,43,56,21,[this]{secondPalette=false; rebuildLater();},!second);
+        chip(menu,"P2",211,43,56,21,[this]{secondPalette=true; rebuildLater();},second,o.iconMode==2);
+        showGrid(42,195,1,277);
     }
     void appearance() {
         auto& o=options();
@@ -449,7 +551,10 @@ class Hub final : public Popup {
             placeText(section,tr("Button size","Размер кнопки"),171,71,12,109);
             slider(298,71,(o.buttonScale-.65f)/1.05f,.44f); displayValue(fmt::format("{:.0f}%",o.buttonScale*100),399,71);
         } else {
-            showGrid(133,77);
+            showGrid(150,85);
+            chip(menu,tr("Training","Тренировка"),161,30,98,21,[]{openVenadixTraining(false);});
+            chip(menu,tr("Replays","Повторы"),278,30,98,21,[]{openVenadixTraining(true);});
+            chip(menu,tr("My Mods","Мои моды"),395,30,98,21,[]{openVenadixCatalog();});
             placeText(section,tr("Menu size","Размер меню"),172,74,12,112);
             slider(298,74,(o.uiScale-.72f)/.28f,.44f); displayValue(fmt::format("{:.0f}%",o.uiScale*100),399,74);
         }
@@ -513,12 +618,11 @@ class Hub final : public Popup {
         menu=CCMenu::create(); menu->setAnchorPoint({0,0}); menu->setContentSize(m_size);
         menu->setPosition({0,0}); section->addChild(menu,5);
         grid=nullptr; bar=nullptr; empty=nullptr; readout=nullptr; scaleControl=nullptr; speedInput=nullptr; speedControl=nullptr;
-        auto c=suite::rgb(options().theme);
-        auto* paper=CCLayerColor::create({c.r,c.g,c.b,251},447,233); paper->setPosition({10,14}); section->addChild(paper,-2);
+        section->setPositionX(17);
+        auto* frame=CCDrawNode::create();
+        frame->setPositionX(-17); section->addChild(frame,-2);
+        skin::frame(frame,panelWidth,panelHeight,options().theme);
         sidebar();
-        chip(menu,tr("Training","Тренировка"),161,28,98,19,[]{openVenadixTraining(false);});
-        chip(menu,tr("Replays","Повторы"),278,28,98,19,[]{openVenadixTraining(true);});
-        chip(menu,tr("My Mods","Мои моды"),395,28,98,19,[]{openVenadixCatalog();});
         switch (page) {
             case Page::Speedhack: speed(); break;
             case Page::Creator: creator(); break;
@@ -526,45 +630,39 @@ class Hub final : public Popup {
             case Page::Shortcuts: shortcuts(); break;
             case Page::Search: {
                 auto* input=TextInput::create(295,tr("Search tools","Поиск"),"chatFont.fnt");
-                input->setPosition({277,229}); input->setScale(.9f); input->setString(query); input->setMaxCharCount(64);
+                input->setPosition({277,252}); input->setScale(.9f); input->setString(query); input->setMaxCharCount(64);
                 input->setCallback([this](std::string const& q){query=q; fill();});
-                section->addChild(input); showGrid(43,161); break;
+                section->addChild(input); showGrid(11,219); break;
             }
-            case Page::Icons: {
-                constexpr std::array en{"Same","Invert","Separate"}, ru{"Одинаково","Инверсия","Раздельно"};
-                auto& o=options();
-                for (int i=0;i<3;++i) chip(menu,(o.russian?ru:en)[i],155+i*91,229,85,22,[this,i]{
-                    auto& o=options(); o.iconMode=i; o.mod->setSavedValue("icon-mode",i); secondPalette=false; rebuildLater();
-                },o.iconMode==i);
-                chip(menu,secondPalette?"P2":"P1",426,229,45,22,[this]{secondPalette=!secondPalette; rebuildLater();},false,o.iconMode==2);
-                showGrid(56,149); break;
-            }
+            case Page::Icons: iconEffects(); break;
             case Page::Labels: {
                 constexpr std::array en{"Top left","Top right","Bottom left","Bottom right"};
                 constexpr std::array ru{"Сверху слева","Сверху справа","Снизу слева","Снизу справа"};
                 auto& o=options();
-                action((o.russian?ru:en)[o.labelCorner],(o.russian?ru:en)[o.labelCorner],355,227,169,[this]{
+                action((o.russian?ru:en)[o.labelCorner],(o.russian?ru:en)[o.labelCorner],355,257,169,[this]{
                     auto& o=options(); o.labelCorner=(o.labelCorner+1)%4; o.mod->setSavedValue("label-corner",o.labelCorner); rebuildLater();
                 });
-                action(editingLabels?"Counters":"Edit layout",editingLabels?"Счётчики":"Порядок и текст",183,227,139,[this]{
+                action(editingLabels?"Counters":"Edit layout",editingLabels?"Счётчики":"Порядок и текст",183,257,139,[this]{
                     editingLabels=!editingLabels; rebuildLater();
                 });
-                if (editingLabels) labelLayout(); else showGrid(43,164);
+                if (editingLabels) labelLayout(); else showGrid(11,223);
                 break;
             }
-            default: showGrid(43,199); break;
+            default: showGrid(11,260); break;
         }
         cocos::handleTouchPriority(this);
     }
     bool initHub() {
-        if (!Popup::init(468,276,"GJ_square05.png")) return false;
-        setID("suite-hub"_spr); setTitle("VenadixMod","goldFont.fnt",.70f,13); m_noElasticity=true;
-        // Fit the close button inside the title band, including on nearly square screens.
-        auto* icon=m_closeBtn->getNormalImage();
-        icon->setScale(icon->getScale()*std::min(1.f,26.f/m_closeBtn->getContentHeight()));
-        m_closeBtn->updateSprite();
-        auto half=m_closeBtn->getContentSize()/2;
-        m_closeBtn->updateAnchoredPosition(Anchor::TopLeft,{half.width+2,-half.height-1});
+        if (!Popup::init(panelWidth,panelHeight,"GJ_square01.png")) return false;
+        setID("suite-hub"_spr); m_noElasticity=true;
+        m_bgSprite->setVisible(false); m_buttonMenu->setVisible(false); m_buttonMenu->setEnabled(false);
+        backMenu=CCMenu::create(); backMenu->setContentSize({0,0}); addChild(backMenu,20);
+        auto* arrow=CCSprite::createWithSpriteFrameName("GJ_arrow_03_001.png");
+        arrow->setScale(26.f/std::max(arrow->getContentHeight(),arrow->getContentWidth()));
+        menuItem(backMenu,arrow,0,0,[this]{onClose(nullptr);});
+        version=CCLabelBMFont::create(("VenadixMod "+Mod::get()->getVersion().toVString()).c_str(),"chatFont.fnt");
+        version->setAnchorPoint({1,0}); version->setScale(.48f);
+        static_cast<CCLabelBMFont*>(version)->setColor({154,144,157}); addChild(version,1);
         update(0); updateBlur(); build(); scheduleUpdate();
         return true;
     }
