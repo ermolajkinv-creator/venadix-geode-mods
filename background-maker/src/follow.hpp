@@ -10,7 +10,9 @@
 
 namespace background {
 // GD saves positions in units of 30 per grid block.
-inline constexpr float panelWidth=18*30, panelHeight=10*30;
+inline constexpr float blockSize=30.f, panelWidth=18*blockSize;
+inline constexpr float landscapeHeight=10*blockSize, panelHeight=landscapeHeight+blockSize;
+inline constexpr float moveInset=3*blockSize, moveHeight=landscapeHeight*.5f;
 struct Field {
     Point origin;
     float entry;
@@ -18,15 +20,20 @@ struct Field {
 };
 
 inline Field fieldFor(std::optional<Bounds> selection) {
-    if(!selection)return {{-panelWidth*.5f,0},0,std::nullopt};
-    auto b=*selection;
-    float entry=std::max(0.f,b.left);
-    float bottom=std::max(0.f,(b.bottom+b.top-panelHeight)*.5f);
-    return {{entry-panelWidth*.5f,bottom},entry,std::max(entry+panelWidth,b.right)};
+    float entry=selection ? std::max(0.f,selection->left) : 0.f;
+    float bottom=selection ? std::max(0.f,(selection->bottom+selection->top-landscapeHeight)*.5f) : 0.f;
+    Field field{{entry-panelWidth*.5f+moveInset,bottom},entry,std::nullopt};
+    if(selection)field.exit=std::max(entry+panelWidth,selection->right);
+    return field;
 }
 
 inline std::vector<Piece> panelArt(Theme theme,Palette palette,uint32_t seed,bool pulses) {
-    return Scene(theme,palette,seed,panelWidth/480.f,panelHeight/240.f).generate(1,pulses);
+    auto art=Scene(theme,palette,seed,panelWidth/480.f,landscapeHeight/240.f).generate(1,pulses);
+    for(auto& piece:art)if(piece.depth==0) {
+        piece.h=panelHeight;
+        piece.y=panelHeight*.5f;
+    }
+    return art;
 }
 
 // Store hundredths so the slider label and the serialized GD duration agree.
@@ -51,13 +58,19 @@ inline std::string controlRecord(int id,float x,float y,int layer,int target,std
     return out.str();
 }
 
-// Lock X copies player displacement. Place the panel center on the activation X.
+// Lock X copies displacement. Align the artwork once so its center follows P1
+// even though the editable Move marker is three blocks left of the sky center.
+inline std::string alignPanel(Field field,int art,int layer) {
+    return controlRecord(901,field.entry-blockSize,field.origin.y-blockSize,layer,art,
+                         ",28,"+std::to_string(-int(moveInset))+",10,0,544,1");
+}
+
 inline std::string playerMove(Field field,int art,int layer,int time) {
     time=std::clamp(time,0,maxMoveTime);
     std::ostringstream props;
     props.imbue(std::locale::classic());
     props<<",58,1,143,1,29,0,30,0,10,"<<std::fixed<<std::setprecision(2)<<time/100.;
-    return controlRecord(901,field.entry,field.origin.y+panelHeight*.5f,layer,art,props.str());
+    return controlRecord(901,field.entry,field.origin.y+moveHeight,layer,art,props.str());
 }
 
 inline std::vector<std::string> followRecords(Field field,int art,int layer,int time) {
@@ -68,6 +81,7 @@ inline std::vector<std::string> followRecords(Field field,int art,int layer,int 
         records.push_back(controlRecord(1007,field.entry,y,layer,art,",10,0,35,1"));
         records.push_back(controlRecord(1007,*field.exit,y,layer,art,",10,0,35,0"));
     }
+    records.push_back(alignPanel(field,art,layer));
     records.push_back(playerMove(field,art,layer,time));
     return records;
 }

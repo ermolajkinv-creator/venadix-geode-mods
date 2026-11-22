@@ -44,6 +44,19 @@ std::optional<CCPoint> fileOffset(LevelEditorLayer* ed,GameObject* anchor) {
     return file-anchor->getPosition();
 }
 
+float savedPanelHeight(GameObject* sky,CCSize square) {
+    float actual=square.height*std::abs(sky->m_scaleY);
+    for(float height:{landscapeHeight,panelHeight})
+        if(std::abs(height-actual)<.3f)return height;
+    return 0.f;
+}
+
+// Offset of the directly activated Move from the sky center in the editor.
+float moveRelativeX(GameObject* sky,float height) {
+    if(height==panelHeight)return -moveInset;
+    return sky->m_groupCount==2 ? -panelWidth*.5f : 0.f;
+}
+
 std::string locate(LevelEditorLayer* ed,Field& field,CCSize square,GameObject*& existing) {
     auto* world=ed->getAllObjects();
     if(!world)return "Could not read the editor.";
@@ -76,20 +89,19 @@ std::string locate(LevelEditorLayer* ed,Field& field,CCSize square,GameObject*& 
     float sectionEntry=field.entry;
     for(auto* sky:skies) {
         auto p=sky->getPosition()+*offset;
-        if(std::abs(square.width*std::abs(sky->m_scaleX)-panelWidth)>=.3f ||
-           std::abs(square.height*std::abs(sky->m_scaleY)-panelHeight)>=.3f)continue;
-        Point origin{p.x-panelWidth*.5f,p.y-panelHeight*.5f};
+        float height=savedPanelHeight(sky,square);
+        if(!height || std::abs(square.width*std::abs(sky->m_scaleX)-panelWidth)>=.3f)continue;
+        Point origin{p.x-panelWidth*.5f,p.y-height*.5f};
+        float entry=p.x+moveRelativeX(sky,height);
         if(!selected.empty() && !section) {
             if(!selected.contains(sky))continue;
-            if(existing)return "Select one background to update.";
-            field={origin,sky->m_groupCount==2 ? origin.x : origin.x+panelWidth*.5f,std::nullopt};
         } else {
-            float entry=sky->m_groupCount==2 ? origin.x : origin.x+panelWidth*.5f;
             float expected=sky->m_groupCount==2 ? legacyEntry : sectionEntry;
             if(std::abs(entry-expected)>=.3f || std::abs(origin.y-field.origin.y)>=.3f)continue;
-            field.entry=entry;
-            if(existing)return "Multiple backgrounds here. Select one sky to update.";
         }
+        if(existing)return "Multiple backgrounds here. Select one sky to update.";
+        field.origin=origin;
+        field.entry=entry;
         existing=sky;
     }
     if(!selected.empty() && !section && !existing)return "Select level objects, a background sky or clear the selection.";
@@ -114,9 +126,10 @@ bool targetsSky(EffectGameObject* e,GameObject* sky) {
     return false;
 }
 
-EffectGameObject* findPlayerMove(LevelEditorLayer* ed,GameObject* sky) {
+EffectGameObject* findPlayerMove(LevelEditorLayer* ed,GameObject* sky,float height) {
     CCPoint position=sky->getPosition();
-    if(sky->m_groupCount==2)position.x-=panelWidth*.5f;
+    position.x+=moveRelativeX(sky,height);
+    position.y+=moveHeight-height*.5f;
     EffectGameObject* found=nullptr;
     for(auto* o:CCArrayExt<GameObject*>(ed->getAllObjects())) {
         if(!o || o->m_objectID!=901 || o->m_editorLayer!=sky->m_editorLayer || o->m_editorLayer2 || o->m_groupCount)continue;
@@ -135,7 +148,7 @@ EffectGameObject* findPlayerMove(LevelEditorLayer* ed,GameObject* sky) {
 // The Alpha gates and any independent Nine Circles circuit stay in the level.
 bool collectLegacyLoop(LevelEditorLayer* ed,GameObject* sky,Field field,CCArray* old,int& art) {
     if(sky->m_groupCount!=2)return false;
-    auto base=sky->getPosition()-CCPoint{panelWidth*.5f,panelHeight*.5f};
+    auto base=sky->getPosition()-CCPoint{panelWidth*.5f,landscapeHeight*.5f};
     base.y+=std::max(0.f,field.origin.y-60)-field.origin.y;
     auto close=[](float a,float b){return std::abs(a-b)<.3f;};
     std::vector<EffectGameObject*> controls;
@@ -190,38 +203,88 @@ bool collectLegacyLoop(LevelEditorLayer* ed,GameObject* sky,Field field,CCArray*
     return true;
 }
 
-std::string repairTracking(LevelEditorLayer* ed,GameObject* sky,Field field,int time) {
+// Copy the native record so group memberships, colors and editor edits survive an upgrade.
+std::string rewriteRecord(LevelEditorLayer* ed,GameObject* object,
+                          std::initializer_list<std::pair<std::string_view,float>> changes) {
+    auto saved=object->getSaveString(ed);
+    std::string_view record(saved.c_str(),saved.size());
+    if(record.ends_with(';'))record.remove_suffix(1);
+    auto fields=geode::utils::string::split(record,",");
+    if(fields.size()<2 || fields.size()%2)return {};
+    std::string out;
+    for(size_t i=0;i<fields.size();i+=2) {
+        if(std::none_of(changes.begin(),changes.end(),[&](auto& c){return c.first==fields[i];}))
+            fmt::format_to(std::back_inserter(out),"{},{},",fields[i],fields[i+1]);
+    }
+    for(auto [key,value]:changes)fmt::format_to(std::back_inserter(out),"{},{:.5f},",key,value);
+    out.back()=';';
+    return out;
+}
+
+std::string repairTracking(LevelEditorLayer* ed,GameObject* sky,Field field,float height,int time) {
     int layer=sky->m_editorLayer;
     if(ed->isLayerLocked(layer))return "Unlock the background's editor layer first.";
     auto originals=CCArray::create();
+    bool resize=height==landscapeHeight;
     std::string batch;
-    unsigned expected=1;
-    if(auto move=findPlayerMove(ed,sky)) {
-        if(std::abs(move->m_duration-time/100.f)<.0001f)return {};
-        // Keep any native edits (easing, modifiers, etc.) when only retiming.
-        auto saved=move->getSaveString(ed);
-        std::string_view record(saved.c_str(),saved.size());
-        if(record.ends_with(';'))record.remove_suffix(1);
-        auto fields=geode::utils::string::split(record,",");
-        if(fields.empty() || fields.size()%2)return "Could not read the Move trigger.";
-        for(size_t i=0;i<fields.size();i+=2)if(fields[i]!="10")
-            fmt::format_to(std::back_inserter(batch),"{},{},",fields[i],fields[i+1]);
-        fmt::format_to(std::back_inserter(batch),"10,{:.2f};",time/100.);
+    int art=0;
+    if(auto move=findPlayerMove(ed,sky,height)) {
+        if(!resize && std::abs(move->m_duration-time/100.f)<.0001f)return {};
+        art=move->m_targetGroupID;
+        // Activation stays at the same level coordinate, including on upgrades.
+        batch=rewriteRecord(ed,move,{{"10",time/100.f}});
+        if(batch.empty())return "Could not read the Move trigger.";
         originals->addObject(move);
+        if(resize && sky->m_groupCount==2) {
+            // 1.4.0 added this one-off alignment when upgrading 1.3.x art.
+            auto position=move->getPosition()-CCPoint{blockSize,0};
+            EffectGameObject* align=nullptr;
+            for(auto* o:CCArrayExt<GameObject*>(ed->getAllObjects())) {
+                if(!o || o->m_objectID!=901 || o->m_editorLayer!=layer || o->m_editorLayer2 || o->m_groupCount)continue;
+                auto d=o->getPosition()-position;
+                if(std::abs(d.x)>.3f || std::abs(d.y)>.3f)continue;
+                auto e=typeinfo_cast<EffectGameObject*>(o);
+                if(!e || e->m_targetGroupID!=art || !e->m_isSilent || e->m_duration!=0 ||
+                   e->m_lockToPlayerX || e->m_isSpawnTriggered || e->m_isTouchTriggered ||
+                   std::abs(e->m_moveOffset.x+panelWidth*.5f)>.3f || std::abs(e->m_moveOffset.y)>.3f)continue;
+                if(align)return "Multiple alignment triggers. Check the background in the editor.";
+                align=e;
+            }
+            if(!align)return "Could not identify the old alignment trigger.";
+            originals->addObject(align);
+        }
     } else {
-        int art=0;
-        if(!collectLegacyLoop(ed,sky,field,originals,art))
+        if(!resize || !collectLegacyLoop(ed,sky,field,originals,art))
             return "Could not identify this background's Move. Check its triggers in the editor.";
-        // Old artwork sits half a panel to the right. Align it once before the lock.
-        batch=controlRecord(901,field.entry-30,field.origin.y+panelHeight*.5f,layer,art,
-                            fmt::format(",28,{},10,0,544,1",-int(panelWidth/2)));
-        batch+=playerMove(field,art,layer,time);
-        expected=2;
+        batch=playerMove(field,art,layer,time);
+    }
+    auto artwork=CCArray::create();
+    if(resize) {
+        auto resizedSky=rewriteRecord(ed,sky,{{"2",field.entry+moveInset},{"3",field.origin.y+panelHeight*.5f},
+                                             {"128",sky->m_scaleX},{"129",sky->m_scaleY*panelHeight/height}});
+        if(resizedSky.empty())return "Could not read the background sky.";
+        originals->addObject(sky);
+        batch=alignPanel(field,art,layer)+batch+resizedSky;
+        for(auto* o:CCArrayExt<GameObject*>(ed->getAllObjects())) {
+            if(!o || o==sky || !generated(o))continue;
+            for(int i=0;i<o->m_groupCount;++i)if(o->getGroupID(i)==art) {
+                if(o->m_objectID==ids[0] && o->m_zOrder==backOrder)
+                    return "Two skies share this group. Give each background its own group first.";
+                if(ed->isLayerLocked(o->m_editorLayer))return "Unlock the background artwork first.";
+                artwork->addObject(o);break;
+            }
+        }
     }
     auto added=ed->createObjectsFromString(batch.c_str(),true,false);
-    if(!added || added->count()!=expected) {
+    if(!added || added->count()!=(resize ? 3u : 1u)) {
         if(added)for(auto* o:CCArrayExt<GameObject*>(added))ed->removeObject(o,true);
-        return "Could not update the Move trigger. Try again.";
+        return "Could not update the background. Try again.";
+    }
+    if(artwork->count()) {
+        auto undo=UndoObject::createWithTransformObjects(artwork,UndoCommand::Transform);
+        float dx=moveRelativeX(sky,height)+moveInset;
+        for(auto* o:CCArrayExt<GameObject*>(artwork))ed->m_editorUI->moveObject(o,{dx,0.f});
+        ed->addToUndoList(undo,false);
     }
     auto restore=UndoObject::createWithArray(originals,UndoCommand::DeleteMulti);
     auto ui=ed->m_editorUI;
@@ -455,10 +518,10 @@ class BackgroundPopup final : public Popup {
         GameObject* existing=nullptr;
         std::string error=ed->isLayerLocked(layer)?"Unlock the current editor layer first.":locate(ed.data(),field,sizes[0],existing);
         if(error.empty() && existing) {
-            error=repairTracking(ed.data(),existing,field,moveTime);
+            error=repairTracking(ed.data(),existing,field,savedPanelHeight(existing,sizes[0]),moveTime);
             if(error.empty()) {
                 Mod::get()->setSavedValue("move-time-centiseconds",moveTime);
-                Notification::create("Background Move updated",NotificationIcon::Success)->show();
+                Notification::create("Background updated",NotificationIcon::Success)->show();
                 onClose(nullptr);
                 return;
             }
@@ -515,13 +578,13 @@ class BackgroundPopup final : public Popup {
         };
         for(size_t i=0;i<tabs.size();++i)
             tabs[i]=button(names[i],93,58.f+94*(i%3),222.f-24*(i/3),menu_selector(BackgroundPopup::onTab),i);
-        preview=CCNode::create();preview->setScale(.83f);preview->setPosition({62,88});m_mainLayer->addChild(preview);
+        preview=CCNode::create();preview->setScale(.75f);preview->setPosition({71,88});m_mainLayer->addChild(preview);
         moveTime=std::clamp(Mod::get()->getSavedValue<int>("move-time-centiseconds",defaultMoveTime),0,maxMoveTime);
         auto* selection=ed->m_editorUI->getSelectedObjects();
         if(selection && selection->count()==1) {
             auto* sky=static_cast<GameObject*>(selection->objectAtIndex(0));
             if(sky && generated(sky) && sky->m_objectID==ids[0] && sky->m_zOrder==backOrder)
-                if(auto move=findPlayerMove(ed,sky);move && std::isfinite(move->m_duration))
+                if(auto move=findPlayerMove(ed,sky,savedPanelHeight(sky,sizes[0]));move && std::isfinite(move->m_duration))
                     moveTime=int(std::lround(std::clamp(move->m_duration,0.f,maxMoveTime/100.f)*100));
         }
         auto* caption=CCLabelBMFont::create("Move Time","goldFont.fnt");
@@ -544,7 +607,7 @@ class BackgroundPopup final : public Popup {
         button("Shuffle",69,263,48,menu_selector(BackgroundPopup::onShuffle));
         button("Apply",69,263,20,menu_selector(BackgroundPopup::onApply));
         auto* selected=ed->m_editorUI->getSelectedObjects();
-        const char* hint=selected && selected->count()?"18 x 10  /  Follow P1 X in section":"18 x 10  /  Follow P1 X";
+        const char* hint=selected && selected->count()?"18 x 11  /  Follow P1 X in section":"18 x 11  /  Follow P1 X";
         status=CCLabelBMFont::create(hint,"bigFont.fnt");
         status->setScale(.33f);status->setPosition({119,20});m_mainLayer->addChild(status);
         redraw();if(pulses)scheduleUpdate();return true;
