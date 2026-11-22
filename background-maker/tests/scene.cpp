@@ -20,19 +20,27 @@ int main() {
     auto wide=fieldFor(Bounds{900,90,99900,810});
     assert(small.entry<=900 && *small.exit>=930 && *small.exit-small.entry==540);
     assert(wide.entry==900 && wide.exit==99900);
-    FollowGroups follow{12,13,14};
+    FollowGroups follow{12,13,14,15};
     assert(follow.memberships(true)=="12.13" && follow.memberships(false)=="12");
     auto fullFollow=followRecords(level,follow,7);
-    assert(fullFollow.size()==4 && fullFollow[0].starts_with("1,1268,2,0.0000,"));
-    assert(fullFollow[1].find(",51,12,10,0,100,1,138,1,395,13,544,1")!=std::string::npos);
-    assert(fullFollow[2].find(",51,12,10,8,58,1,59,1,143,1,144,1")!=std::string::npos);
-    assert(fullFollow[3].find(",51,14,63,8")!=std::string::npos);
-    for(size_t i=1;i<fullFollow.size();++i)
-        assert(fullFollow[i].ends_with(",62,1,87,1,57,14;"));
+    assert(fullFollow.size()==4);
+    auto const& sample=fullFollow[0];
+    assert(sample.starts_with("1,901,") && sample.find(",51,12,10,0,100,1,101,1,138,1,395,13,")!=sample.npos);
+    assert(sample.ends_with(",62,1,87,1,57,14;"));
+    assert(fullFollow[1].ends_with(",51,15,63,0.01,62,1,87,1,57,14;"));
+    assert(fullFollow[2].ends_with(",51,14,63,0,62,1,87,1,57,15;"));
+    assert(fullFollow[3].starts_with("1,1268,2,0.") && fullFollow[3].ends_with(",51,14,63,0;"));
+    for(auto const& record:fullFollow) {
+        assert(record.find(",59,1")==record.npos && record.find(",29,")==record.npos);
+    }
     auto partFollow=followRecords(wide,follow,7);
-    assert(partFollow.size()==9 && partFollow[2].starts_with("1,1007,2,99900."));
-    assert(partFollow[2].ends_with(",51,12,10,0,35,0;"));
-    assert(partFollow[4].starts_with("1,1616,") && partFollow[4].ends_with(",51,14;"));
+    assert(partFollow.size()==9 && partFollow[5].starts_with("1,1007,2,99900."));
+    assert(partFollow[5].ends_with(",51,12,10,0,35,0;"));
+    assert(partFollow[6].ends_with(",51,14,56,0;") && partFollow[7].starts_with("1,1616,"));
+    assert(partFollow[7].ends_with(",51,14;"));
+    auto upgrade=trackingRecords(wide.entry,std::max(0.f,wide.origin.y-60),follow,7);
+    assert(std::equal(upgrade.begin(),upgrade.end(),partFollow.begin()));
+    assert(level.origin.y==0 && small.origin.y==0 && wide.origin.y>=0);
 
     for(Theme t:{Theme::Alpine,Theme::City,Theme::Orbit,Theme::Inferno,Theme::Aurora,Theme::Abyss}) {
         auto palette=palettes[int(t)];

@@ -31,7 +31,7 @@ inline std::vector<Piece> panelArt(Theme theme,Palette palette,uint32_t seed,boo
 }
 
 struct FollowGroups {
-    int art,center,loop;
+    int art,center,loop,relay;
     std::string memberships(bool sky) const {
         std::string ids=std::to_string(art);
         if(sky)ids+="."+std::to_string(center);
@@ -39,19 +39,32 @@ struct FollowGroups {
     }
 };
 
-// The sky is one object exactly at the geometric center. Target mode snaps that
-// pivot to P1; player locks then carry every decoration by the same delta.
-inline std::vector<std::string> followRecords(Field field,FollowGroups groups,int layer) {
-    std::vector<std::string> records;
-    float y=std::max(0.f,field.origin.y-60);
-    auto add=[&](int id,float x,float dy,int target,std::string const& properties) {
-        std::ostringstream out;
-        out.imbue(std::locale::classic());
-        out<<"1,"<<id<<",2,"<<std::fixed<<std::setprecision(4)<<x<<",3,"<<y+dy
-           <<",36,1,20,"<<layer<<",51,"<<target<<properties<<";";
-        records.push_back(out.str());
+inline std::string controlRecord(int id,float x,float y,int layer,int target,std::string const& properties) {
+    std::ostringstream out;
+    out.imbue(std::locale::classic());
+    out<<"1,"<<id<<",2,"<<std::fixed<<std::setprecision(4)<<x<<",3,"<<y
+       <<",36,1,20,"<<layer<<",51,"<<target<<properties<<";";
+    return out.str();
+}
+
+// The sky sprite is centered in the panel. A native target-mode Move samples
+// P1's X directly on each pass, including after reversals or teleports.
+inline std::vector<std::string> trackingRecords(float entry,float y,FollowGroups groups,int layer) {
+    auto spawn=[](int group){return ",62,1,87,1,57,"+std::to_string(group);};
+    return {
+        controlRecord(901,entry,y+24,layer,groups.art,",10,0,100,1,101,1,138,1,395,"+
+                      std::to_string(groups.center)+",544,1"+spawn(groups.loop)),
+        controlRecord(1268,entry,y+36,layer,groups.relay,",63,0.01"+spawn(groups.loop)),
+        controlRecord(1268,entry,y+48,layer,groups.loop,",63,0"+spawn(groups.relay))
     };
-    auto spawned=",62,1,87,1,57,"+std::to_string(groups.loop);
+}
+
+inline std::vector<std::string> followRecords(Field field,FollowGroups groups,int layer) {
+    float y=std::max(0.f,field.origin.y-60);
+    auto records=trackingRecords(field.entry,y,groups,layer);
+    auto add=[&](int id,float x,float dy,int target,std::string const& properties) {
+        records.push_back(controlRecord(id,x,y+dy,layer,target,properties));
+    };
     if(field.exit) {
         add(1007,-30,0,groups.art,",10,0,35,0");
         add(1007,field.entry,0,groups.art,",10,0,35,1");
@@ -60,10 +73,6 @@ inline std::vector<std::string> followRecords(Field field,FollowGroups groups,in
         add(1616,*field.exit,24,groups.loop,"");
     }
     add(1268,field.entry,12,groups.loop,",63,0");
-    // Renew in game time, including when a platformer player stops going right.
-    add(901,field.entry,24,groups.art,",10,0,100,1,138,1,395,"+std::to_string(groups.center)+",544,1"+spawned);
-    add(901,field.entry,36,groups.art,",10,8,58,1,59,1,143,1,144,1,544,1"+spawned);
-    add(1268,field.entry,48,groups.loop,",63,8"+spawned);
     return records;
 }
 }

@@ -44,7 +44,7 @@ std::optional<CCPoint> fileOffset(LevelEditorLayer* ed,GameObject* anchor) {
     return file-anchor->getPosition();
 }
 
-std::string locate(LevelEditorLayer* ed,Field& field,CCSize square) {
+std::string locate(LevelEditorLayer* ed,Field& field,CCSize square,GameObject*& existing) {
     auto* world=ed->getAllObjects();
     if(!world)return "Could not read the editor.";
     std::unordered_set<GameObject*> selected;
@@ -70,15 +70,20 @@ std::string locate(LevelEditorLayer* ed,Field& field,CCSize square) {
             return "An object has invalid coordinates.";
         include(section,b);
     }
-    if(!selected.empty() && !section)return "Select level objects or clear the selection.";
     field=fieldFor(section);
     for(auto* sky:skies) {
         auto p=sky->getPosition()+*offset;
-        if(std::abs(p.x-field.origin.x-panelWidth*.5f)<.3f && std::abs(p.y-field.origin.y-panelHeight*.5f)<.3f &&
-           std::abs(square.width*std::abs(sky->m_scaleX)-panelWidth)<.3f &&
-           std::abs(square.height*std::abs(sky->m_scaleY)-panelHeight)<.3f)
-            return "Background already here. Undo or remove it to change the design.";
+        if(std::abs(square.width*std::abs(sky->m_scaleX)-panelWidth)>=.3f ||
+           std::abs(square.height*std::abs(sky->m_scaleY)-panelHeight)>=.3f)continue;
+        Point origin{p.x-panelWidth*.5f,p.y-panelHeight*.5f};
+        if(!selected.empty() && !section) {
+            if(!selected.contains(sky))continue;
+            if(existing)return "Select one background to update.";
+            field={origin,origin.x,std::nullopt};
+        } else if(std::abs(origin.x-field.origin.x)>=.3f || std::abs(origin.y-field.origin.y)>=.3f)continue;
+        existing=sky;
     }
+    if(!selected.empty() && !section && !existing)return "Select level objects, a background sky or clear the selection.";
     return {};
 }
 
@@ -92,6 +97,72 @@ public:
         return id>0 && id<=9999 && reserved.insert(id).second?id:0;
     }
 };
+
+// Reuse the existing art and pulse channels when Apply finds a 1.3.0 panel.
+// Only replace the three generated, spawn-triggered controls with the stock
+// layout and group assignments. Custom or ambiguous setups are left to the editor.
+std::string repairTracking(LevelEditorLayer* ed,GameObject* sky,Field field) {
+    constexpr auto already="Background already here. Undo or remove it to change the design.";
+    if(sky->m_groupCount!=2)return already;
+    int layer=sky->m_editorLayer;
+    if(ed->isLayerLocked(layer))return "Unlock the background's editor layer first.";
+    auto base=sky->getPosition()-CCPoint{panelWidth*.5f,panelHeight*.5f};
+    float y=std::max(0.f,field.origin.y-60);
+    base.y+=y-field.origin.y;
+    std::array<EffectGameObject*,3> old{};
+    for(auto* o:CCArrayExt<GameObject*>(ed->getAllObjects())) {
+        if(!o || o->m_editorLayer!=layer || o->m_editorLayer2!=0 || o->m_groupCount!=1)continue;
+        if(o->m_objectID!=901 && o->m_objectID!=1268)continue;
+        auto p=o->getPosition()-base;
+        if(std::abs(p.x)>.3f)continue;
+        auto e=typeinfo_cast<EffectGameObject*>(o);
+        if(!e || !e->m_isSpawnTriggered || !e->m_isMultiTriggered)continue;
+        if(!(p.y>=23.7f && p.y<=48.3f))continue;
+        int index=int(std::lround((p.y-24)/12));
+        if(std::abs(p.y-(24+index*12))>.3f)continue;
+        if(index==2) {
+            auto repeat=typeinfo_cast<SpawnTriggerGameObject*>(e);
+            if(!repeat || repeat->m_targetGroupID!=o->getGroupID(0) || std::abs(repeat->m_spawnDelay-8.f)>.001f)continue;
+        } else {
+            if(o->m_objectID!=901 || !e->m_isSilent)continue;
+            int target=e->m_targetGroupID;
+            if(target!=sky->getGroupID(0) && target!=sky->getGroupID(1))continue;
+            if(index==0) {
+                int pivot=e->m_targetModCenterID;
+                if(!e->m_useMoveTarget || !e->m_targetPlayer1 || e->m_moveTargetMode!=MoveTargetType::Both ||
+                   e->m_duration!=0 || pivot==target || (pivot!=sky->getGroupID(0) && pivot!=sky->getGroupID(1)))continue;
+            } else if(!e->m_lockToPlayerX || !e->m_lockToPlayerY || std::abs(e->m_duration-8.f)>.001f)continue;
+        }
+        if(old[index])return already;
+        old[index]=e;
+    }
+    if(!old[0] || !old[1] || !old[2] || old[0]->m_targetGroupID!=old[1]->m_targetGroupID)return already;
+    int loop=old[0]->getGroupID(0);
+    if(loop!=old[1]->getGroupID(0) || loop!=old[2]->getGroupID(0))return already;
+    FreeGroups free(ed);
+    FollowGroups groups{old[0]->m_targetGroupID,old[0]->m_targetModCenterID,loop,free.next()};
+    if(!groups.relay)return "One free group is needed to update tracking.";
+    std::string batch;
+    for(auto const& record:trackingRecords(field.entry,y,groups,layer))batch+=record;
+    auto added=ed->createObjectsFromString(batch.c_str(),true,false);
+    if(!added || added->count()!=old.size()) {
+        if(added)for(auto* o:CCArrayExt<GameObject*>(added))ed->removeObject(o,true);
+        return "Could not update tracking. Try again.";
+    }
+    auto originals=CCArray::create();
+    for(auto* e:old)originals->addObject(e);
+    auto restore=UndoObject::createWithArray(originals,UndoCommand::DeleteMulti);
+    auto ui=ed->m_editorUI;
+    for(auto* e:old) {
+        if(ui->m_selectedObject==e || (ui->m_selectedObjects && ui->m_selectedObjects->containsObject(e)))ui->deselectObject(e);
+        ed->removeObject(e,true);
+    }
+    ed->addToUndoList(restore,false);
+    ed->addToUndoList(UndoObject::createWithArray(added,UndoCommand::Paste),false);
+    ui->updateButtons();
+    ui->updateObjectInfoLabel();
+    return {};
+}
 
 std::string tint(Color c) {
     int high=std::max({c.r,c.g,c.b}), range=high-std::min({c.r,c.g,c.b});
@@ -301,12 +372,21 @@ class BackgroundPopup final : public Popup {
         if(job || !ed || LevelEditorLayer::get()!=ed.data() || ed->m_playbackMode!=PlaybackMode::Not || ed->m_editorUI->m_isPaused)return;
         int layer=std::max<int>(0,ed->m_currentLayer);
         Field field{};
-        std::string error=ed->isLayerLocked(layer)?"Unlock the current editor layer first.":locate(ed.data(),field,sizes[0]);
+        GameObject* existing=nullptr;
+        std::string error=ed->isLayerLocked(layer)?"Unlock the current editor layer first.":locate(ed.data(),field,sizes[0],existing);
+        if(error.empty() && existing) {
+            error=repairTracking(ed.data(),existing,field);
+            if(error.empty()) {
+                Notification::create("Background tracking updated",NotificationIcon::Success)->show();
+                onClose(nullptr);
+                return;
+            }
+        }
         FreeGroups groups(ed.data());
         FollowGroups follow{};
         if(error.empty()) {
-            follow={groups.next(),groups.next(),groups.next()};
-            if(!follow.art || !follow.center || !follow.loop)error="The player-following background needs three free groups.";
+            follow={groups.next(),groups.next(),groups.next(),groups.next()};
+            if(!follow.art || !follow.center || !follow.loop || !follow.relay)error="The player-following background needs four free groups.";
         }
         PulsePlan pulse;
         if(error.empty() && pulses)error=preparePulse(ed.data(),field,palette,layer,groups,pulse);
@@ -367,7 +447,7 @@ class BackgroundPopup final : public Popup {
         button("Shuffle",69,263,48,menu_selector(BackgroundPopup::onShuffle));
         button("Apply",69,263,20,menu_selector(BackgroundPopup::onApply));
         auto* selected=ed->m_editorUI->getSelectedObjects();
-        const char* hint=selected && selected->count()?"18 x 10  /  Follow P1 in section":"18 x 10  /  Follow P1";
+        const char* hint=selected && selected->count()?"18 x 10  /  Follow P1 X in section":"18 x 10  /  Follow P1 X";
         status=CCLabelBMFont::create(hint,"bigFont.fnt");
         status->setScale(.33f);status->setPosition({119,20});m_mainLayer->addChild(status);
         redraw();if(pulses)scheduleUpdate();return true;
