@@ -89,12 +89,28 @@ namespace {
         return position;
     }
 
+    bool hiddenSource(GameObject* object) {
+        // Node visibility also changes when the editor culls offscreen objects.
+        return object->m_isHide || object->m_isInvisibleBlock || object->m_isInvisible;
+    }
+
+    bool isFillerTile(GameObject* object) {
+        // The grid and colorable interior squares have artwork but no solid hitbox.
+        if (object->m_objectID != 5 && object->m_objectID != 211) return false;
+        // Classic also allows these IDs as its optional custom decorative stamp.
+        return object->getObjectZLayer() != ZLayer::T3 || object->m_zOrder != styles::resolve("Classic").detailOrder;
+    }
+
+    bool isBlockSource(GameObject* object) {
+        return object->m_objectType == GameObjectType::Solid || isFillerTile(object);
+    }
+
     std::optional<structure::Cell> structureCell(GameObject* block) {
-        if (block->m_objectType != GameObjectType::Solid ||
+        if (!isBlockSource(block) ||
             std::abs(std::remainder(block->getRotation(), 90.f)) > 0.01f) return std::nullopt;
         auto const center = block->getPosition();
         // The basic square occupies one 30-unit editor cell at normal scale.
-        if (block->m_objectID == 1) {
+        if (block->m_objectID == 1 || isFillerTile(block)) {
             float const width = 30.f * std::abs(block->m_scaleX);
             float const height = 30.f * std::abs(block->m_scaleY);
             if (width <= 0.f || std::abs(width - height) > 0.01f) return std::nullopt;
@@ -108,9 +124,32 @@ namespace {
         return structure::Cell{center.x, center.y, side, block->m_editorLayer, block->m_editorLayer2};
     }
 
+    struct Membership {
+        std::vector<int> ids;
+        explicit Membership(GameObject* source) {
+            for(int i=0;i<std::min<int>(source->m_groupCount,10);++i){
+                int group=source->getGroupID(i);
+                if(group>0)ids.push_back(group);
+            }
+            std::sort(ids.begin(),ids.end());
+            ids.erase(std::unique(ids.begin(),ids.end()),ids.end());
+        }
+        uint64_t signature() const {
+            uint64_t value=0;
+            for(int id:ids)value=(value^static_cast<uint64_t>(id))*1099511628211ULL;
+            return value;
+        }
+        std::string serialize() const {
+            std::string value;
+            for(int id:ids){if(!value.empty())value+='.';value+=std::to_string(id);}
+            return value;
+        }
+    };
+
     void appendDecoration(std::string& output, GameObject* block, int id, CCPoint position,
                           float scale, int order, std::string_view hsv = {},
-                          std::optional<CCSize> axisScales = std::nullopt, float axisRotation = 0.f, bool flipX = false, bool flipY = false) {
+                          std::optional<CCSize> axisScales = std::nullopt, float axisRotation = 0.f, bool flipX = false, bool flipY = false,
+                          std::string_view groupList = {}) {
         fmt::format_to(std::back_inserter(output),
             "1,{},2,{:.4f},3,{:.4f},6,{:.4f},20,{},24,{},25,{},61,{}",
             id, position.x, position.y, axisScales ? axisRotation : block->getRotation(), block->m_editorLayer,
@@ -126,6 +165,12 @@ namespace {
         if (!hsv.empty()) {
             fmt::format_to(std::back_inserter(output),
                 ",21,{0},22,{0},41,1,42,1,43,{1},44,{1}", whiteChannel, hsv);
+        }
+        if (!groupList.empty()) {
+            fmt::format_to(std::back_inserter(output), ",57,{}", groupList);
+        } else if (block->m_groupCount > 0) {
+            auto groups = Membership(block).serialize();
+            if (!groups.empty()) fmt::format_to(std::back_inserter(output), ",57,{}", groups);
         }
         output += ';';
     }
@@ -977,7 +1022,7 @@ namespace {
     Slope classicGeometry(GameObject* block, bool ramp) {
         if (ramp) return Slope::from(block);
         auto size = block->getContentSize();
-        if (block->m_objectID == 1) size = CCSize{30.f,30.f};
+        if (block->m_objectID == 1 || isFillerTile(block)) size = CCSize{30.f,30.f};
         if (block->m_objectID == 468) size = spriteSize(468);
         Slope visual{size.width * std::abs(block->m_scaleX),size.height * std::abs(block->m_scaleY),
                      block->getRotation(),false,false};
@@ -1392,14 +1437,7 @@ namespace {
             int order=(baseOrder?baseOrder:theme.accentOrder())+layer;
             CCSize scale{w/native.width,h/native.height};
             if (!pieces.claim(order,positionKey(source,source->getPosition()+p),{scale.width,scale.height,turn,false,id,groupKey})) return;
-            appendDecoration(out,source,id,saved+p,1.f,order,tint,scale,turn);
-            appendGroups();
-        }
-        void appendGroups() {
-            if (!groupList.empty()) {
-                out.pop_back();
-                fmt::format_to(std::back_inserter(out),",57,{};",groupList);
-            }
+            appendDecoration(out,source,id,saved+p,1.f,order,tint,scale,turn,false,false,groupList);
         }
         void place(int id,CCPoint p,float w,float h,float turn,std::string_view tint,int layer) {
             float size=id==circleID?circle:square;
@@ -1481,28 +1519,6 @@ namespace {
         return {size.width * std::abs(source->m_scaleX), size.height * std::abs(source->m_scaleY),
                 source->getRotation(), source->isFlipX(), source->isFlipY()};
     }
-
-    struct Membership {
-        std::vector<int> ids;
-        explicit Membership(GameObject* source) {
-            for(int i=0;i<std::min<int>(source->m_groupCount,10);++i){
-                int group=source->getGroupID(i);
-                if(group>0)ids.push_back(group);
-            }
-            std::sort(ids.begin(),ids.end());
-            ids.erase(std::unique(ids.begin(),ids.end()),ids.end());
-        }
-        uint64_t signature() const {
-            uint64_t value=0;
-            for(int id:ids)value=(value^static_cast<uint64_t>(id))*1099511628211ULL;
-            return value;
-        }
-        std::string serialize() const {
-            std::string value;
-            for(int id:ids){if(!value.empty())value+='.';value+=std::to_string(id);}
-            return value;
-        }
-    };
 
     struct LightSprites {
         CCSize halo=spriteSize(haloID), flare=spriteSize(flareID), ring=spriteSize(ringID);
@@ -1793,8 +1809,7 @@ namespace {
                     grouped.groupKey=brush.groupKey;
                     if (!brush.pieces.claim(order,key,grouped)) continue;
                     appendDecoration(brush.out,brush.source,slopePanelID,brush.saved+offset,1.f,order,color,
-                                     CCSize{pose.sx,pose.sy},pose.angle,pose.flipX);
-                    brush.appendGroups();
+                                     CCSize{pose.sx,pose.sy},pose.angle,pose.flipX,false,brush.groupList);
                 }
             }
         }
@@ -2117,7 +2132,7 @@ namespace {
         void planLamp(GameObject* source) {
             auto trim=objectTrim(source);
             bool ramp=source->m_objectType==GameObjectType::Slope,spike=isSpike(source);
-            if(trim.kind==TrimKind::None && !spike && !ramp && source->m_objectType!=GameObjectType::Solid)return;
+            if(trim.kind==TrimKind::None && !spike && !ramp && !isBlockSource(source))return;
             Membership membership(source);
             if(membership.ids.size()>=10) {fullGroups=true;return;}
             auto g=sourceGeometry(source,trim,ramp,spike);
@@ -2222,6 +2237,7 @@ namespace {
         }
 
         void indexObject(GameObject* object) {
+            if (hiddenSource(object) && object->m_objectID != pulseID && object->m_objectID != 1007) return;
             if (hasLegacyLights && object->m_objectID == 1754 && object->m_zOrder == (dark ? 86 : 87)
                 && object->getObjectZLayer() == ZLayer::T3 && object->m_groupCount == 0) {
                 previousGlows.emplace(positionKey(object, object->getPosition()), object);
@@ -2276,9 +2292,10 @@ namespace {
         }
 
         void mapStructure(GameObject* block) {
+            if (hiddenSource(block)) return;
             if(triggerDeco)planLamp(block);
             bool const slope = block->m_objectType == GameObjectType::Slope;
-            if (slope || block->m_objectType == GameObjectType::Solid) {
+            if (slope || isBlockSource(block)) {
                 auto geometry = classicGeometry(block,slope);
                 if (!slope && !isThinRail(geometry)) {
                     if (auto cell = structureCell(block)) structureSelection.add(*cell);
@@ -2303,17 +2320,18 @@ namespace {
         }
 
         bool decorateBlock(GameObject* block) {
+            if (hiddenSource(block)) return true;
             bool const slope = block->m_objectType == GameObjectType::Slope;
             bool const spike = isSpike(block);
             auto const trim=objectTrim(block);
-            if (trim.kind==TrimKind::None && !spike && !slope && block->m_objectType != GameObjectType::Solid) {
+            if (trim.kind==TrimKind::None && !spike && !slope && !isBlockSource(block)) {
                 return true;
             }
             auto const geometry = sourceGeometry(block,trim,slope,spike);
             auto const sourceCenter = block->getPosition();
             auto const key = panelKey(slope ? slopePanelID : panelID, block, sourceCenter);
             bool const hasPanels = occupied.contains(key);
-            bool const rail = block->m_objectType == GameObjectType::Solid && trim.kind == TrimKind::None
+            bool const rail = isBlockSource(block) && trim.kind == TrimKind::None
                 && isThinRail(geometry)
                 && (!classic || decorationID == classicDefaultID);
             if (trim.kind==TrimKind::None && !spike && !rail && !visited.insert(key).second) {
@@ -2401,7 +2419,7 @@ namespace {
                 appendSlope(motif, block, position, geometry, theme, hasPanels, frameOrder, glowOrder,
                             detailOrder, triangleSize, glowSize, circleWidth, panelWidth, finishes);
             } else {
-                auto const blockSize = block->getContentSize();
+                auto const blockSize = isFillerTile(block) ? CCSize{30.f,30.f} : block->getContentSize();
                 float const side = neighbors.connected() ? static_cast<float>(cell->side) : std::clamp(
                     std::min(blockSize.width * blockScale, blockSize.height * std::abs(block->m_scaleY)),
                     1.f, 120.f);
