@@ -1,4 +1,5 @@
-#include "scene.hpp"
+#include "pulse.hpp"
+#include <bitset>
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
 #include <Geode/ui/ColorPickPopup.hpp>
@@ -11,7 +12,6 @@ using namespace geode::prelude;
 namespace {
 using namespace background;
 constexpr int backOrder=-870;
-constexpr std::array names{"Alpine","City","Orbit"};
 constexpr auto& ids=nativeIDs;
 
 bool generated(GameObject* o) {
@@ -126,20 +126,63 @@ std::string tint(Color c) {
         high?double(range)/high:0.,high/255.-1.);
 }
 
+std::string preparePulse(LevelEditorLayer* ed,Area const& area,Palette palette,int layer,PulsePlan& plan) {
+    if(!ed->m_levelSettings)return "Could not read the level colors.";
+    std::bitset<1000> used;
+    auto reserve=[&](int id){if(id>0 && id<1000)used.set(id);};
+    for(auto* o:CCArrayExt<GameObject*>(ed->getAllObjects())) {
+        if(!o)continue;
+        if(o->m_baseColor)reserve(o->m_baseColor->getColorMode());
+        if(o->m_detailColor)reserve(o->m_detailColor->getColorMode());
+        if(o->m_objectID==899)reserve(o->m_targetColor);
+        if(auto* e=typeinfo_cast<EffectGameObject*>(o)) {
+            reserve(e->m_copyColorID);
+            if(o->m_objectID==1006 && e->m_pulseTargetType==0)reserve(e->m_targetGroupID);
+        }
+    }
+    auto settings=ed->m_levelSettings->getSaveString();
+    auto header=geode::utils::string::split(std::string_view(settings.c_str(),settings.size()),",");
+    for(size_t k=0;k+1<header.size();k+=2)if(header[k]=="kS38") {
+        for(auto& channel:geode::utils::string::split(header[k+1],"|")) {
+            auto fields=geode::utils::string::split(channel,"_");
+            for(size_t j=0;j+1<fields.size();j+=2)if(fields[j]=="6" || fields[j]=="9")
+                reserve(geode::utils::numFromString<int>(fields[j+1]).unwrapOr(0));
+        }
+    }
+    int next=999;
+    for(int& id:plan.circuit.channels) {
+        while(next>0 && used.test(next))--next;
+        if(!next)return "Nine Circles needs four free color channels.";
+        id=next--;
+    }
+    gd::unordered_set<int> reserved;
+    auto freeGroup=[&] {
+        int id=ed->getNextFreeGroupID(reserved);
+        return id>0 && id<=9999 && reserved.insert(id).second?id:0;
+    };
+    for(int& id:plan.circuit.phases)if(!(id=freeGroup()))return "Nine Circles needs five free groups.";
+    if(!(plan.circuit.runGroup=freeGroup()))return "Nine Circles needs five free groups.";
+    auto b=area.bounds;
+    plan.build(palette,{b.left+area.fileOffset.x,b.bottom+area.fileOffset.y,
+                         b.right+area.fileOffset.x,b.top+area.fileOffset.y},layer);
+    return {};
+}
+
 class Placement {
     Ref<LevelEditorLayer> editor;
     Area area;
     Sizes sizes;
     int layer;
     std::vector<Piece> art;
+    PulsePlan pulse;
     Ref<CCArray> added=CCArray::create();
     size_t initial;
     bool committed=false;
 public:
-    Placement(LevelEditorLayer* ed,Area a,Sizes s,int l,std::vector<Piece> pieces)
-      :editor(ed),area(a),sizes(s),layer(l),art(std::move(pieces)),initial(ed->getAllObjects()->count()) {}
+    Placement(LevelEditorLayer* ed,Area a,Sizes s,int l,std::vector<Piece> pieces,PulsePlan effect)
+      :editor(ed),area(a),sizes(s),layer(l),art(std::move(pieces)),pulse(std::move(effect)),initial(ed->getAllObjects()->count()) {}
     size_t count() const {return added->count();}
-    size_t total() const {return art.size();}
+    size_t total() const {return art.size()+pulse.records.size();}
     bool advance() {
         auto* world=editor->getAllObjects();
         if(!world || world->count()!=initial+count())return false;
@@ -148,15 +191,23 @@ public:
         std::string batch;
         batch.reserve((end-first)*160);
         for(size_t i=first;i<end;++i) {
+            if(i>=art.size()){batch+=pulse.records[i-art.size()];continue;}
             auto const& p=art[i];
             auto kind=static_cast<size_t>(p.shape);
-            auto hsv=tint(p.color);
+
             fmt::format_to(std::back_inserter(batch),
                 "1,{},2,{:.4f},3,{:.4f},6,{:.4f},4,{},20,{},24,{},25,{},128,{:.5f},129,{:.5f},"
-                "21,1011,22,1011,41,1,42,1,43,{},44,{},96,1,64,1,67,1;",
+                "96,1,64,1,67,1,",
                 ids[kind],b.left+area.fileOffset.x+p.x,b.bottom+area.fileOffset.y+p.y,p.angle,
                 int(p.shape==Shape::Fall),layer,int(ZLayer::B5),backOrder+p.depth,
-                p.w/sizes[kind].width,p.h/sizes[kind].height,hsv,hsv);
+                p.w/sizes[kind].width,p.h/sizes[kind].height);
+            if(p.phase>=0) {
+                int channel=pulse.circuit.channels[p.phase];
+                fmt::format_to(std::back_inserter(batch),"21,{},22,{};",channel,channel);
+            } else {
+                auto hsv=tint(p.color);
+                fmt::format_to(std::back_inserter(batch),"21,1011,22,1011,41,1,42,1,43,{},44,{};",hsv,hsv);
+            }
         }
         auto* inserted=editor->createObjectsFromString(batch.c_str(),true,false);
         if(!inserted)return false;
@@ -189,15 +240,30 @@ class BackgroundPopup final : public Popup {
     Sizes sizes{};
     CCNode* preview=nullptr;
     CCLabelBMFont* status=nullptr;
-    std::array<CCMenuItemSpriteExtra*,3> tabs{};
+    std::array<CCMenuItemSpriteExtra*,names.size()> tabs{};
     std::array<CCLayerColor*,2> swatches{};
     std::unique_ptr<Placement> job;
+    ButtonSprite* pulseButton=nullptr;
+    bool pulses=false;
+    float elapsed=0;
+    std::vector<std::pair<CCSprite*,int>> bands;
+
+    void animate(float dt) {
+        elapsed=std::fmod(elapsed+dt,4*pulseStep());
+        std::array<Color,4> colors{};
+        for(int i=0;i<4;++i)colors[i]=phaseColor(palette,i,elapsed);
+        for(auto [sprite,phase]:bands) {
+            auto c=colors[phase];
+            sprite->setColor(ccc3(c.r,c.g,c.b));
+        }
+    }
 
     static int pack(Color c) {return (c.r<<16)|(c.g<<8)|c.b;}
     static Color unpack(int n) {return {(n>>16)&255,(n>>8)&255,n&255};}
     void redraw() {
+        bands.clear();
         preview->removeAllChildren();
-        for(auto const& p:Scene(theme,palette,seed).generate(1)) {
+        for(auto const& p:Scene(theme,palette,seed).generate(1,pulses)) {
             auto k=size_t(p.shape);
             auto* s=CCSprite::createWithSpriteFrame(frames[k]);
             s->setScaleX(.5f*p.w/sizes[k].width);
@@ -207,8 +273,10 @@ class BackgroundPopup final : public Popup {
             s->setFlipX(p.shape==Shape::Fall);
             s->setColor(ccc3(p.color.r,p.color.g,p.color.b));
             preview->addChild(s);
+            if(p.phase>=0)bands.emplace_back(s,p.phase);
         }
-        for(int i=0;i<3;++i)tabs[i]->setOpacity(i==int(theme)?255:146);
+        if(pulses)animate(0);
+        for(size_t i=0;i<tabs.size();++i)tabs[i]->setOpacity(i==size_t(theme)?255:146);
         for(int i=0;i<2;++i) {
             auto c=i?palette.accent:palette.sky;
             swatches[i]->setColor(ccc3(c.r,c.g,c.b));
@@ -240,6 +308,14 @@ class BackgroundPopup final : public Popup {
         });
         picker->show();
     }
+    void onPulse(CCObject*) {
+        if(job)return;
+        pulses=!pulses;
+        Mod::get()->setSavedValue("nine-circles",pulses);
+        pulseButton->setString(pulses?"Nine Circles ON":"Nine Circles OFF");
+        if(pulses)scheduleUpdate();else unscheduleUpdate();
+        redraw();
+    }
     void onShuffle(CCObject*) {
         if(job)return;
         seed=(seed+1)%1000000;redraw();
@@ -251,22 +327,25 @@ class BackgroundPopup final : public Popup {
         Area area;
         std::string error=ed->isLayerLocked(layer)?"Unlock the current editor layer first.":locate(ed.data(),area,sizes[0]);
         std::vector<Piece> art;
+        PulsePlan pulse;
+        if(error.empty() && pulses)error=preparePulse(ed.data(),area,palette,layer,pulse);
         if(error.empty()) {
-            art=Scene(theme,palette,seed,area.bounds.width()/(480.f*area.tiles),area.bounds.height()/240.f).generate(area.tiles);
-            if(art.empty())error="This design needs over 12,000 objects. Select a shorter section.";
+            art=Scene(theme,palette,seed,area.bounds.width()/(480.f*area.tiles),area.bounds.height()/240.f).generate(area.tiles,pulses);
+            if(art.empty() || art.size()+pulse.records.size()>Scene::maxPieces)error="This design needs over 12,000 objects. Select a shorter section.";
         }
         if(!error.empty()){FLAlertLayer::create("Background Maker",error,"OK")->show();return;}
-        job=std::make_unique<Placement>(ed.data(),area,sizes,layer,std::move(art));
+        job=std::make_unique<Placement>(ed.data(),area,sizes,layer,std::move(art),std::move(pulse));
         status->setString(fmt::format("{} - adding background...",area.scope).c_str());
-        scheduleUpdate();
+        if(!pulses)scheduleUpdate();
     }
-    void update(float) override {
-        if(!job)return;
+    void update(float dt) override {
+        if(!job){if(pulses)animate(dt);return;}
         if(!job->advance()) {
-            unscheduleUpdate();job.reset();
+            if(!pulses)unscheduleUpdate();
+            job.reset();
             status->setString("Could not finish inserting. Try again.");
         } else if(job->count()==job->total()) {
-            unscheduleUpdate();job->commit();job.reset();
+            job->commit();job.reset();
             Mod::get()->setSavedValue("style",int(theme));
             Mod::get()->setSavedValue("variant",int(seed));
             Notification::create("Background added",NotificationIcon::Success)->show();
@@ -277,7 +356,7 @@ class BackgroundPopup final : public Popup {
         unscheduleUpdate();job.reset();Popup::onClose(sender);
     }
     bool setup(LevelEditorLayer* ed) {
-        if(!Popup::init(276,245,"GJ_square05.png"))return false;
+        if(!Popup::init(304,268,"GJ_square05.png"))return false;
         editor=ed;setTitle("Background Maker");
         for(size_t k=0;k<ids.size();++k) {
             auto* name=ObjectToolbox::sharedState()->intKeyToFrame(ids[k]);
@@ -286,31 +365,35 @@ class BackgroundPopup final : public Popup {
             sizes[k]=frames[k]->getOriginalSize();
             if(sizes[k].width<=0 || sizes[k].height<=0)return false;
         }
-        theme=static_cast<Theme>(std::clamp(Mod::get()->getSavedValue<int>("style",0),0,2));
+        theme=static_cast<Theme>(std::clamp(Mod::get()->getSavedValue<int>("style",0),0,int(names.size())-1));
         seed=std::clamp(Mod::get()->getSavedValue<int>("variant",23),0,999999);
+        pulses=Mod::get()->getSavedValue<bool>("nine-circles",false);
         loadColors();
         auto button=[&](char const* label,int w,float x,float y,SEL_MenuHandler action,int tag=0) {
             auto* sprite=ButtonSprite::create(label,w,0,.52f,true);
             auto* b=CCMenuItemSpriteExtra::create(sprite,this,action);
             b->setScale(.82f);b->setPosition({x,y});b->setTag(tag);m_buttonMenu->addChild(b);return b;
         };
-        for(int i=0;i<3;++i)tabs[i]=button(names[i],84,56.f+82*i,202,menu_selector(BackgroundPopup::onTab),i);
-        preview=CCNode::create();preview->setPosition({18,69});m_mainLayer->addChild(preview);
+        for(size_t i=0;i<tabs.size();++i)
+            tabs[i]=button(names[i],93,58.f+94*(i%3),222.f-24*(i/3),menu_selector(BackgroundPopup::onTab),i);
+        preview=CCNode::create();preview->setPosition({32,67});m_mainLayer->addChild(preview);
         for(int i=0;i<2;++i) {
-            float x=47.f+i*65;
-            auto* b=button(i?"Accent":"Sky",64,x,51,menu_selector(BackgroundPopup::onColor),i);
+            float x=34.f+i*56;
+            auto* b=button(i?"Accent":"Sky",57,x,48,menu_selector(BackgroundPopup::onColor),i);
             swatches[i]=CCLayerColor::create({255,255,255,255},36,3);
             swatches[i]->setPosition({b->getContentSize().width*.5f-18,1});
             b->addChild(swatches[i],2);
         }
-        button("Shuffle",65,178,51,menu_selector(BackgroundPopup::onShuffle));
-        button("Apply",65,238,51,menu_selector(BackgroundPopup::onApply));
+        auto* toggle=button(pulses?"Nine Circles ON":"Nine Circles OFF",119,177,48,menu_selector(BackgroundPopup::onPulse));
+        pulseButton=static_cast<ButtonSprite*>(toggle->getNormalImage());
+        button("Shuffle",69,263,48,menu_selector(BackgroundPopup::onShuffle));
+        button("Apply",69,263,20,menu_selector(BackgroundPopup::onApply));
         auto* selected=ed->m_editorUI->getSelectedObjects();
         const char* hint=selected && selected->count()?"Apply to the selected section":
             ed->getAllObjects() && ed->getAllObjects()->count()?"Apply to the level":"Apply to the camera view";
         status=CCLabelBMFont::create(hint,"bigFont.fnt");
-        status->setScale(.33f);status->setPosition({138,22});m_mainLayer->addChild(status);
-        redraw();return true;
+        status->setScale(.33f);status->setPosition({119,20});m_mainLayer->addChild(status);
+        redraw();if(pulses)scheduleUpdate();return true;
     }
 public:
     static void open(LevelEditorLayer* ed) {

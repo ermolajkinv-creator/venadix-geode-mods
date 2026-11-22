@@ -11,7 +11,8 @@
 
 namespace background {
 
-enum class Theme { Alpine, City, Orbit };
+enum class Theme { Alpine, City, Orbit, Inferno, Aurora, Abyss };
+inline constexpr std::array names{"Alpine","City","Orbit","Solar Inferno","Aurora","Abyss"};
 enum class Shape { Box, Disc, Rise, Fall, Wash, Halo, Flare, Peak };
 inline constexpr std::array nativeIDs{3638,3637,693,693,503,3828,3969,3628};
 inline constexpr int lastDepth=22;
@@ -21,10 +22,13 @@ struct Color {
     bool operator==(Color const&) const = default;
 };
 struct Palette { Color sky, accent; };
-inline constexpr std::array<Palette,3> palettes{{
+inline constexpr std::array<Palette,names.size()> palettes{{
     {{64, 88, 127}, {255, 182, 119}},
     {{33, 40, 76}, {248, 135, 109}},
-    {{28, 25, 61}, {138, 204, 221}}
+    {{28, 25, 61}, {138, 204, 221}},
+    {{48, 13, 37}, {255, 107, 43}},
+    {{20, 39, 66}, {113, 236, 184}},
+    {{10, 40, 68}, {85, 211, 235}}
 }};
 
 inline Color mix(Color a, Color b, float t) {
@@ -50,6 +54,7 @@ struct Piece {
     Color color;
     int depth;
     float angle=0; // clockwise, as stored in the level
+    int phase=-1;
     bool operator==(Piece const&) const = default;
 };
 inline uint32_t hash(uint32_t seed, uint32_t index) {
@@ -534,20 +539,185 @@ class Scene {
             disc(px+w*.045f,py+.55f,w*.86f,w*.13f,night,22);
         }
     }
+    // Each band shares its end vertices with the next one, including at a tile seam.
+    void pulseBands(int n) {
+        float x=n*tile;
+        for(int phase=0;phase<4;++phase) {
+            float y=146+18.f*phase;
+            float h=5.f+phase*.6f;
+            size_t first=art.size();
+            auto band=[&](Point a,Point b) {
+                Point offset{0,h};
+                facet(a,b,b+offset,palette.accent,2);
+                facet(a,b+offset,a+offset,palette.accent,2);
+            };
+            band({x,y-20},{x+98,y+23});
+            band({x+98,y+23},{x+202,y-25});
+            band({x+202,y-25},{x+265,y+3});
+            float rx=25+phase*14.f, ry=rx*.58f;
+            Point center{x+363,147};
+            Point left=center+Point{-rx,0}, right=center+Point{rx,0};
+            Point top=center+Point{0,ry}, bottom=center+Point{0,-ry};
+            band(left,top);band(top,right);band(left,bottom);band(bottom,right);
+            band({x+445,y-4},{x+480,y-20});
+            for(size_t i=first;i<art.size();++i)art[i].phase=phase;
+        }
+    }
+
+    void inferno(int n) {
+        auto [sky,light]=palette;
+        float x=n*tile;
+        unsigned k=64000u+n*151u;
+        auto basalt=mix(sky,ink,.66f), ember=mix(sky,light,.65f), gold=mix(light,paper,.56f);
+        bool sunLeft=(n%2==0);
+        if(n%3!=2) {
+            float sx=x+(sunLeft?106:357)+18*noise(k),sy=152+13*noise(k+1),r=40+7*noise(k+2);
+            halo(sx,sy,164,145,ember,3);
+            disc(sx,sy,2*r,2*r,mix(light,paper,.18f),4);
+            // Carve horizontal atmospheric bands from the lower limb of the solar disc.
+            for(int j=0;j<3;++j) {
+                float dy=-r*(.28f+.24f*j);
+                float w=2*std::sqrt(r*r-(dy-2)*(dy-2));
+                box(sx-w/2,sy+dy-2,w,2.f+j,mix(light,sky,.38f+.13f*j),5);
+            }
+        }
+        ridge(n,9,78,31,mix(sky,light,.30f),mix(sky,light,.24f),6);
+        float vent=x+(sunLeft?313:144)+15*noise(k+3),h=111+22*noise(k+4);
+        Point left{vent-136,22}, lip{vent-17,h}, lip2{vent+13,h-4}, right{vent+124,22}, foot{vent+27,22};
+        box(left.x,0,right.x-left.x,22,basalt,8);
+        facet(left,lip,foot,basalt,8);facet(lip,lip2,foot,basalt,8);
+        facet(lip2,right,foot,mix(basalt,light,.14f),8);
+        Point ledge=left*.27f+lip*.73f, toe=left*.57f+foot*.43f;
+        facet(ledge,lip,toe,mix(basalt,light,.10f),9);
+        facet(lip2,right*.39f+lip2*.61f,right*.37f+foot*.63f,mix(basalt,light,.25f),9);
+        for(int j=0;j<4;++j) {
+            float u=.23f+.14f*j;
+            auto a=left*(1-u)+lip*u;
+            auto b=(a+toe)*.5f;
+            stroke(a*.9f+b*.1f,b,1.1f,mix(basalt,light,.18f),9);
+        }
+        stroke(lip,lip2,3,gold,9);
+        std::array<Point,5> lava{{lip2,{vent+7,h-20},{vent+23,h-35},{vent+15,h-49},{vent+36,26}}};
+        for(size_t j=1;j<lava.size();++j) {
+            stroke(lava[j-1],lava[j],5.f-j*.45f,ember,9);
+            stroke(lava[j-1],lava[j],1.8f-j*.2f,gold,10);
+        }
+        stroke(lava[2],{vent+34,h-46},1.4f,light,10);
+        for(int j=0;j<19;++j) {
+            float drift=noise(k+6+j),py=h+4+drift*49,px=vent+drift*22+(noise(k+28+j)-.5f)*(9+39*drift);
+            float d=1+1.7f*noise(k+51+j);
+            disc(px,py,d,d,mix(ember,gold,1-drift),11);
+            if(j%6==0)halo(px,py,8,8,ember,11);
+        }
+        ridge(n,11,19,12,mix(basalt,ink,.38f),basalt,15);
+        for(int j=0;j<5;++j) {
+            float a=x+18+91*j+14*noise(k+75+j);
+            stroke({a,7},{a+17,10},1.4f,ember,16);
+            stroke({a+17,10},{a+28,8},1.f,ember,16);
+        }
+    }
+
+    void aurora(int n) {
+        auto [sky,light]=palette;
+        float x=n*tile;
+        unsigned k=83000u+n*137u;
+        stars(n,20);
+        // Sample continuous curtains in world space so adjacent panels share a fold.
+        for(int veil=0;veil<2;++veil) {
+            auto point=[&](float u)->Point {
+                auto t=u*.018f+veil*2.1f+noise(83122)*6.f;
+                return {u,137+veil*26.f+17*std::sin(t)+8*std::sin(t*1.8f)};
+            };
+            for(int j=0;j<64;++j) {
+                auto a=point(x+j*7.5f),b=point(x+(j+1)*7.5f);
+                float wave=.5f+.5f*std::sin(a.x*.031f+veil);
+                float height=16+22*wave+8*std::sin(a.x*.12f);
+                auto c=mix(sky,light,.30f+.17f*wave+.11f*veil);
+                wash(a.x,(a.y+b.y)*.5f,b.x-a.x,height,c,3+veil*2);
+                // The bright hem follows the foot of each curtain.
+                Point rim{0,1.6f};
+                facet(a,b,b+rim,c,4+veil*2);
+                facet(a,b+rim,a+rim,c,4+veil*2);
+                if(j%12==5)halo(a.x,a.y,36,12,mix(sky,c,.64f),3+veil*2);
+            }
+        }
+        ridge(n,8,75,27,mix(sky,light,.28f),mix(sky,light,.19f),8);
+        auto forest=mix(sky,ink,.63f),water=mix(sky,ink,.40f);
+        ridge(n,10,41,16,forest,mix(forest,ink,.35f),10);
+        for(int j=0;j<17;++j) {
+            float px=x+13+27*j+5*noise(k+j),h=14+22*noise(k+23+j);
+            spruce(px,29,h,forest,11);
+        }
+        box(x,0,tile,31,water,12);
+        wash(x,0,tile,31,mix(water,light,.29f),13);
+        for(int j=0;j<24;++j) {
+            float px=x+20+431*noise(k+45+j),py=4+24*noise(k+70+j);
+            box(px,py,4+16*noise(k+97+j),.9f,mix(water,light,.18f+py*.009f),14);
+        }
+    }
+
+    void abyss(int n) {
+        auto [sky,light]=palette;
+        float x=n*tile;
+        unsigned k=102000u+n*151u;
+        auto sea=mix(sky,ink,.48f), reef=mix(sea,ink,.53f), gleam=mix(sky,light,.70f);
+        for(int j=0;j<4;++j) {
+            float px=x+46+j*113+17*noise(k+j);
+            facet({px,240},{px+23,240},{px-41,92+25*noise(k+6+j)},mix(sky,light,.25f),3);
+        }
+        ridge(n,9,46,21,mix(sky,light,.17f),mix(sky,light,.12f),5);
+        for(int j=0;j<3;++j) {
+            float cx=x+60+151*j+35*noise(k+12+j),cy=94+75*noise(k+17+j);
+            float r=10+(j==n%3?12:1)+5*noise(k+22+j);
+            halo(cx,cy,r*3.3f,r*2.6f,gleam,6);
+            // A vaulted bell with a folded rim and separate drifting tentacles.
+            for(int i=0;i<5;++i) {
+                float u=(i-2)*r*.32f, sway=6*std::sin(i+k%7),end=cy-r*(1.1f+noise(k+i+j*5+30));
+                Point a{cx+u,cy},b{cx+u+sway,cy-r*.68f},c{cx+u+sway*.4f,end};
+                stroke(a,b,1.35f,gleam,7);stroke(b,c,.9f,mix(sky,light,.50f),7);
+            }
+            Point hub{cx,cy};
+            for(int seg=0;seg<10;++seg) {
+                auto dome=[&](int s)->Point {
+                    float a=s*std::numbers::pi_v<float>/10;
+                    return {cx+r*std::cos(a),cy+r*.82f*std::sin(a)};
+                };
+                facet(hub,dome(seg),dome(seg+1),mix(gleam,light,.42f-.033f*seg),8);
+            }
+            auto shine=mix(light,paper,.46f);
+            stroke({cx-r*.75f,cy+r*.51f},{cx-r*.42f,cy+r*.73f},1.1f,shine,9);
+            disc(cx,cy,r*2,r*.26f,mix(sea,light,.44f),9);
+            for(int l=0;l<3;++l)disc(cx+(l-1)*r*.51f,cy+r*.04f,r*.19f,1.5f,light,10);
+        }
+        ridge(n,10,22,14,reef,mix(reef,light,.14f),12);
+        for(int j=0;j<8;++j) {
+            float px=x+20+j*56+8*noise(k+60+j),h=20+30*noise(k+70+j);
+            Point root{px,12},middle{px+4,12+h*.52f},tip{px-2,12+h};
+            facet(root,middle,{px-4,12+h*.36f},reef,14);
+            facet(middle,tip,{px-4,12+h*.36f},reef,14);
+            facet(middle,{px+12,12+h*.80f},{px+6,12+h*.50f},reef,14);
+            float by=44+44*noise(k+80+j);
+            disc(px+10,by,3,3,gleam,15);disc(px+10,by,2,2,sea,16);
+        }
+    }
 public:
     static constexpr int maxPieces=12000;
     static constexpr int maxTiles=maxPieces/40;
     Scene(Theme t,Palette colors,uint32_t variant,float sx=1,float sy=1)
         :theme(t),palette(colors),seed(variant),scaleX(sx),scaleY(sy){}
-    std::vector<Piece> generate(int tiles) {
+    std::vector<Piece> generate(int tiles,bool pulses=false) {
         art.clear();
         if(tiles<1 || tiles>maxTiles)return {};
         for(int n=0;n<tiles;++n) {
             sky(n);
+            if(pulses)pulseBands(n);
             switch(theme) {
                 case Theme::Alpine: alpine(n); break;
                 case Theme::City: city(n); break;
                 case Theme::Orbit: orbit(n); break;
+                case Theme::Inferno: inferno(n); break;
+                case Theme::Aurora: aurora(n); break;
+                case Theme::Abyss: abyss(n); break;
             }
             if(art.size()>maxPieces)return {};
         }
