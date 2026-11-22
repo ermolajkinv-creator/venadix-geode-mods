@@ -495,7 +495,7 @@ class $modify(VenadixRun,PlayLayer) {
                 node=line.text;
             }
             node->setVisible(true); node->setAnchorPoint({right?1.f:0.f,.5f}); node->setPosition({x,y});
-            node->setScale(std::min(.48f*gap/12.8f,size.width*.65f/std::max(1.f,node->getContentWidth())));
+            node->setScale(std::min(.38f*gap/12.8f,size.width*.65f/std::max(1.f,node->getContentWidth())));
         }
         for (;index<s.lines.size();++index) s.lines[index].hide();
     }
