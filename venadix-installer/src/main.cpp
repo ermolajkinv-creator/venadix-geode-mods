@@ -48,10 +48,12 @@ namespace {
         Package{"venadix.nine-circles", "Nine Circles", "Outline and glow with editable edge opacity",
                 {1,8,0}, {5,0,0}, "b73bea1eb4160e8d0d3ad7ed788dff0b1f6e23a79588f98f766f15624de87339", true, {255,174,66}},
         Package{"venadix.background-maker", "Background Maker", "Timed player X lock and six backgrounds",
-                {1,5,0}, {5,0,0}, "5fe1a376ec610421b2417c94eb7e0be29a7eb302e1aaf812ba0a2eb89fe9dc6b", true, {139,211,225}}
+                {1,5,0}, {5,0,0}, "5fe1a376ec610421b2417c94eb7e0be29a7eb302e1aaf812ba0a2eb89fe9dc6b", true, {139,211,225}},
+        Package{"venadix.friend-icon", "Friend Icon", "Insert a player's icon by username",
+                {1,0,0}, {5,0,0}, "07b96a64d7b7a8b8c1afb6c1c52a7a2d09f545d58fd6e25d03dab563ecd2cb55", true, {170,216,155}}
     };
     constexpr size_t count = packages.size();
-    constexpr std::array<size_t, 8> catalogPackages{0, 1, 3, 4, 5, 6, 7, 8};
+    constexpr std::array<size_t, 9> catalogPackages{0, 1, 3, 4, 5, 6, 7, 8, 9};
     constexpr size_t rows = catalogPackages.size();
 
     struct Match {
@@ -221,7 +223,7 @@ namespace {
         std::array<CCMenuItemSpriteExtra*, rows> buttons{};
         std::array<CCLabelBMFont*, rows> statuses{};
         CCLabelBMFont* footer = nullptr;
-        static constexpr float width = 342.f, height = 288.f;
+        static constexpr float width = 342.f, height = 304.f;
 
         CCLabelBMFont* label(char const* text, float x, float y, float scale, ccColor3B color) {
             auto* item = CCLabelBMFont::create(text, "bigFont.fnt");
@@ -258,7 +260,7 @@ namespace {
             setTitle("Venadix Installer", "goldFont.fnt", .75f, 20.f);
             for (size_t i = 0; i < rows; ++i) {
                 auto const& p = packages[catalogPackages[i]];
-                float y = 247.f - i * 28.f;
+                float y = height - 41.f - i * 27.f;
                 auto* card = CCLayerColor::create({20, 27, 39, 216}, width - 32.f, 27.f);
                 card->ignoreAnchorPointForPosition(false);
                 card->setAnchorPoint({0,0});

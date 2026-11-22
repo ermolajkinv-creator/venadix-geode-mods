@@ -21,6 +21,10 @@ jobs:
         run: |
           g++ -std=c++23 -O2 image-importer/src/image.cpp image-importer/tests/plan.cpp -o "$RUNNER_TEMP/image-plan-test"
           "$RUNNER_TEMP/image-plan-test"
+      - name: Test profile icon lookup and raster conversion
+        run: |
+          g++ -std=c++23 -O2 -Iimage-importer/src image-importer/src/image.cpp friend-icon/tests/icon.cpp -o "$RUNNER_TEMP/friend-icon-test"
+          "$RUNNER_TEMP/friend-icon-test"
       - name: Test large Auto Decorator batches
         run: |
           g++ -std=c++23 -O2 auto-decorator/tests/batches.cpp -o "$RUNNER_TEMP/deco-batch-test"
