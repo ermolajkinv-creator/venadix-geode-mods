@@ -1,4 +1,5 @@
 #include "panel.hpp"
+#include "cheat-indicator.hpp"
 #include "hub-skin.hpp"
 #include "hub-help.hpp"
 #include "suite.hpp"
@@ -31,7 +32,14 @@ CCNode* caption(std::string const& text,float font,float width,ccColor3B color={
     auto* label=CCLabelBMFont::create(text.c_str(),"bigFont.fnt");
     label->limitLabelWidth(width,font/31.f,.12f); label->setColor(color); return label;
 }
-void placeText(CCNode* node,std::string const& text,float x,float y,float font,float width,bool left=false,ccColor3B color={245,241,247}) {
+void placeText(CCNode* node,std::string const& text,float x,float y,float font,float width,bool left=false,ccColor3B color={245,241,247},bool indicatorPreview=false) {
+    if (indicatorPreview) {
+        if (auto* dot=hud::makeCheatIndicator()) {
+            hud::styleCheatIndicator(dot,5.f,isVenadixAttemptAssisted());
+            dot->setPosition({x+2.5f,y}); node->addChild(dot);
+            x+=8.f; width-=8.f;
+        }
+    }
     auto* label=caption(text,font,width,color);
     label->setAnchorPoint({left?0.f:.5f,.5f}); label->setPosition({x,y}); node->addChild(label);
 }
@@ -145,7 +153,7 @@ private:
             box->setPosition({14,13.5f}); row->addChild(box);
             auto color=skin::assist(t)?ccc3(255,103,112):ccc3(246,242,248);
             bool tint=tintTool(t);
-            placeText(row,o.russian ? ru[t] : entries[t].title,29,13.5f,15,tint?98:117,true,color);
+            placeText(row,o.russian ? ru[t] : entries[t].title,29,13.5f,15,tint?98:117,true,color,t==indicator);
             if (tint) {
                 auto c=suite::rgb((secondPalette?o.secondColors:o.colors)[channel(t)]);
                 auto* swatch=CCLayerColor::create({c.r,c.g,c.b,255},14,14);
@@ -214,10 +222,10 @@ class Hub final : public Popup {
         placeText(tile,text,w/2,h/2,h>=23?14:12,w-8,false,enabled ? ccc3(250,245,250):ccc3(135,128,141));
         menuItem(target,tile,x,y,std::move(cb))->setEnabled(enabled);
     }
-    void checkAction(std::string const& name,float x,float y,float w,bool on,std::function<void()> callback,bool assisted=false) {
+    void checkAction(std::string const& name,float x,float y,float w,bool on,std::function<void()> callback,bool assisted=false,bool indicatorPreview=false) {
         auto* area=CCNode::create(); area->setContentSize({w,25});
         auto* box=checkmark(on,22); box->setPosition({13,12.5f}); area->addChild(box);
-        placeText(area,name,28,12.5f,15,w-31,true,assisted?ccc3(255,103,112):ccc3(246,242,248));
+        placeText(area,name,28,12.5f,15,w-31,true,assisted?ccc3(255,103,112):ccc3(246,242,248),indicatorPreview);
         menuItem(menu,area,x+w/2,y,std::move(callback));
     }
     void action(char const* en,char const* ru,float x,float y,float w,std::function<void()> cb,bool selected=false,bool enabled=true) {
@@ -484,7 +492,7 @@ class Hub final : public Popup {
                 o.order[i].visible=visible;
                 if (visible) o.set(t,true);
                 o.saveLayout(); rebuildLater();
-            });
+            },false,t==indicator);
             auto move=[this,i,t](int d) {
                 auto& o=options();
                 int next=i+d;

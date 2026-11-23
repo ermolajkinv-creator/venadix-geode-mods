@@ -1,4 +1,5 @@
 #pragma once
+bool isVenadixAttemptAssisted();
 void openVenadixPanel();
 void openVenadixCatalog();
 void openVenadixHub();

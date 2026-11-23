@@ -1,4 +1,5 @@
 #include "panel.hpp"
+#include "cheat-indicator.hpp"
 #include "training.hpp"
 #include "suite.hpp"
 #include <chrono>
@@ -54,7 +55,7 @@ struct Session {
     struct HudLine {
         CCLabelBMFont* text=nullptr;
         CCLabelTTF* unicode=nullptr;
-        CCDrawNode* dot=nullptr;
+        CCSprite* dot=nullptr;
         void hide() const {
             if (text) text->setVisible(false);
             if (unicode) unicode->setVisible(false);
@@ -475,9 +476,15 @@ class $modify(VenadixRun,PlayLayer) {
             auto& line=s.lines[index]; line.hide();
             float y=top-gap*(index++ + .5f);
             if (t==leveltools::indicator) {
-                if (!line.dot) { line.dot=CCDrawNode::create(); m_uiLayer->addChild(line.dot,11); }
-                line.dot->clear(); line.dot->drawDot({0,0},std::min(2.1f,gap*.27f),s.attempt.used?ccColor4F{1,.22f,.26f,1}:ccColor4F{.15f,1,.12f,1});
-                line.dot->setPosition({x+(right?-2.6f:2.6f),y}); line.dot->setVisible(true); continue;
+                if (!line.dot) {
+                    line.dot=hud::makeCheatIndicator();
+                    if (!line.dot) continue;
+                    m_uiLayer->addChild(line.dot,11);
+                }
+                hud::styleCheatIndicator(line.dot,std::min(4.2f,gap*.54f),s.attempt.used!=0);
+                line.dot->setPosition({x+(right?-2.6f:2.6f),y});
+                line.dot->setVisible(true);
+                continue;
             }
             CCNode* node=nullptr;
             if (t==leveltools::customLabel && value.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,!?-+/:_()")!=std::string::npos) {
@@ -723,6 +730,10 @@ bool protectedLevel(GJGameLevel* level) {
     auto* p=active();
     return p && p->m_level==level && p->run().attempt.protectedRun;
 }
+}
+bool isVenadixAttemptAssisted() {
+    auto* run=active();
+    return run && run->run().attempt.used!=0;
 }
 class $modify(VenadixLevelData,GJGameLevel) {
     void savePercentage(int percent,bool practice,int clicks,int attempts,bool valid) {
