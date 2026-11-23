@@ -6,9 +6,9 @@
   },
   "id": "editortools.auto-decorator",
   "name": "Auto Decorator",
-  "version": "v1.25.0",
+  "version": "v1.26.1",
   "developer": "Editor Tools",
-  "description": "Decorates blocks, slopes, spikes, spike strips, orbs, saws and portals with optional glow and pulse effects.",
+  "description": "Decorates blocks, slopes, spikes, spike strips, orbs, saws and portals with permanent glow, detailed inlays and optional pulses.",
   "settings": {
     "style": {
       "name": "Decoration style",
@@ -43,10 +43,10 @@
       "description": "Select the preset applied by the Decor button."
     },
     "glow-deco": {
-      "name": "Glow Deco",
+      "name": "Strong Glow",
       "type": "bool",
       "default": false,
-      "description": "Add layered edge light, illuminated panels and star flares to the current style."
+      "description": "Intensify the edge light and add extra flares. All styles include permanent glow at both intensities."
     },
     "trigger-deco": {
       "name": "Trigger Deco",

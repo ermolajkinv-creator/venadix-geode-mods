@@ -1383,19 +1383,23 @@ namespace {
     // A clipped polygon can produce multiple triangles at the same center. Retain their
     // scale and pose so an upgrade or a second press can add only the missing pieces.
     struct FacetIndex {
-        struct Pose { float sx, sy, angle; bool flipX; int id = slopePanelID; uint64_t groupKey=0; };
+        struct Pose { float sx, sy, angle; bool flipX; int id = slopePanelID; uint64_t groupKey=0; GameObject* original=nullptr; };
         std::multimap<std::pair<int,PositionKey>, Pose> pieces;
 
         struct Coverage { size_t found = 0, total = 0; };
         Coverage* checking = nullptr;
+        std::map<std::string,cocos2d::ccHSVValue,std::less<>> savedTints;
+        bool hasSavedLights=false;
+        std::unordered_set<GameObject*> retired, kept;
 
-        void index(GameObject* obj,uint64_t groupKey=0) {
+        void index(GameObject* obj,uint64_t groupKey=0,bool light=false) {
             if (obj->isFlipY()) return;
+            hasSavedLights |= light;
             pieces.emplace(std::pair{obj->m_zOrder,positionKey(obj,obj->getPosition())},
-                           Pose{std::abs(obj->m_scaleX),std::abs(obj->m_scaleY),obj->getRotation(),obj->isFlipX(),obj->m_objectID,groupKey});
+                           Pose{std::abs(obj->m_scaleX),std::abs(obj->m_scaleY),obj->getRotation(),obj->isFlipX(),obj->m_objectID,groupKey,light?obj:nullptr});
         }
 
-        bool contains(int order, PositionKey key, Pose pose) const {
+        Pose const* find(int order, PositionKey key, Pose pose) const {
             auto [x,y,layer,layer2] = key;
             for (int dx : {-1,0,1}) for (int dy : {-1,0,1}) {
                 auto [first,last] = pieces.equal_range({order,{x+dx,y+dy,layer,layer2}});
@@ -1404,16 +1408,38 @@ namespace {
                     if (p.id == pose.id && p.groupKey == pose.groupKey && p.flipX == pose.flipX && std::abs(p.sx-pose.sx) < .001f &&
                         std::abs(p.sy-pose.sy) < .001f &&
                         std::abs(std::remainder(p.angle-pose.angle,360.f)) < .02f) {
-                        return true;
+                        return &p;
                     }
                 }
             }
-            return false;
+            return nullptr;
+        }
+
+        bool contains(int order, PositionKey key, Pose pose) const {return find(order,key,pose)!=nullptr;}
+
+        // Only replace a saved piece with the original layers, group, geometry and palette.
+        void retire(int order,PositionKey key,Pose pose,std::string_view tint) {
+            if(!hasSavedLights) return;
+            auto* old=find(order,key,pose);
+            if(!old || !old->original || kept.contains(old->original)) return;
+            auto* color=old->original->m_baseColor;
+            if(!color || color->getColorMode()!=whiteChannel || !color->m_usesHSV) return;
+            auto it=savedTints.find(tint);
+            if(it==savedTints.end()) {
+                auto value=GameToolbox::hsvFromString(std::string(tint).c_str(),"a");
+                it=savedTints.emplace(tint,value).first;
+            }
+            auto const hsv=color->m_hsv, expected=it->second;
+            if(hsv.absoluteBrightness==expected.absoluteBrightness && hsv.absoluteSaturation==expected.absoluteSaturation &&
+               std::abs(std::remainder(hsv.h-expected.h,360.f))<.01f &&
+               std::abs(hsv.s-expected.s)<.002f && std::abs(hsv.v-expected.v)<.002f)
+                retired.insert(old->original);
         }
 
         bool claim(int order, PositionKey key, Pose pose) {
             if (checking) ++checking->total;
-            if (contains(order,key,pose)) {
+            if (auto* saved=find(order,key,pose)) {
+                if(!checking && saved->original) kept.insert(saved->original);
                 if (checking) ++checking->found;
                 return false;
             }
@@ -1429,6 +1455,8 @@ namespace {
 
     // All marks are non-solid native sprites. Use their complete poses so concentric
     // cuts and crossing teeth survive serialization and a second press of Decor.
+    constexpr int haloID=3828, flareID=3969, ringID=3636, pulseID=1006;
+
     struct DetailBrush {
         std::string& out;
         GameObject* source;
@@ -1440,10 +1468,30 @@ namespace {
         int baseOrder=0;
         std::string_view groupList{};
         uint64_t groupKey=0;
+        bool retireOnly=false;
 
         void sprite(int id,CCSize native,CCPoint p,float w,float h,float turn,std::string_view tint,int layer) {
             if (w < .018f || h < .018f) return;
             int order=(baseOrder?baseOrder:theme.accentOrder())+layer;
+            bool zodiacRim=theme.zodiac() && baseOrder==theme.zodiacHaloOrder();
+            bool effect=baseOrder==theme.effectOrder() && layer<=6;
+            auto retire=[&] {
+                pieces.retire(order,positionKey(source,source->getPosition()+p),
+                              {w/native.width,h/native.height,turn,false,id,groupKey},tint);
+            };
+            if((effect || zodiacRim) && (id==1011 || id==glowID || id==cornerGlowID || id==haloID || id==flareID)) {
+                retire();
+                bool outer=id==1011 || id==cornerGlowID || ((zodiacRim || layer==0) && id==haloID);
+                float factor=outer ? .40f : .61f;
+                float oldW=w, oldH=h;
+                h*=factor;
+                if(id==cornerGlowID || id==haloID || id==flareID) w*=factor;
+                // Keep the bright edge (or the bright corner of 504) on the original contour.
+                if(id==1011 || id==glowID) p=p+offsetPosition({0,0},0,(h-oldH)*.5f,turn);
+                if(id==cornerGlowID) p=p+offsetPosition({0,0},(oldW-w)*.5f,(h-oldH)*.5f,turn);
+                if(outer && (!zodiacRim || layer!=2)) tint=relief::material(theme.style).body;
+            }
+            if(retireOnly) {retire();return;}
             CCSize scale{w/native.width,h/native.height};
             if (!pieces.claim(order,positionKey(source,source->getPosition()+p),{scale.width,scale.height,turn,false,id,groupKey})) return;
             appendDecoration(out,source,id,saved+p,1.f,order,tint,scale,turn,false,false,groupList);
@@ -1461,8 +1509,6 @@ namespace {
             place(circleID,p,d,d,0.f,tint,layer);
         }
     };
-
-    constexpr int haloID=3828, flareID=3969, ringID=3636, pulseID=1006;
 
     enum class TrimKind { None, Orb, Saw, Portal, Speed, Ridge };
     struct ObjectTrim {
@@ -1538,6 +1584,7 @@ namespace {
     }
 
     struct LightSprites {
+        CCSize corner=spriteSize(cornerGlowID);
         CCSize halo=spriteSize(haloID), flare=spriteSize(flareID), ring=spriteSize(ringID);
         CCSize strip=spriteSize(glowID), smallGlow=spriteSize(1292), wideGlow=spriteSize(1011);
     };
@@ -1565,12 +1612,11 @@ namespace {
                 brush.dot(polar(a+.21f,.285f),unit*.038f,t.accent,2);
             }
         }
-        if(!glow)return;
         for(int i=0;i<(orb?3:5);++i){
             float a=phase+i*(orb?2.0943951f:1.2566371f);
             auto p=polar(a,orb?.595f:.285f);
             brush.sprite(haloID,tex.halo,p,unit*.46f,unit*.46f,0,t.glow,4);
-            brush.sprite(flareID,tex.flare,p,unit*.23f,unit*.23f,0,t.accent,6);
+            if(glow) brush.sprite(flareID,tex.flare,p,unit*.23f,unit*.23f,0,t.accent,6);
         }
     }
 
@@ -1672,6 +1718,8 @@ namespace {
         float unit = std::min(g.width, g.height);
         auto const crest = ridge.crest;
         auto tallest = std::min_element(crest.begin(),crest.end(),[](auto a,auto b){return a.y < b.y;});
+        auto peak=ridgePoint(g,ridge,*tallest,.44f);
+        brush.sprite(haloID,tex.halo,peak,unit*.41f,unit*.41f,0,t.glow,4);
         for (size_t i=1; i<crest.size(); ++i) {
             auto a = crest[i-1], b = crest[i];
             bool rising = a.y > b.y;
@@ -1723,8 +1771,8 @@ namespace {
             auto lamp = point(speed?.40f:0.f,sign*.56f);
             brush.dot(lamp,unit*.083f,t.frame,2);
             brush.dot(lamp,unit*.04f,t.accent,3);
+            brush.sprite(haloID,tex.halo,lamp,unit*.54f,unit*.54f,0,t.glow,4);
             if (glow) {
-                brush.sprite(haloID,tex.halo,lamp,unit*.54f,unit*.54f,0,t.glow,4);
                 brush.sprite(flareID,tex.flare,lamp,unit*.22f,unit*.22f,0,t.accent,6);
             }
         }
@@ -1742,8 +1790,63 @@ namespace {
         accents::emblem(t,true,reverse,stroke,dot);
     }
 
+    // Seat the small fittings inside the face. The incircle also fits flipped and shallow slopes.
+    void insetLight(DetailBrush& brush,Slope g,bool ramp,LightSprites const& tex,uint32_t seed) {
+        auto const& t=brush.theme;
+        if(t.style==Style::Stars) return;
+        float unit=std::min(g.width,g.height);
+        float radius=ramp ? g.width*g.height/(g.width+g.height+std::hypot(g.width,g.height)) : unit*.5f;
+        CCPoint center=ramp ? g.offset(g.width*.5f-radius,radius-g.height*.5f) : CCPoint{0,0};
+        float side=(seed&1) ? 1.f : -1.f;
+        auto at=[&](float x,float y){return center+g.offset(side*x*radius,y*radius);};
+        auto line=[&](float x,float y,float u,float v,float width,std::string_view color,int layer) {
+            brush.line(at(x,y),at(u,v),width*radius,color,layer);
+        };
+        auto lamp=[&](float x,float y,float size) {
+            auto p=at(x,y);
+            brush.sprite(haloID,tex.halo,p,size*radius,size*radius,0,t.glow,4);
+            brush.dot(p,.072f*radius,t.accent,5);
+        };
+        if(t.realistic() || t.zodiac()) {
+            // Small reflections along the scene leave the landscape and the Zodiac emblems readable.
+            float y=(seed&2) ? .52f : -.50f;
+            line(.15f,y,.46f,y,.033f,t.secondary,3);
+            lamp(.49f,y,.35f);
+            if(seed%3==0) line(.22f,y+.08f,.34f,y+.08f,.025f,t.accent,4);
+        } else if((seed>>2)%3==0) {
+            // A recessed, crosshatched pane with a narrow lit bevel.
+            auto pane=[&](float x,float y){return at(.26f+(x-y)*.23f,-.05f+(x+y)*.23f);};
+            auto p=pane(0,0);
+            brush.place(panelID,p,.66f*radius,.66f*radius,g.angle+45.f,t.frame,1);
+            brush.place(panelID,p,.56f*radius,.56f*radius,g.angle+45.f,t.secondary,2);
+            for(float v:{-.54f,0.f,.54f}) {
+                brush.line(pane(v,-.86f),pane(v,.86f),.025f*radius,t.face,3);
+                brush.line(pane(-.86f,v),pane(.86f,v),.025f*radius,t.face,3);
+            }
+            brush.line(pane(-1,1),pane(1,1),.045f*radius,t.accent,4);
+            lamp(-.44f,-.17f,.42f);
+        } else if((seed>>2)%3==1) {
+            // Two traces run to a recessed socket with a bright rim.
+            line(-.64f,-.34f,-.31f,-.34f,.048f,t.secondary,2);
+            line(-.31f,-.34f,-.12f,-.15f,.048f,t.secondary,2);
+            line(-.12f,-.15f,.35f,-.15f,.048f,t.glow,3);
+            line(.01f,-.27f,.26f,-.27f,.026f,t.accent,4);
+            auto p=at(.47f,-.15f);
+            brush.dot(p,.24f*radius,t.glow,3);
+            brush.dot(p,.16f*radius,t.face,4);
+            lamp(-.64f,-.34f,.40f);
+        } else {
+            line(-.55f,.32f,.09f,.32f,.077f,t.frame,2);
+            for(int i=0;i<3;++i) {
+                float x=-.51f+.17f*i;
+                line(x,.27f,x+.102f,.42f,.044f,i==2?t.accent:t.glow,4);
+            }
+            lamp(.30f,.33f,.36f);
+        }
+    }
+
     // Draw from the exposed contour inward. A thin hot core sits over a wide soft band.
-    void luminousEdges(DetailBrush& brush,Slope g,bool ramp,bool spike,classic::Edges const& perimeter,LightSprites const& tex) {
+    void luminousEdges(DetailBrush& brush,Slope g,bool ramp,bool spike,classic::Edges const& perimeter,LightSprites const& tex,bool extra) {
         auto const& t=brush.theme;
         float unit=std::min(g.width,g.height);
         if(unit<.05f)return;
@@ -1751,7 +1854,7 @@ namespace {
             auto point=[&](float x,float y){return g.offset(x*g.width,(y-.5f)*g.height);};
             for(int side:{-1,1}) {
                 auto p=point(side*.22f,.16f),q=point(0,.69f);
-                for(int i=0;i<3;++i) {
+                for(int i=0;i<(extra?3:1);++i) {
                     auto star=point(side*(.22f-.071f*i),.16f+.165f*i);
                     brush.sprite(haloID,tex.halo,star,unit*.39f,unit*.39f,0,t.glow,4);
                 }
@@ -1761,10 +1864,17 @@ namespace {
             return;
         }
         auto edges=classicOutline(g,ramp);
-        for(auto const& e:edges) {
+        std::array<std::vector<classic::Span>,4> visible;
+        for(size_t i=0;i<edges.size();++i) {
+            auto const& e=edges[i];
             auto world=brush.source->getPosition()+e.start;
-            auto spans=perimeter.exposed(world.x,world.y,e.along.x,e.along.y,e.inward.x,e.inward.y,e.length,
+            visible[i]=perimeter.exposed(world.x,world.y,e.along.x,e.along.y,e.inward.x,e.inward.y,e.length,
                                          brush.source->m_editorLayer,brush.source->m_editorLayer2);
+        }
+        for(size_t i=0;i<edges.size();++i) {
+            auto const& e=edges[i];
+            auto const& spans=visible[i];
+            auto world=brush.source->getPosition()+e.start;
             float angle=std::atan2(e.inward.x,e.inward.y)*180.f/std::numbers::pi_v<float>;
             auto point=[&](float along,float depth){return e.start+e.along*along+e.inward*depth;};
             for(auto span:spans){
@@ -1773,24 +1883,57 @@ namespace {
                     float hi=std::min<float>(span.to,e.length-e.endTaper*(inset+depth));
                     if(hi>lo)brush.sprite(glowID,tex.strip,point((lo+hi)*.5f,inset+depth*.5f),hi-lo,depth,angle,tint,layer);
                 };
-                band(.04f*unit,.26f*unit,t.glow,3);band(.05f*unit,.095f*unit,t.accent,4);
+                float middle=float((span.from+span.to)*.5), width=float(span.to-span.from);
+                if(!t.zodiac()) {
+                    float depth=unit*(t.realistic() ? .18f : .26f);
+                    auto tint=t.realistic()?t.frame:t.secondary;
+                    brush.sprite(1011,tex.wideGlow,point(middle,-depth*.5f),width,depth,angle+180.f,
+                                 tint,0);
+                    size_t prev=(i+edges.size()-1)%edges.size();
+                    auto const& last=edges[prev];
+                    if(span.from<.001 && !visible[prev].empty() && visible[prev].back().to>last.length-.001) {
+                        auto bisector=last.inward+e.inward;
+                        if(std::abs(last.along.x*e.along.x+last.along.y*e.along.y)<.001f) {
+                            float turn=std::atan2(bisector.x,bisector.y)*180.f/std::numbers::pi_v<float>-135.f;
+                            brush.sprite(cornerGlowID,tex.corner,e.start+bisector*(-depth*.5f),depth,depth,turn,tint,0);
+                        } else {
+                            brush.sprite(haloID,tex.halo,e.start,depth*2.f,depth*2.f,0,tint,0);
+                        }
+                    }
+                    band(.012f*unit,.055f*unit,t.accent,2);
+                }
+                if(extra) {
+                    band(.04f*unit,.26f*unit,t.glow,3);
+                    band(.05f*unit,.095f*unit,t.accent,4);
+                }
                 float depth=.16f*unit;
                 float lo=std::max<float>(span.from,e.startTaper*(depth+.04f*unit)+.05f*unit);
                 float hi=std::min<float>(span.to,e.length-e.endTaper*(depth+.04f*unit)-.05f*unit);
                 if(hi-lo<unit*.25f)continue;
+                if(!t.realistic() && !t.zodiac() && t.style!=Style::Stars && e.inward.y<-.25f) {
+                    brush.line(point(lo,depth),point(hi,depth),unit*.018f,t.secondary,2);
+                }
                 int stars=static_cast<int>(std::clamp(std::round((hi-lo)/unit),1.f,20.f));
                 auto seed=relief::sample(std::llround(world.x),std::llround(world.y),419+int(t.style));
+                if(!extra && (t.zodiac() || t.style==Style::Stars || e.inward.y>-.30f || seed%5!=0))continue;
                 for(int i=0;i<stars;++i) {
                     float f=(i+.31f+.10f*(seed%4))/stars;
                     auto p=point(lo+(hi-lo)*f,depth);
                     brush.sprite(haloID,tex.halo,p,.49f*unit,.49f*unit,0,t.glow,4);
                     brush.sprite(flareID,tex.flare,p,.29f*unit,.29f*unit,0,t.accent,6);
+                    if(t.style!=Style::Stars && !t.zodiac()) brush.dot(p,.040f*unit,"0a0a0a1a1",6);
                 }
             }
         }
         // Small etched panes remain visible behind the edge light on broad structures.
         auto noise=relief::sample(std::llround(brush.saved.x),std::llround(brush.saved.y),433+int(t.style));
-        if(noise%3 != 0)return;
+        if(t.style==Style::Stars && std::all_of(visible.begin(),visible.end(),[](auto const& spans){return spans.empty();})) {
+            float r=g.width*g.height/(g.width+g.height+std::hypot(g.width,g.height));
+            auto center=ramp?g.offset(g.width*.5f-r,r-g.height*.5f):CCPoint{0,0};
+            brush.sprite(haloID,tex.halo,center,unit*.32f,unit*.32f,0,t.secondary,1);
+        }
+        insetLight(brush,g,ramp,tex,noise);
+        if(!extra || noise%3 != 0)return;
         float radius=ramp?g.width*g.height/(g.width+g.height+std::hypot(g.width,g.height)):unit*.5f;
         auto origin=ramp?g.offset(g.width*.5f-radius,radius-g.height*.5f):CCPoint{0,0};
         auto pane=[&](float x,float y){return origin+g.offset((x-y)*radius*.52f,(x+y)*radius*.52f);};
@@ -2057,15 +2200,20 @@ namespace {
                 float middle=(span.from+span.to)*.5f, width=span.to-span.from;
                 float depth=unit*(neon?.19f:(ruins?.26f:.34f));
                 auto outside=[&](float d,std::string_view tint,int layer) {
+                    lamp.retireOnly=layer==0 && !strongGlow;
                     lamp.sprite(1011,light.wideGlow,point(middle,-d*.5f),width,d,angle+180.f,tint,layer);
                 };
-                if (strongGlow) outside(depth*1.75f,t.frame,0);
+                if (strongGlow || brush.pieces.hasSavedLights) outside(depth*1.75f,t.frame,0);
                 outside(depth,(ruins || neon)?t.frame:t.secondary,1);
                 outside(depth*.34f,t.glow,2);
                 auto const& previous=edges[(i+edges.size()-1)%edges.size()];
                 if (span.from<.01 && !previous.spans.empty() && previous.spans.back().to>previous.length-.01) {
                     lamp.sprite(haloID,light.halo,origin,depth*2.1f,depth*2.1f,0,t.glow,1);
-                    if (strongGlow) lamp.sprite(haloID,light.halo,origin,depth*3.2f,depth*3.2f,0,t.secondary,0);
+                    if (strongGlow || brush.pieces.hasSavedLights) {
+                        auto outerLamp=lamp;
+                        outerLamp.retireOnly=!strongGlow;
+                        outerLamp.sprite(haloID,light.halo,origin,depth*3.2f,depth*3.2f,0,t.secondary,0);
+                    }
                 }
                 CCSize square{brush.square,brush.square};
                 if (ruins) {
@@ -2647,15 +2795,18 @@ namespace {
                 brush.line(at(-.5f*length,.22f*thickness),at(.5f*length,.22f*thickness),
                            .32f*thickness,theme.accent,1);
             }
-            if (heavyGlow) {
-                brush.sprite(glowID,glowSize,{0,0},length,thickness,
-                             g.angle + (horizontal ? 180.f : -90.f),theme.glow,3);
+            brush.sprite(glowID,glowSize,{0,0},length,thickness,
+                         g.angle + (horizontal ? 180.f : -90.f),theme.glow,3);
+            if(!theme.zodiac()) {
+                float depth=std::min(length*.18f,thickness*1.6f);
+                brush.sprite(1011,lightSprites.wideGlow,at(0,(thickness+depth)*.5f),length,depth,
+                             g.angle+(horizontal?0.f:90.f),theme.glow,0);
             }
         }
 
         void appendEffects(std::string& out,GameObject* source,CCPoint pos,Slope g,bool ramp,bool spike,ObjectTrim trim,bool rail,bool existingPanel) {
             float unit=std::min(g.width,g.height);
-            if(unit<.05f || (trim.kind==TrimKind::None && !rail && !heavyGlow && !triggerDeco))return;
+            if(unit<.05f)return;
             Membership groups(source);
             auto ids=groups.serialize();
             DetailBrush brush{out,source,pos,theme,facets,panelWidth,circleWidth,theme.effectOrder(),ids,groups.signature()};
@@ -2686,14 +2837,21 @@ namespace {
                     }
                 }
             }
-            if (trim.kind == TrimKind::Ridge) {
-                if (ridges::isPit(source->m_objectID)) pitBackings.paint(brush);
-                ridgeTrim(brush,g,*trim.ridge,lightSprites,heavyGlow);
+            if (trim.kind==TrimKind::Ridge && ridges::isPit(source->m_objectID)) pitBackings.paint(brush);
+            auto finishSurface=[&](DetailBrush pass,bool strong) {
+                if(trim.kind==TrimKind::Ridge) ridgeTrim(pass,g,*trim.ridge,lightSprites,strong);
+                else if(trim.kind==TrimKind::Speed || trim.kind==TrimKind::Portal)
+                    portalTrim(pass,g,trim.kind==TrimKind::Speed,lightSprites,strong);
+                else if(trim.kind!=TrimKind::None) roundTrim(pass,g,trim.kind,lightSprites,strong);
+                else if(rail) appendRail(pass,g,existingPanel);
+                else if(!theme.zodiac() || !spike || strong) luminousEdges(pass,g,ramp,spike,perimeter,lightSprites,strong);
+            };
+            if(facets.hasSavedLights && !heavyGlow) {
+                auto old=brush;
+                old.retireOnly=true;
+                finishSurface(old,true);
             }
-            else if (trim.kind == TrimKind::Speed || trim.kind == TrimKind::Portal) portalTrim(brush,g,trim.kind==TrimKind::Speed,lightSprites,heavyGlow);
-            else if (trim.kind != TrimKind::None) roundTrim(brush,g,trim.kind,lightSprites,heavyGlow);
-            else if(rail) appendRail(brush,g,existingPanel);
-            else if(heavyGlow)luminousEdges(brush,g,ramp,spike,perimeter,lightSprites);
+            finishSurface(brush,heavyGlow);
             if(!triggerDeco || groups.ids.size()>=10)return;
             auto it=zones.find(zoneAt(source,pos.x));if(it==zones.end())return;
             groups.ids.push_back(it->second.group);
@@ -2716,7 +2874,7 @@ namespace {
             bool const onDecorationLayer = object->getObjectZLayer() == ZLayer::T3;
             if(onDecorationLayer && object->m_zOrder>=theme.effectOrder() && object->m_zOrder<=theme.effectOrder()+8) {
                 Membership groups(object);
-                facets.index(object,groups.signature());
+                facets.index(object,groups.signature(),true);
                 if(triggerDeco && object->m_objectID==flareID && object->m_zOrder==theme.effectOrder()+8)
                     savedLamps.emplace(positionKey(object,object->getPosition()),std::move(groups));
             }
@@ -2734,7 +2892,7 @@ namespace {
             }
             if (theme.zodiac() && onDecorationLayer && object->m_zOrder >= theme.zodiacHaloOrder() &&
                 object->m_zOrder <= theme.zodiacHaloOrder()+2 && (object->m_objectID==1011 || object->m_objectID==haloID)) {
-                facets.index(object,Membership(object).signature());
+                facets.index(object,Membership(object).signature(),true);
                 return;
             }
             if (theme.realistic() || theme.zodiac()) {
@@ -2984,6 +3142,7 @@ namespace {
             }
             unsigned placed = added->count();
             auto* ui = editor->m_editorUI;
+            for(auto* obj:facets.retired) if(!facets.kept.contains(obj)) markReplacement(obj);
             if (replaced->count()) {
                 auto* undo = UndoObject::createWithArray(replaced,UndoCommand::DeleteMulti);
                 for (auto* old : CCArrayExt<GameObject*>(replaced)) {

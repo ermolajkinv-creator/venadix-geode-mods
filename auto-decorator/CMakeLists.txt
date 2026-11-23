@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(AutoDecorator VERSION 1.25.0 LANGUAGES CXX)
+project(AutoDecorator VERSION 1.26.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

@@ -39,13 +39,13 @@ namespace styles {
             bool enabled=!Mod::get()->getSettingValue<bool>(key);
             Mod::get()->setSettingValue<bool>(key,enabled);
             auto* label=static_cast<ButtonSprite*>(button->getNormalImage());
-            label->setString(glow?(enabled?"Glow Deco":"Normal Deco"):(enabled?"Trigger Deco On":"Trigger Deco Off"));
+            label->setString(glow?(enabled?"Glow: Strong":"Glow: Soft"):(enabled?"Trigger Deco On":"Trigger Deco Off"));
         }
 
         void addEffect(bool glow) {
             auto key=glow?"glow-deco":"trigger-deco";
             bool on=Mod::get()->getSettingValue<bool>(key);
-            auto* sprite=ButtonSprite::create(glow?(on?"Glow Deco":"Normal Deco"):(on?"Trigger Deco On":"Trigger Deco Off"),134,0,.50f,true);
+            auto* sprite=ButtonSprite::create(glow?(on?"Glow: Strong":"Glow: Soft"):(on?"Trigger Deco On":"Trigger Deco Off"),134,0,.50f,true);
             auto* button=CCMenuItemSpriteExtra::create(sprite,this,menu_selector(Picker::onEffect));
             button->setID(key);
             button->setTag(glow?0:1);

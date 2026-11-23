@@ -28,8 +28,8 @@ namespace {
     };
 
     const std::array packages{
-        Package{"editortools.auto-decorator", "Auto Decorator", "24 styles including Zodiac Circuit and Wave",
-                {1,25,0}, {5,0,0}, "d3178db3fc6e4009e53e92adb38a042451c6ff596cbdf03bbcb230299bec8032",
+        Package{"editortools.auto-decorator", "Auto Decorator", "24 styles with glowing edges and detailed inlays",
+                {1,26,1}, {5,0,0}, "ef7f063d765592b56ad6e73c36638f1d9d66d71b9065f63af8237de93958c2db",
                 false, {151, 240, 104}},
         Package{"offline.editor-collab", "Editor Collab", "Code rooms and offline level snapshots",
                 {1,0,0}, {5,9,0}, "793e964c5172ea35cbbc550a5c2ead3dedc640958f86377214be179ab9261932",
