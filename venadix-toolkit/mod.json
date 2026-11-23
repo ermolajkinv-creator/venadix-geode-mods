@@ -6,9 +6,9 @@
   },
   "id": "venadix.toolkit",
   "name": "Venadix Toolkit",
-  "version": "v1.1.2",
+  "version": "v1.2.0",
   "developer": "Venadix",
-  "description": "Level info, play session stats and editor tools for camera bookmarks, framing selections and matching objects.",
+  "description": "Level info, play session stats and editor tools for camera bookmarks, matching objects and previewing Move triggers.",
   "settings": {
     "show-session-hud": {
       "name": "Show session stats while playing",

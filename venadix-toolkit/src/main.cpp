@@ -1,6 +1,7 @@
 #include "../../editor-layout/editor-menu.hpp"
 #include "structure-picker.hpp"
 #include "editor-tools.hpp"
+#include "move-preview.hpp"
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
 #include <Geode/modify/PauseLayer.hpp>
@@ -145,7 +146,7 @@ namespace {
             m_editor = editor;
             auto* level = editor ? editor->m_level : (play ? play->m_level : nullptr);
             if (!level || (editor && (!editor->m_editorUI || !editor->m_objectLayer))) return false;
-            float const height = editor ? 263.f : 176.f;
+            float const height = editor ? 285.f : 176.f;
             if (!Popup::init(320.f, height, "GJ_square05.png")) return false;
             setTitle("Venadix Toolkit", "goldFont.fnt", .75f, 20.f);
             name.assign(level->m_levelName.data(), level->m_levelName.size());
@@ -168,15 +169,16 @@ namespace {
             enable(copyID, levelID > 0);
             status = caption("", 19.f, .36f, {203,218,226});
             if (editor) {
-                status->setPosition({99.f, 25.f});
-                button("Structures", "structures", 247, 25, menu_selector(ToolkitPopup::onStructures), 119);
-                button("Mark view", "mark-view", 92, 101, menu_selector(ToolkitPopup::onMark));
-                returnButton = button("Go to mark", "go-to-mark", 228, 101, menu_selector(ToolkitPopup::onReturn));
+                status->setPosition({160.f, 13.f});
+                button("Move Preview", "move-preview", 92, 37, menu_selector(ToolkitPopup::onPreview), 119);
+                button("Structures", "structures", 228, 37, menu_selector(ToolkitPopup::onStructures), 119);
+                button("Mark view", "mark-view", 92, 117, menu_selector(ToolkitPopup::onMark));
+                returnButton = button("Go to mark", "go-to-mark", 228, 117, menu_selector(ToolkitPopup::onReturn));
                 bool const marked = CameraBookmark::get(editor) != nullptr;
                 enable(returnButton, marked);
-                auto* fit = button("Fit view", "fit-selection", 59, 65, menu_selector(ToolkitPopup::onFit), 91);
-                auto* next = button("Next same", "next-same", 160, 65, menu_selector(ToolkitPopup::onNext), 91);
-                auto* all = button("All same", "select-same", 261, 65, menu_selector(ToolkitPopup::onAllSame), 91);
+                auto* fit = button("Fit view", "fit-selection", 59, 76, menu_selector(ToolkitPopup::onFit), 91);
+                auto* next = button("Next same", "next-same", 160, 76, menu_selector(ToolkitPopup::onNext), 91);
+                auto* all = button("All same", "select-same", 261, 76, menu_selector(ToolkitPopup::onAllSame), 91);
                 auto* selected = editor->m_editorUI->getSelectedObjects();
                 auto count = selected ? selected->count() : 0;
                 enable(fit, count > 0);
@@ -194,6 +196,11 @@ namespace {
         }
         void onID(CCObject*) {
             if (levelID > 0) message(clipboard::write(std::to_string(levelID)) ? "Level ID copied." : "Clipboard unavailable.");
+        }
+        void onPreview(CCObject*) {
+            auto editor = m_editor;
+            onClose(nullptr);
+            move_preview::Preview::open(editor);
         }
         void onStructures(CCObject*) {
             auto editor = m_editor;
