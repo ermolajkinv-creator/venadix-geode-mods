@@ -35,7 +35,7 @@ namespace {
                 {1,0,0}, {5,9,0}, "793e964c5172ea35cbbc550a5c2ead3dedc640958f86377214be179ab9261932",
                 true, {96, 207, 244}},
         Package{"venadix.collab-rooms", "Editor Collab Rooms", "Share objects, backgrounds and colours with eight editors",
-                {1,4,0}, {5,0,0}, "b87479b12516eb708ba4807cfbd892ce4979a7d21224e9a1460ec9a2206c11b2",
+                {1,5,0}, {5,0,0}, "11c08b10f5898a0a3a279eb17e710790b11e5ade5075d17e05bba0eb80629a6f",
                 true, {96, 207, 244}},
         Package{"venadix.toolkit", "Venadix Toolkit", "Move preview, structures and selection tools",
                 {1,2,0}, {5,0,0}, "a4318b9f2fff63ece829f266fa92edf1c9175c4402f75ba52817ea70703a8c75",

@@ -20,12 +20,17 @@ namespace room {
 using Bytes = std::vector<uint8_t>;
 constexpr size_t maxBytes = 16 * 1024 * 1024, maxObjects = 80000, maxObjectBytes = 1024 * 1024;
 constexpr std::string_view alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-constexpr size_t maxBuilders = 8;
-inline bool groupRoom(std::string_view code) { return code.size()==21 && code.front()=='G'; }
+constexpr size_t maxBuilders = 8, shortCodeSize = 10;
+inline bool legacyGroupCode(std::string_view code) {
+    return code.size() == 21 && code.front() == 'G';
+}
+inline bool groupRoom(std::string_view code) {
+    return code.size() == shortCodeSize || legacyGroupCode(code);
+}
 inline std::string cleanCode(std::string_view s) {
     std::string out;
     for (char c : s) {
-        if(c=='-'||c==' ') continue;
+        if(c=='-' || c==' ' || c=='\t' || c=='\r' || c=='\n') continue;
         if(c>='a' && c<='z') c=char(c-'a'+'A');
         if(alphabet.find(c)==alphabet.npos) return {};
         out+=c;
@@ -33,18 +38,33 @@ inline std::string cleanCode(std::string_view s) {
     return out.size()==20 || groupRoom(out) ? out : std::string{};
 }
 inline std::string newCode() {
-    std::array<uint8_t,20> raw;
+    std::array<uint8_t,shortCodeSize> raw;
     if(RAND_bytes(raw.data(),raw.size())!=1) return {};
-    std::string s="G";
-    for(auto x:raw) s+=alphabet[x%32];
+    static_assert(256 % alphabet.size() == 0);
+    std::string s;
+    for(auto x:raw) s+=alphabet[x % alphabet.size()];
     return s;
 }
 inline std::string pretty(std::string const& s) {
     std::string out;
-    size_t start=groupRoom(s)?1:0;
-    if(start)out="G-";
-    for(size_t i=start;i<s.size();++i){if(i>start && (i-start)%4==0)out+='-';out+=s[i];}
+    size_t start = legacyGroupCode(s) ? 1 : 0;
+    size_t width = s.size() == shortCodeSize ? 5 : 4;
+    if(start) out="G-";
+    for(size_t i=start; i<s.size(); ++i) {
+        if(i>start && (i-start)%width==0) out+='-';
+        out+=s[i];
+    }
     return out;
+}
+// Expand a short invitation once at join time, before deriving any public relay paths.
+// Long invitations keep the exact key material used by previous releases.
+inline std::string sessionSecret(std::string const& code) {
+    if(code.size() != shortCodeSize) return code;
+    constexpr unsigned char salt[] = "venadix-rooms-short-v1";
+    std::array<unsigned char,32> key;
+    if(EVP_PBE_scrypt(code.data(),code.size(),salt,sizeof(salt)-1,
+                      16384,8,1,32*1024*1024,key.data(),key.size()) != 1) return {};
+    return {reinterpret_cast<char const*>(key.data()),key.size()};
 }
 using Hash = std::array<uint8_t,32>;
 inline Hash derive(std::string const& code, std::string const& purpose) {

@@ -5,10 +5,24 @@ using namespace room;
 
 int main() {
     auto code=newCode();
-    assert(groupRoom(code) && cleanCode(pretty(code))==code);
-    auto old=code.substr(1);
-    assert(!groupRoom(old) && cleanCode(pretty(old))==old);
-    assert(cleanCode("D"+old).empty() && cleanCode(code+"A").empty());
+    assert(code.size()==10 && groupRoom(code) && cleanCode(pretty(code))==code);
+    assert(pretty(code).size()==11 && pretty(code)[5]=='-');
+    std::string example="G23ABCD456";
+    assert(pretty(example)=="G23AB-CD456" && groupRoom(example));
+    assert(cleanCode(" \tg23ab-cd456\r\n")==example && cleanCode("g23abcd456")==example);
+    std::string pairCode="GBCDEFGHJKLMNPQRSTUV";
+    std::string longGroup="G"+pairCode;
+    assert(!groupRoom(pairCode) && pretty(pairCode)=="GBCD-EFGH-JKLM-NPQR-STUV");
+    assert(groupRoom(longGroup) && pretty(longGroup)=="G-GBCD-EFGH-JKLM-NPQR-STUV");
+    for(auto const& legacy:{pairCode,longGroup}) {
+        assert(cleanCode(pretty(legacy))==legacy && sessionSecret(legacy)==legacy);
+    }
+    for(auto bad:{"", "ABCDE-FGHJ", "ABCDE-FGHJKA", "ABCDE-0GHJK", "ABCDE-FGHIJ", "ABCDE!FGHJK"})
+        assert(cleanCode(bad).empty());
+    assert(cleanCode("D"+pairCode).empty());
+    auto secret=sessionSecret(example);
+    assert(secret=="\xdb\xf0\x9b\x94\xa8\x84\xcd\x76\x47\x27\xed\xbc\x51\x99\x2f\xe5"
+                   "\xaa\xef\x5f\xc8\xda\xf0\x63\x8d\xd6\x67\xaf\x73\x4e\xd4\x3d\x3c");
     assert(route(code+"/2",true)!=route(code+"/3",true));
     assert(route(code+"/2",true)!=route(code+"/2",false));
 

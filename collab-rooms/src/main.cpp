@@ -113,7 +113,7 @@ struct Session : CCObject {
     WeakRef<LevelEditorLayer> owner;
     bool host=false, initialized=false, group=false, leaving=false, flushSurvey=false;
     scenery::Values seenStyle;
-    std::string code, relay, message;
+    std::string code, secret, relay, message;
     room::Document doc;
     uint64_t step=0, selectedPeer=0;
     std::unordered_map<GameObject*,Binding> local;
@@ -145,14 +145,14 @@ struct Session : CCObject {
         if(!code.empty())CCDirector::get()->getScheduler()->unscheduleSelector(schedule_selector(Session::tick),this);
         leaving=flushSurvey=false;seenStyle.clear();
         lobbyTask.cancel();fullTask.cancel();links.clear();people.clear();local.clear();byKey.clear();
-        owner=WeakRef<LevelEditorLayer>(nullptr);doc={};code.clear();step=selectedPeer=0;
+        owner=WeakRef<LevelEditorLayer>(nullptr);doc={};code.clear();secret.clear();step=selectedPeer=0;
         if(overlay){overlay->removeFromParent();overlay=nullptr;}
         shownPresence={};touchID=-1;selectedStep=0;
         nextLobby=nextSurvey=pointerUntil=overlayUntil={};message=std::move(reason);
     }
 
     std::string streamCode(uint64_t guest) const {
-        return group ? code+"/"+std::to_string(guest) : code;
+        return group ? secret+"/"+std::to_string(guest) : secret;
     }
 
     void openLink(uint64_t guest) {
@@ -172,15 +172,17 @@ struct Session : CCObject {
             message="Set a valid HTTPS Piping Server in mod settings.";return false;
         }
         uint64_t actor=0;
-        if(key.empty() || RAND_bytes(reinterpret_cast<unsigned char*>(&actor),sizeof(actor))!=1 || !actor){
+        auto roomSecret=room::sessionSecret(key);
+        if(roomSecret.empty() || RAND_bytes(reinterpret_cast<unsigned char*>(&actor),sizeof(actor))!=1 || !actor){
             message="Could not create the room key.";return false;
         }
         host=asHost;initialized=asHost;owner=editor;code=std::move(key);doc.author=actor;
+        secret=std::move(roomSecret);
         setCameraMenu(true);
         group=room::groupRoom(code);
         if(group){
-            lobbyUrl=relay+room::route(code+"/join",false);
-            lobbyKey=room::derive(code,"join-key");
+            lobbyUrl=relay+room::route(secret+"/join",false);
+            lobbyKey=room::derive(secret,"join-key");
         }
         if(!group || !host)openLink(actor);
         message=host?"Waiting for builders to join.":"Waiting for the host...";
@@ -688,7 +690,7 @@ class RoomPopup final : public Popup {
         if(!Popup::init(356,210,"GJ_square05.png"))return false;
         setTitle("Editor Collab Rooms");
         note=label("",153,.39f);
-        input=TextInput::create(268,"Room code");input->setPosition({178,116});
+        input=TextInput::create(268,"Room code (ABCDE-FGHJK)");input->setPosition({178,116});
         input->setMaxCharCount(34);input->setID("room-code");m_mainLayer->addChild(input,2);
         status=label("",83,.34f);
         hostButton=button("Create room",116,menu_selector(RoomPopup::onHost));
@@ -719,7 +721,7 @@ class RoomPopup final : public Popup {
     void onHost(CCObject*){begin(true,room::newCode());}
     void onJoin(CCObject*){
         auto raw=input->getString();auto code=room::cleanCode({raw.data(),raw.size()});
-        if(code.empty()){Session::get().message="Paste the full room code, including G- for group rooms.";refresh(0);return;}
+        if(code.empty()){Session::get().message="Enter 10 letters or digits, or paste an older room code.";refresh(0);return;}
         auto* ed=LevelEditorLayer::get();
         if(ed && ed->getAllObjects()->count()){
             Ref<RoomPopup> keep=this;
