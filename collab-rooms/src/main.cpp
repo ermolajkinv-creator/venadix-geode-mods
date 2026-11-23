@@ -95,28 +95,39 @@ struct PartnerCamera {
     }
 };
 
+// One reliable stream and one acknowledgement cursor per guest. The host fans out accepted edits.
+struct Link {
+    uint64_t peer=0, peerAck=0, received=0, sentRevision=0, sentAck=0, sentPeer=0;
+    std::string sendUrl, readUrl;
+    room::Hash txKey{}, rxKey{};
+    async::TaskHolder<web::WebResponse> sendTask, readTask;
+    std::optional<room::Packet> inbox;
+    Clock::time_point nextSend{}, nextRead{}, lastSend{}, lastPeer{};
+    room::Presence sentPresence{}, presence{};
+    std::map<uint64_t,room::Presence> sentMembers;
+};
+
 struct Session : CCObject {
     WeakRef<LevelEditorLayer> owner;
-    bool host=false, initialized=false;
+    bool host=false, initialized=false, group=false;
     std::string code, relay, message;
     room::Document doc;
-    uint64_t peer=0, peerAck=0, received=0, step=0;
+    uint64_t step=0, selectedPeer=0;
     std::unordered_map<GameObject*,Binding> local;
     std::map<room::Key,GameObject*> byKey;
-    room::Hash txKey{},rxKey{};
-    std::string sendUrl, readUrl;
-    async::TaskHolder<web::WebResponse> sendTask,readTask;
-    std::optional<room::Packet> inbox;
-    Clock::time_point nextSend{},nextRead{},lastPeer{};
-    uint64_t sentRevision=0,sentAck=0;
-    uint64_t sentPeer=0;
+    std::map<uint64_t,Link> links;
+    std::map<uint64_t,room::Presence> people;
+    std::string lobbyUrl;
+    room::Hash lobbyKey{};
+    async::TaskHolder<web::WebResponse> lobbyTask, fullTask, leaveTask;
+    Clock::time_point nextLobby{};
     size_t selectedStep=0;
     int touchID=-1;
     CCPoint pointer{};
     Ref<CCDrawNode> overlay;
     PartnerCamera camera;
-    room::Presence sentPresence{}, shownPresence{};
-    Clock::time_point nextSurvey{}, lastSend{}, pointerUntil{}, overlayUntil{};
+    room::Presence shownPresence{};
+    Clock::time_point nextSurvey{}, pointerUntil{}, overlayUntil{};
     static Session& get(){static auto* value=new Session;return *value;}
 
     void setCameraMenu(bool visible) {
@@ -129,12 +140,24 @@ struct Session : CCObject {
         setCameraMenu(false);
         camera={};
         if(!code.empty())CCDirector::get()->getScheduler()->unscheduleSelector(schedule_selector(Session::tick),this);
-        readTask.cancel();sendTask.cancel();inbox.reset();local.clear();byKey.clear();
-        owner=WeakRef<LevelEditorLayer>(nullptr);doc={};code.clear();peer=peerAck=received=step=sentRevision=sentAck=0;
+        lobbyTask.cancel();fullTask.cancel();links.clear();people.clear();local.clear();byKey.clear();
+        owner=WeakRef<LevelEditorLayer>(nullptr);doc={};code.clear();step=selectedPeer=0;
         if(overlay){overlay->removeFromParent();overlay=nullptr;}
-        sentPresence={};shownPresence={};touchID=-1;selectedStep=sentPeer=0;
-        nextSurvey=lastSend=pointerUntil=overlayUntil={};
-        nextRead=nextSend=lastPeer={};message=std::move(reason);
+        shownPresence={};touchID=-1;selectedStep=0;
+        nextLobby=nextSurvey=pointerUntil=overlayUntil={};message=std::move(reason);
+    }
+
+    std::string streamCode(uint64_t guest) const {
+        return group ? code+"/"+std::to_string(guest) : code;
+    }
+
+    void openLink(uint64_t guest) {
+        auto& link=links.try_emplace(host && group ? guest : 0).first->second;
+        auto key=streamCode(guest);
+        link.sendUrl=relay+room::route(key,host);link.readUrl=relay+room::route(key,!host);
+        link.txKey=room::derive(key,host?"h-key":"g-key");link.rxKey=room::derive(key,host?"g-key":"h-key");
+        if(host && group)link.peer=guest;
+        link.lastPeer=Clock::now();
     }
 
     bool start(LevelEditorLayer* editor,bool asHost,std::string key) {
@@ -150,9 +173,13 @@ struct Session : CCObject {
         }
         host=asHost;initialized=asHost;owner=editor;code=std::move(key);doc.author=actor;
         setCameraMenu(true);
-        sendUrl=relay+room::route(code,host);readUrl=relay+room::route(code,!host);
-        txKey=room::derive(code,host?"h-key":"g-key");rxKey=room::derive(code,host?"g-key":"h-key");
-        message=host?"Waiting for a friend to enter the code.":"Waiting for the host...";
+        group=room::groupRoom(code);
+        if(group){
+            lobbyUrl=relay+room::route(code+"/join",false);
+            lobbyKey=room::derive(code,"join-key");
+        }
+        if(!group || !host)openLink(actor);
+        message=host?"Waiting for builders to join.":"Waiting for the host...";
         CCDirector::get()->getScheduler()->scheduleSelector(schedule_selector(Session::tick),this,.05f,false);
         return true;
     }
@@ -213,11 +240,11 @@ struct Session : CCObject {
             if(bootstrap && !old && !c.object.empty()){
                 auto it=matching.find(signature(c.object));
                 if(it!=matching.end()&&!it->second.empty()){
-                    auto* obj=it->second.back();it->second.pop_back();remember(obj,c.key,saved(obj,ed));doc.accept(c);continue;
+                    auto* obj=it->second.back();it->second.pop_back();remember(obj,c.key,saved(obj,ed));doc.accept(c,host && group);continue;
                 }
             }
             if(!doc.entries.contains(c.key) && doc.entries.size()>=room::maxObjects)return false;
-            if(old && local.at(old).last==c.object){doc.accept(c);continue;}
+            if(old && local.at(old).last==c.object){doc.accept(c,host && group);continue;}
             GameObject* fresh=nullptr;
             if(!c.object.empty()){
                 // Create before removing the old value, so a rejected object cannot erase the original.
@@ -231,7 +258,7 @@ struct Session : CCObject {
                 byKey.erase(c.key);local.erase(old);ed->removeObject(old,true);
             }
             if(fresh)remember(fresh,c.key,saved(fresh,ed));
-            doc.accept(c);changed=true;
+            doc.accept(c,host && group);changed=true;
         }
         if(changed && ui){ui->updateButtons();ui->updateObjectInfoLabel();}
         return true;
@@ -306,6 +333,127 @@ struct Session : CCObject {
         return true;
     }
 
+    void selectPeer(LevelEditorLayer* ed,uint64_t actor) {
+        selectedPeer=actor;
+        camera.following=false;camera.target.reset();show(ed,{});
+        if(auto it=people.find(actor);it!=people.end()){
+            camera.observe(ed,it->second,Clock::now());show(ed,it->second);
+            overlayUntil=Clock::now()+5s;
+        }
+    }
+
+    void updatePeople(LevelEditorLayer* ed,std::map<uint64_t,room::Presence> members,Clock::time_point now) {
+        members.erase(doc.author);
+        people=std::move(members);
+        auto it=people.find(selectedPeer);
+        if(it==people.end()){
+            selectPeer(ed,people.empty()?0:people.begin()->first);
+        }else{
+            camera.observe(ed,it->second,now);show(ed,it->second);overlayUntil=now+5s;
+        }
+    }
+
+    void leave() {
+        if(group && !host && !links.empty() && links.begin()->second.peer){
+            room::Packet goodbye;
+            goodbye.author=doc.author;goodbye.ackFor=links.begin()->second.peer;
+            web::WebRequest req;req.timeout(5s).header("Content-Type","application/octet-stream").body(room::seal(goodbye,lobbyKey));
+            leaveTask.spawn(req.post(lobbyUrl),[](web::WebResponse){});
+        }
+        stop("Left the room. Save your local level as usual.");
+    }
+
+    void registerGuest(uint64_t guest) {
+        if(!guest || guest==doc.author || links.contains(guest))return;
+        if(links.size()<room::maxBuilders-1){
+            openLink(guest);
+            return;
+        }
+        // Reply on the entrant's private host stream; existing editors keep their slots.
+        if(fullTask.isPending())return;
+        auto key=streamCode(guest);
+        room::Packet full;
+        full.author=doc.author;full.ackFor=guest;
+        auto body=room::seal(full,room::derive(key,"h-key"));
+        web::WebRequest req;req.timeout(5s).header("Content-Type","application/octet-stream").body(std::move(body));
+        fullTask.spawn(req.post(relay+room::route(key,true)),[](web::WebResponse){});
+    }
+
+    void rendezvous(Clock::time_point now) {
+        if(lobbyTask.isPending() || now<nextLobby)return;
+        web::WebRequest req;req.timeout(12s).header("Cache-Control","no-store");
+        if(host){
+            lobbyTask.spawn(req.get(lobbyUrl),[this](web::WebResponse res){
+                auto now=Clock::now();nextLobby=res.ok()?now:now+350ms;
+                if(!res.ok())return;
+                auto hello=room::open(res.data(),lobbyKey);
+                if(!hello || hello->revision || !hello->members.empty())return;
+                if(!hello->ackFor)registerGuest(hello->author);
+                else if(hello->ackFor==doc.author)links.erase(hello->author);
+            });
+        }else{
+            auto const& link=links.at(0);
+            if(link.peer && now-link.lastPeer<16s)return;
+            room::Packet hello;hello.author=doc.author;
+            req.header("Content-Type","application/octet-stream").body(room::seal(hello,lobbyKey));
+            lobbyTask.spawn(req.post(lobbyUrl),[this](web::WebResponse res){
+                // Piping pairs one writer with one reader. Stagger simultaneous join retries.
+                nextLobby=Clock::now()+(res.ok()?2400ms:300ms)+std::chrono::milliseconds(doc.author%601);
+            });
+        }
+    }
+
+    bool consume(LevelEditorLayer* ed,Link& link,Clock::time_point now) {
+        if(!link.inbox)return true;
+        auto p=std::move(*link.inbox);link.inbox.reset();
+        if(p.author==doc.author || (link.peer && link.peer!=p.author))return true;
+        if(group && !host && !p.revision && p.ackFor==doc.author && p.members.empty()){
+            stop("Room full (8 builders). Join again when a place opens.");return false;
+        }
+        if(group && !host && (p.ackFor!=doc.author || !p.members.contains(p.author)))return true;
+        link.peer=p.author;link.lastPeer=now;
+        if(p.ackFor==doc.author && p.ack<=doc.revision)link.peerAck=std::max(link.peerAck,p.ack);
+        if(p.revision>link.received && (initialized || p.full)){
+            if(!apply(ed,p,!initialized)){
+                stop("Sync stopped: the editor could not apply a shared object.");return false;
+            }
+            initialized=true;link.received=p.revision;
+        }
+        link.presence=p.presence.value_or(room::Presence{});
+        if(!host && group)updatePeople(ed,std::move(p.members),now);
+        if(!group)updatePeople(ed,{{p.author,link.presence}},now);
+        message=initialized?"Connected - sharing edits and selection.":"Receiving the host level...";
+        return true;
+    }
+
+    bool exchange(Link& link,room::Presence presence,std::map<uint64_t,room::Presence> const& members,Clock::time_point now) {
+        if(!link.readTask.isPending() && !link.inbox && now>=link.nextRead){
+            web::WebRequest req;req.timeout(32s).header("Cache-Control","no-store");
+            link.readTask.spawn(req.get(link.readUrl),[this,&link](web::WebResponse res){
+                link.nextRead=Clock::now()+(res.ok()?0s:2s);
+                if(res.ok()){
+                    link.inbox=room::open(res.data(),link.rxKey);
+                    if(!link.inbox){message="Unreadable room message. Retrying...";link.nextRead=Clock::now()+2s;}
+                }
+            });
+        }
+        bool fresh=link.sentRevision!=doc.revision || link.sentAck!=link.received ||
+            link.sentPeer!=link.peer || presence!=link.sentPresence || members!=link.sentMembers;
+        if(link.sendTask.isPending() || now<link.nextSend || (!fresh && now-link.lastSend<2s))return true;
+        auto packet=doc.packet(link.peer,link.received,link.peerAck,initialized && link.peer);
+        packet.presence=presence;packet.members=members;
+        auto data=room::seal(packet,link.txKey);
+        if(data.empty()){stop("Sync stopped: the shared level exceeds the room limit.");return false;}
+        link.sentRevision=doc.revision;link.sentAck=link.received;link.sentPeer=link.peer;
+        link.sentPresence=presence;link.sentMembers=members;link.lastSend=now;
+        web::WebRequest req;req.timeout(32s).header("Content-Type","application/octet-stream").body(std::move(data));
+        link.sendTask.spawn(req.post(link.sendUrl),[&link](web::WebResponse res){
+            link.nextSend=res.ok()?link.lastSend+100ms:Clock::now()+2s;
+            if(!res.ok())link.lastSend={};
+        });
+        return true;
+    }
+
     void tick(float) {
         auto ed=owner.lock();
         if(!ed || ed.data()!=LevelEditorLayer::get()){stop();return;}
@@ -317,64 +465,44 @@ struct Session : CCObject {
         if(!camera.recent(now) || !PartnerCamera::available(ed.data()))camera.following=false;
         if(now>=overlayUntil)show(ed.data(),{});
         if(initialized){
-            // Refresh membership before any incoming edit can dereference a
-            // binding. Presence-only heartbeats do not rescan the whole level.
-            bool applyEdits=inbox && inbox->revision>received && !inbox->changes.empty();
+            bool applyEdits=std::any_of(links.begin(),links.end(),[](auto const& entry){
+                auto const& l=entry.second;
+                return l.inbox && l.inbox->revision>l.received && !l.inbox->changes.empty();
+            });
             if(now>=nextSurvey || applyEdits){
                 if(!survey(ed.data())){stop("Sync stopped: object limit or unsupported object data.");return;}
                 nextSurvey=now+250ms;
             }
             if(!captureSelection(ed.data())){stop("Sync stopped: unsupported selected object.");return;}
         }
-        if(inbox){
-            auto p=std::move(*inbox);inbox.reset();
-            if(p.author!=doc.author && (!peer || peer==p.author)){
-                peer=p.author;lastPeer=now;
-                if(p.ackFor==doc.author && p.ack<=doc.revision)peerAck=std::max(peerAck,p.ack);
-                if(p.revision>received && (initialized || p.full)){
-                    if(!apply(ed.data(),p,!initialized)){
-                        stop("Sync stopped: the editor could not apply a shared object.");return;
-                    }
-                    initialized=true;received=p.revision;
-                }
-                if(p.presence){
-                    camera.observe(ed.data(),*p.presence,now);
-                    show(ed.data(),*p.presence);overlayUntil=now+5s;
-                }
-                message=initialized?"Connected - sharing edits and selection.":"Connected - receiving the host level...";
-            }
+        for(auto& [id,link]:links)if(!consume(ed.data(),link,now))return;
+        if(group && host){
+            std::erase_if(links,[now](auto const& entry){return now-entry.second.lastPeer>65s;});
         }
-        if(peer && now-lastPeer>35s)message="Peer offline or relay delayed. Retrying...";
-        if(!readTask.isPending() && !inbox && now>=nextRead){
-            web::WebRequest req;req.timeout(32s).header("Cache-Control","no-store");
-            readTask.spawn(req.get(readUrl),[this](web::WebResponse res){
-                nextRead=Clock::now()+(res.ok()?0s:2s);
-                if(res.ok()){
-                    inbox=room::open(res.data(),rxKey);
-                    if(!inbox){message="Unreadable room message. Retrying...";nextRead=Clock::now()+2s;}
-                }else if(res.code()>0 && !peer)message="Relay busy or unavailable. Retrying...";
-            });
-        }
+        if(group)rendezvous(now);
         auto presence=activity(ed.data(),now);
-        bool fresh=sentRevision!=doc.revision || sentAck!=received || sentPeer!=peer || presence!=sentPresence;
-        if(!sendTask.isPending() && now>=nextSend && (fresh || now-lastSend>=2s)){
-            auto packet=doc.packet(peer,received,peerAck,initialized && peer);
-            packet.presence=presence;
-            auto data=room::seal(packet,txKey);
-            if(data.empty()){stop("Sync stopped: the shared level exceeds the room limit.");return;}
-            sentRevision=doc.revision;sentAck=received;sentPeer=peer;sentPresence=presence;lastSend=now;
-            web::WebRequest req;req.timeout(32s).header("Content-Type","application/octet-stream").body(std::move(data));
-            sendTask.spawn(req.post(sendUrl),[this](web::WebResponse res){
-                // Coalesce intermediate drag positions while a transfer is in flight.
-                nextSend=res.ok()?lastSend+100ms:Clock::now()+2s;
-                if(!res.ok())lastSend={};
-            });
+        std::map<uint64_t,room::Presence> members;
+        if(group && host){
+            for(auto const& [id,link]:links)
+                members.emplace(id,now-link.lastPeer<5s?link.presence:room::Presence{});
+            updatePeople(ed.data(),members,now);
+            members.emplace(doc.author,presence);
+            if(links.empty())message="Waiting for builders to join.";
+        }
+        for(auto& [id,link]:links){
+            if(!host && link.peer && now-link.lastPeer>35s){
+                message="Host offline or relay delayed. Retrying...";
+                updatePeople(ed.data(),{},now);
+            }
+            if(!exchange(link,presence,members,now))return;
         }
     }
+
 };
 
 class PartnerPopup final : public Popup {
     CCLabelBMFont* status=nullptr;
+    ButtonSprite* builder=nullptr;
     CCMenuItemSpriteExtra *find=nullptr,*follow=nullptr,*back=nullptr;
 
     CCMenuItemSpriteExtra* button(char const* title,float x,SEL_MenuHandler callback) {
@@ -395,8 +523,9 @@ class PartnerPopup final : public Popup {
         bool recent=cam.recent(Clock::now());
         auto text=cam.following?"Following your partner. Touch the level to stop.":
             recent?"Jump to your partner's last touch or selection.":
-            !s.peer?"Waiting for your partner to join.":
+            s.people.empty()?"Waiting for a builder to join.":
             "Ask your partner to touch or select an object.";
+        builder->setString(s.selectedPeer ? fmt::format("Builder {:08X}  >",uint32_t(s.selectedPeer)).c_str() : "No partner yet");
         status->setString(text);
         status->limitLabelWidth(266,.39f,.2f);
         static_cast<ButtonSprite*>(follow->getNormalImage())->setString(cam.following?"Stop":"Follow");
@@ -408,6 +537,14 @@ class PartnerPopup final : public Popup {
         if(ed && ed.data()==LevelEditorLayer::get() && s.camera.visit(ed.data(),keepFollowing,Clock::now()))
             onClose(nullptr);
         else refresh(0);
+    }
+    void onBuilder(CCObject*) {
+        auto& s=Session::get();
+        if(auto ed=s.owner.lock(); ed && s.people.size()>1){
+            auto it=s.people.upper_bound(s.selectedPeer);
+            s.selectPeer(ed.data(),it==s.people.end()?s.people.begin()->first:it->first);
+        }
+        refresh(0);
     }
     void onFind(CCObject*) { visit(false); }
     void onFollow(CCObject*) {
@@ -422,10 +559,13 @@ class PartnerPopup final : public Popup {
         onClose(nullptr);
     }
     bool setup() {
-        if(!Popup::init(294,127,"GJ_square05.png"))return false;
+        if(!Popup::init(294,156,"GJ_square05.png"))return false;
         setTitle("Partner camera");
         status=CCLabelBMFont::create("","bigFont.fnt");
         status->setPosition({147,77});m_mainLayer->addChild(status);
+        builder=ButtonSprite::create("Choose builder",157,0,.49f,true);
+        auto* choose=CCMenuItemSpriteExtra::create(builder,this,menu_selector(PartnerPopup::onBuilder));
+        choose->setPosition({147,104});m_buttonMenu->addChild(choose);
         find=button("Find",54,menu_selector(PartnerPopup::onFind));
         follow=button("Follow",147,menu_selector(PartnerPopup::onFollow));
         back=button("Back",240,menu_selector(PartnerPopup::onBack));
@@ -475,7 +615,9 @@ class RoomPopup final : public Popup {
         for(auto* b:{copyButton,leaveButton}){b->setVisible(active);b->setEnabled(active);}
         input->setEnabled(!active);
         if(active && input->getString()!=room::pretty(s.code).c_str())input->setString(room::pretty(s.code).c_str());
-        note->setString(active?"Share this code with one collaborator.":"Both editors share objects. Join from a blank level for a fresh copy.");
+        auto count=s.group?room::maxBuilders:2;
+        auto summary=fmt::format("{}/{} builders  |  Your ID {:08X}",s.people.size()+1,count,uint32_t(s.doc.author));
+        note->setString(active?summary.c_str():"Up to 8 builders. Join from a blank level for a fresh copy.");
         note->limitLabelWidth(326,.39f,.22f);
         status->setString(s.message.empty()?"Create a room or enter your friend's code.":s.message.c_str());
         status->limitLabelWidth(322,.35f,.22f);
@@ -487,11 +629,11 @@ class RoomPopup final : public Popup {
     void onHost(CCObject*){begin(true,room::newCode());}
     void onJoin(CCObject*){
         auto raw=input->getString();auto code=room::cleanCode({raw.data(),raw.size()});
-        if(code.empty()){Session::get().message="Enter all 20 letters and digits of the room code.";refresh(0);return;}
+        if(code.empty()){Session::get().message="Paste the full room code, including G- for group rooms.";refresh(0);return;}
         auto* ed=LevelEditorLayer::get();
         if(ed && ed->getAllObjects()->count()){
             Ref<RoomPopup> keep=this;
-            createQuickPopup("Join room","Objects already in this editor will also be shared with your collaborator.",
+            createQuickPopup("Join room","Objects already in this editor will also be shared with everyone in the room.",
                 "Cancel","Join",[keep,code](auto*,bool join){if(join)keep->begin(false,code);});
         } else begin(false,std::move(code));
     }
@@ -499,7 +641,7 @@ class RoomPopup final : public Popup {
         auto& s=Session::get();s.message=clipboard::write(room::pretty(s.code))?"Room code copied.":"Clipboard unavailable. Share the displayed code.";
         refresh(0);
     }
-    void onLeave(CCObject*){Session::get().stop("Left the room. Save your local level as usual.");input->setString("");refresh(0);}
+    void onLeave(CCObject*){Session::get().leave();input->setString("");refresh(0);}
 public:
     static void open(){
         auto* p=new RoomPopup;

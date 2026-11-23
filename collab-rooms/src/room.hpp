@@ -20,6 +20,8 @@ namespace room {
 using Bytes = std::vector<uint8_t>;
 constexpr size_t maxBytes = 16 * 1024 * 1024, maxObjects = 80000, maxObjectBytes = 1024 * 1024;
 constexpr std::string_view alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+constexpr size_t maxBuilders = 8;
+inline bool groupRoom(std::string_view code) { return code.size()==21 && code.front()=='G'; }
 inline std::string cleanCode(std::string_view s) {
     std::string out;
     for (char c : s) {
@@ -28,18 +30,20 @@ inline std::string cleanCode(std::string_view s) {
         if(alphabet.find(c)==alphabet.npos) return {};
         out+=c;
     }
-    return out.size()==20 ? out : std::string{};
+    return out.size()==20 || groupRoom(out) ? out : std::string{};
 }
 inline std::string newCode() {
     std::array<uint8_t,20> raw;
     if(RAND_bytes(raw.data(),raw.size())!=1) return {};
-    std::string s;
+    std::string s="G";
     for(auto x:raw) s+=alphabet[x%32];
     return s;
 }
 inline std::string pretty(std::string const& s) {
     std::string out;
-    for(size_t i=0;i<s.size();++i){if(i && i%4==0)out+='-';out+=s[i];}
+    size_t start=groupRoom(s)?1:0;
+    if(start)out="G-";
+    for(size_t i=start;i<s.size();++i){if(i>start && (i-start)%4==0)out+='-';out+=s[i];}
     return out;
 }
 using Hash = std::array<uint8_t,32>;
@@ -78,6 +82,7 @@ struct Packet {
     bool full=false;
     std::vector<Change> changes;
     std::optional<Presence> presence;
+    std::map<uint64_t,Presence> members;
 };
 struct Stored {Change value; uint64_t revision;};
 struct Document {
@@ -90,9 +95,9 @@ struct Document {
     bool newer(Change const& c) const {
         auto it=entries.find(c.key);return it==entries.end() || c.supersedes(it->second.value);
     }
-    void accept(Change const& c) {
+    void accept(Change const& c, bool forward=false) {
         clock=std::max(clock,c.clock);
-        if(newer(c)) entries.insert_or_assign(c.key,Stored{c,0});
+        if(newer(c)) entries.insert_or_assign(c.key,Stored{c,forward?++revision:0});
     }
     Packet packet(uint64_t peer,uint64_t received,uint64_t ack,bool initialized) const {
         Packet p{author,initialized?revision:0,peer,received,initialized && !ack,{}};
@@ -133,7 +138,8 @@ inline bool validObject(std::string_view s) {
 }
 inline Bytes encode(Packet const& p) {
     if(p.changes.size()>maxObjects)return {};
-    Bytes b{1,static_cast<uint8_t>(p.full)};
+    if(p.members.size()>maxBuilders)return {};
+    Bytes b{static_cast<uint8_t>(p.members.empty()?1:2),static_cast<uint8_t>(p.full)};
     for(uint64_t n:{p.author,p.revision,p.ackFor,p.ack})put(b,n,8);
     put(b,p.changes.size(),4);
     for(auto const& c:p.changes) {
@@ -141,10 +147,19 @@ inline Bytes encode(Packet const& p) {
         for(auto n:{c.key.owner,c.key.serial,c.clock,c.writer})put(b,n,8);
         put(b,c.object.size(),4);b.insert(b.end(),c.object.begin(),c.object.end());
     }
+    if(!p.members.empty()){
+        if(b.size()+1+p.members.size()*33>maxBytes)return {};
+        put(b,p.members.size(),1);
+        for(auto const& [id,v]:p.members){
+            if(!id || !v.valid())return {};
+            put(b,id,8);put(b,v.pointing|(v.selected<<1),1);
+            for(float f:{v.x,v.y,v.left,v.bottom,v.right,v.top})put(b,std::bit_cast<uint32_t>(f),4);
+        }
+    }
     return b;
 }
 inline std::optional<Packet> decode(Bytes const& b) {
-    if(b.size()<38 || b.size()>maxBytes || b[0]!=1 || b[1]>1)return {};
+    if(b.size()<38 || b.size()>maxBytes || (b[0]!=1 && b[0]!=2) || b[1]>1)return {};
     Reader r{b,2};Packet p;
     p.full=b[1];p.author=r.take(8);p.revision=r.take(8);p.ackFor=r.take(8);p.ack=r.take(8);
     auto count=r.take(4);
@@ -157,6 +172,18 @@ inline std::optional<Packet> decode(Bytes const& b) {
         c.object.assign(reinterpret_cast<char const*>(b.data()+r.pos),len);r.pos+=len;
         if(!validObject(c.object))return {};
         p.changes.push_back(std::move(c));
+    }
+    if(b[0]==2){
+        if(!r.has(1))return {};
+        size_t members=r.take(1);
+        if(!members || members>maxBuilders || !r.has(members*33))return {};
+        for(size_t i=0;i<members;++i){
+            uint64_t id=r.take(8);auto flags=r.take(1);
+            Presence v;v.pointing=flags&1;v.selected=flags&2;
+            for(float* f:{&v.x,&v.y,&v.left,&v.bottom,&v.right,&v.top})
+                *f=std::bit_cast<float>(static_cast<uint32_t>(r.take(4)));
+            if(!id || flags>3 || !v.valid() || !p.members.emplace(id,v).second)return {};
+        }
     }
     if(r.pos!=b.size())return {};
     return p;

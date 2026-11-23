@@ -14,7 +14,7 @@ VenadixMod объединяет игровые инструменты и кат�
 | [Venadix Nine Circles](nine-circles/about.md) | Заливка горок и фейковые пролёты в пяти стилях с [постоянной обводкой](nine-circles/docs/outline.gif). [Classic с пульсирующими шевронами и ромбами](nine-circles/docs/preview.gif) · [Modern с двойными световыми полосами вдоль скатов](nine-circles/docs/modern.gif) · [Modern с созвездиями Star Map, контактами или кристаллами](nine-circles/docs/styles.gif) |
 | [Background Maker](background-maker/about.md) | Создаёт шесть фонов размером 18 × 11,5 блоков с автоматическим подбором двух цветов земли. Центр фона при движении на два блока опережает куб по горизонтали, нижний край общего фона стоит на линии земли. Для каждой доступен эффект Nine Circles. [Примеры фонов](background-maker/docs/presets.png) |
 | [Clubstep Monster Maker](clubstep-monster-maker/about.md) | Создаёт монстров из галереи и генерирует новые варианты. Для оформления использует Auto Decorator |
-| [Editor Collab Rooms](collab-rooms/about.md) | Синхронизирует редакторы двух игроков по коду комнаты |
+| [Editor Collab Rooms](collab-rooms/about.md) | Объединяет до восьми авторов уровня по одному коду комнаты |
 | [Image Importer](image-importer/about.md) | Превращает PNG и JPEG в объекты уровня |
 | [Venadix Toolkit](venadix-toolkit/about.md) | Показывает движение от Move-триггеров на сетке и добавляет инструменты редактирования и заготовки структур |
 | [Venadix Ruler](venadix-ruler/about.md) | Измеряет расстояния в редакторе |
