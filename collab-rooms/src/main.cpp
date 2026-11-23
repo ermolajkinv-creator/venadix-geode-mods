@@ -1,4 +1,5 @@
 #include "room.hpp"
+#include "scenery.hpp"
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorPauseLayer.hpp>
 #include <Geode/modify/EditorUI.hpp>
@@ -97,6 +98,7 @@ struct PartnerCamera {
 
 // One reliable stream and one acknowledgement cursor per guest. The host fans out accepted edits.
 struct Link {
+    bool supportsStyle=false;
     uint64_t peer=0, peerAck=0, received=0, sentRevision=0, sentAck=0, sentPeer=0;
     std::string sendUrl, readUrl;
     room::Hash txKey{}, rxKey{};
@@ -109,7 +111,8 @@ struct Link {
 
 struct Session : CCObject {
     WeakRef<LevelEditorLayer> owner;
-    bool host=false, initialized=false, group=false;
+    bool host=false, initialized=false, group=false, leaving=false, flushSurvey=false;
+    scenery::Values seenStyle;
     std::string code, relay, message;
     room::Document doc;
     uint64_t step=0, selectedPeer=0;
@@ -140,6 +143,7 @@ struct Session : CCObject {
         setCameraMenu(false);
         camera={};
         if(!code.empty())CCDirector::get()->getScheduler()->unscheduleSelector(schedule_selector(Session::tick),this);
+        leaving=flushSurvey=false;seenStyle.clear();
         lobbyTask.cancel();fullTask.cancel();links.clear();people.clear();local.clear();byKey.clear();
         owner=WeakRef<LevelEditorLayer>(nullptr);doc={};code.clear();step=selectedPeer=0;
         if(overlay){overlay->removeFromParent();overlay=nullptr;}
@@ -195,7 +199,7 @@ struct Session : CCObject {
     }
     // Serialize changed candidates in slices. Before applying a peer's edit we always
     // capture the current local value for that same object, even outside this slice.
-    bool survey(LevelEditorLayer* ed) {
+    bool survey(LevelEditorLayer* ed,bool allValues=false) {
         auto* objects=ed->getAllObjects();
         if(!objects || objects->count()>room::maxObjects)return false;
         std::unordered_set<GameObject*> seen;
@@ -213,7 +217,7 @@ struct Session : CCObject {
                 auto s=saved(obj,ed);
                 if(s.empty()||!room::validObject(s))return false;
                 auto k=doc.nextKey();doc.edit(k,s);remember(obj,k,std::move(s));
-            }else if(sample && !capture(obj,it->second,ed))return false;
+            }else if((sample || allValues) && !capture(obj,it->second,ed))return false;
         }
         step=total?(first+512)%total:0;
         for(auto it=local.begin();it!=local.end();){
@@ -223,6 +227,46 @@ struct Session : CCObject {
         return doc.entries.size()<=room::maxObjects;
     }
 
+    void captureStyle(LevelEditorLayer* ed) {
+        auto values=scenery::read(ed);
+        if(values.empty())return;
+        for(auto const& [key,value]:values){
+            auto it=seenStyle.find(key);
+            if(it==seenStyle.end() || it->second!=value)doc.editSetting(key,value);
+        }
+        for(auto const& [key,old]:seenStyle)
+            if(room::paletteKey(key) && !values.contains(key))doc.editSetting(key,{});
+        seenStyle=std::move(values);
+    }
+
+    void applyStyle(LevelEditorLayer* ed,room::Packet const& p,bool bootstrap) {
+        if(p.style.empty())return;
+        if(!bootstrap)captureStyle(ed);
+        bool changed=false;
+        auto values=scenery::read(ed);
+        auto* settings=ed->m_levelSettings;
+        int bg=settings->m_backgroundIndex, ground=settings->m_groundIndex, mg=settings->m_middleGroundIndex;
+        for(auto const& field:p.style){
+            if(!doc.acceptSetting(field,host && group))continue;
+            auto it=values.find(field.key);
+            if(it==values.end()?field.value.empty():it->second==field.value)continue;
+            scenery::write(ed->m_levelSettings,field);
+            changed=true;
+        }
+        // Use the same editor notification as closing Level Settings. It refreshes
+        // the current scene from the persisted settings and honours editor preview mode.
+        if(changed){
+            ed->levelSettingsUpdated();
+            int nextBG=std::max(1,settings->m_backgroundIndex), nextGround=std::max(1,settings->m_groundIndex);
+            if(bg!=settings->m_backgroundIndex && ed->m_gameState.m_background!=nextBG)ed->swapBackground(nextBG);
+            if(ground!=settings->m_groundIndex && ed->m_gameState.m_ground!=nextGround)ed->swapGround(nextGround);
+            if(mg!=settings->m_middleGroundIndex && ed->m_gameState.m_middleground!=settings->m_middleGroundIndex)
+                ed->swapMiddleground(settings->m_middleGroundIndex);
+        }
+        seenStyle=scenery::read(ed);
+        if(bootstrap)std::erase_if(seenStyle,[this](auto const& kv){return !doc.style.contains(kv.first);});
+    }
+
     bool apply(LevelEditorLayer* ed,room::Packet const& p,bool bootstrap) {
         std::map<std::string,std::vector<GameObject*>> matching;
         if(bootstrap){
@@ -230,8 +274,26 @@ struct Session : CCObject {
             if(!objects || objects->count()>room::maxObjects)return false;
             for(auto* obj:CCArrayExt<GameObject*>(objects))if(obj->m_objectID>0)matching[signature(saved(obj,ed))].push_back(obj);
         }
+        // Check the complete merge before creating anything. Unmatched objects
+        // from a joining editor also need a slot in the shared document.
+        size_t incoming=p.changes.size();
+        if(doc.entries.size()+incoming+(bootstrap?ed->getAllObjects()->count():0)>room::maxObjects){
+            size_t projected=doc.entries.size();
+            std::map<std::string,size_t> available;
+            for(auto const& [sig,objects]:matching){available[sig]=objects.size();projected+=objects.size();}
+            for(auto const& c:p.changes){
+                if(doc.entries.contains(c.key))continue;
+                ++projected;
+                if(bootstrap && !c.object.empty()){
+                    auto i=available.find(signature(c.object));
+                    if(i!=available.end() && i->second){--i->second;--projected;}
+                }
+            }
+            if(projected>room::maxObjects)return false;
+        }
         bool changed=false;
         auto* ui=ed->m_editorUI;
+        std::optional<std::vector<room::Key>> selection;
         for(auto const& c:p.changes){
             auto known=byKey.find(c.key);
             auto* old=known==byKey.end()?nullptr:known->second;
@@ -253,13 +315,26 @@ struct Session : CCObject {
                 fresh=static_cast<GameObject*>(made->objectAtIndex(0));
             }
             if(old){
-                if(ui && (ui->m_selectedObject==old || (ui->m_selectedObjects && ui->m_selectedObjects->containsObject(old))))
+                if(ui && (ui->m_selectedObject==old || (ui->m_selectedObjects && ui->m_selectedObjects->containsObject(old)))){
+                    if(!selection){
+                        selection.emplace();
+                        for(auto* selected:CCArrayExt<GameObject*>(ui->getSelectedObjects()))
+                            if(auto i=local.find(selected);i!=local.end())selection->push_back(i->second.key);
+                    }
                     ui->deselectObject(old);
+                }
                 byKey.erase(c.key);local.erase(old);ed->removeObject(old,true);
             }
             if(fresh)remember(fresh,c.key,saved(fresh,ed));
             doc.accept(c,host && group);changed=true;
         }
+        if(selection){
+            auto* remaining=CCArray::create();
+            for(auto key:*selection)
+                if(auto i=byKey.find(key);i!=byKey.end())remaining->addObject(i->second);
+            ui->changeSelectedObjects(remaining,true);
+        }
+        if(p.hasStyle)applyStyle(ed,p,bootstrap);
         if(changed && ui){ui->updateButtons();ui->updateObjectInfoLabel();}
         return true;
     }
@@ -354,6 +429,12 @@ struct Session : CCObject {
     }
 
     void leave() {
+        if(leaving || !initialized || links.empty()){leaveNow();return;}
+        leaving=flushSurvey=true;
+        message="Sending final edits. Tap Leave again to exit immediately.";
+    }
+
+    void leaveNow() {
         if(group && !host && !links.empty() && links.begin()->second.peer){
             room::Packet goodbye;
             goodbye.author=doc.author;goodbye.ackFor=links.begin()->second.peer;
@@ -363,10 +444,11 @@ struct Session : CCObject {
         stop("Left the room. Save your local level as usual.");
     }
 
-    void registerGuest(uint64_t guest) {
-        if(!guest || guest==doc.author || links.contains(guest))return;
+    void registerGuest(uint64_t guest,bool supportsStyle) {
+        if(!guest || guest==doc.author || links.contains(guest) || leaving)return;
         if(links.size()<room::maxBuilders-1){
             openLink(guest);
+            links.at(guest).supportsStyle=supportsStyle;
             return;
         }
         // Reply on the entrant's private host stream; existing editors keep their slots.
@@ -388,13 +470,13 @@ struct Session : CCObject {
                 if(!res.ok())return;
                 auto hello=room::open(res.data(),lobbyKey);
                 if(!hello || hello->revision || !hello->members.empty())return;
-                if(!hello->ackFor)registerGuest(hello->author);
+                if(!hello->ackFor)registerGuest(hello->author,hello->ack==room::styleCapability);
                 else if(hello->ackFor==doc.author)links.erase(hello->author);
             });
         }else{
             auto const& link=links.at(0);
             if(link.peer && now-link.lastPeer<16s)return;
-            room::Packet hello;hello.author=doc.author;
+            room::Packet hello;hello.author=doc.author;hello.ack=room::styleCapability;
             req.header("Content-Type","application/octet-stream").body(room::seal(hello,lobbyKey));
             lobbyTask.spawn(req.post(lobbyUrl),[this](web::WebResponse res){
                 // Piping pairs one writer with one reader. Stagger simultaneous join retries.
@@ -411,6 +493,10 @@ struct Session : CCObject {
             stop("Room full (8 builders). Join again when a place opens.");return false;
         }
         if(group && !host && (p.ackFor!=doc.author || !p.members.contains(p.author)))return true;
+        if(p.hasStyle){
+            if(!group || (host && !link.supportsStyle) || !ed->m_levelSettings || !ed->m_levelSettings->m_effectManager)return true;
+            link.supportsStyle=true;
+        }
         link.peer=p.author;link.lastPeer=now;
         if(p.ackFor==doc.author && p.ack<=doc.revision)link.peerAck=std::max(link.peerAck,p.ack);
         if(p.revision>link.received && (initialized || p.full)){
@@ -422,7 +508,7 @@ struct Session : CCObject {
         link.presence=p.presence.value_or(room::Presence{});
         if(!host && group)updatePeople(ed,std::move(p.members),now);
         if(!group)updatePeople(ed,{{p.author,link.presence}},now);
-        message=initialized?"Connected - sharing edits and selection.":"Receiving the host level...";
+        if(!leaving)message=initialized?"Connected - sharing edits and selection.":"Receiving the host level...";
         return true;
     }
 
@@ -440,7 +526,7 @@ struct Session : CCObject {
         bool fresh=link.sentRevision!=doc.revision || link.sentAck!=link.received ||
             link.sentPeer!=link.peer || presence!=link.sentPresence || members!=link.sentMembers;
         if(link.sendTask.isPending() || now<link.nextSend || (!fresh && now-link.lastSend<2s))return true;
-        auto packet=doc.packet(link.peer,link.received,link.peerAck,initialized && link.peer);
+        auto packet=doc.packet(link.peer,link.received,link.peerAck,initialized && link.peer,link.supportsStyle);
         packet.presence=presence;packet.members=members;
         auto data=room::seal(packet,link.txKey);
         if(data.empty()){stop("Sync stopped: the shared level exceeds the room limit.");return false;}
@@ -469,9 +555,10 @@ struct Session : CCObject {
                 auto const& l=entry.second;
                 return l.inbox && l.inbox->revision>l.received && !l.inbox->changes.empty();
             });
-            if(now>=nextSurvey || applyEdits){
-                if(!survey(ed.data())){stop("Sync stopped: object limit or unsupported object data.");return;}
-                nextSurvey=now+250ms;
+            if(now>=nextSurvey || applyEdits || flushSurvey){
+                if(!survey(ed.data(),flushSurvey)){stop("Sync stopped: object limit or unsupported object data.");return;}
+                if(group && (host || links.at(0).supportsStyle))captureStyle(ed.data());
+                flushSurvey=false;nextSurvey=now+250ms;
             }
             if(!captureSelection(ed.data())){stop("Sync stopped: unsupported selected object.");return;}
         }
@@ -479,6 +566,9 @@ struct Session : CCObject {
         if(group && host){
             std::erase_if(links,[now](auto const& entry){return now-entry.second.lastPeer>65s;});
         }
+        if(leaving && std::all_of(links.begin(),links.end(),[this](auto const& item){
+            return item.second.peerAck>=doc.revision;
+        })){leaveNow();return;}
         if(group)rendezvous(now);
         auto presence=activity(ed.data(),now);
         std::map<uint64_t,room::Presence> members;

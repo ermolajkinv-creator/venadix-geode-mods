@@ -77,17 +77,41 @@ struct Presence {
         return !selected || (right>=left && top>=bottom);
     }
 };
+// Art IDs use their own keys; palette keys match Geometry Dash's editable channel IDs.
+enum Art : uint16_t { Background=2000, Ground, Middleground, GroundLine };
+inline bool paletteKey(unsigned k) {
+    return (k>=1 && k<=1004) || k==1009 || k==1013 || k==1014;
+}
+inline constexpr uint64_t styleCapability=0x56535431;
+struct Setting {
+    uint16_t key;
+    uint64_t clock, writer;
+    Bytes value;
+};
 struct Packet {
     uint64_t author=0, revision=0, ackFor=0, ack=0;
     bool full=false;
     std::vector<Change> changes;
     std::optional<Presence> presence;
     std::map<uint64_t,Presence> members;
+    bool hasStyle=false;
+    std::vector<Setting> style;
 };
 struct Stored {Change value; uint64_t revision;};
 struct Document {
     uint64_t author=0, serial=0, clock=0, revision=1;
     std::map<Key,Stored> entries;
+    std::map<uint16_t,std::pair<Setting,uint64_t>> style;
+    void editSetting(uint16_t key,Bytes value) {
+        style[key]={{key,++clock,author,std::move(value)},++revision};
+    }
+    bool acceptSetting(Setting const& s,bool forward) {
+        clock=std::max(clock,s.clock);
+        auto it=style.find(s.key);
+        if(it!=style.end() && std::tie(s.clock,s.writer)<=std::tie(it->second.first.clock,it->second.first.writer))return false;
+        style[s.key]={s,forward?++revision:0};
+        return true;
+    }
     Key nextKey(){return {author,++serial};}
     void edit(Key key,std::string value) {
         entries.insert_or_assign(key,Stored{{key,++clock,author,std::move(value)},++revision});
@@ -99,10 +123,13 @@ struct Document {
         clock=std::max(clock,c.clock);
         if(newer(c)) entries.insert_or_assign(c.key,Stored{c,forward?++revision:0});
     }
-    Packet packet(uint64_t peer,uint64_t received,uint64_t ack,bool initialized) const {
+    Packet packet(uint64_t peer,uint64_t received,uint64_t ack,bool initialized,bool withStyle=false) const {
         Packet p{author,initialized?revision:0,peer,received,initialized && !ack,{}};
         if(initialized && (p.full || ack<revision))for(auto const& [id,v]:entries)
             if(p.full || v.revision>ack)p.changes.push_back(v.value);
+        p.hasStyle=withStyle;
+        if(initialized && withStyle)for(auto const& [key,s]:style)
+            if(p.full || s.second>ack)p.style.push_back(s.first);
         return p;
     }
 };
@@ -116,6 +143,19 @@ struct Reader {
     }
     bool has(size_t n)const{return n<=bytes.size()-pos;}
 };
+inline bool validSetting(uint16_t key,Bytes const& value) {
+    if(key>=Background && key<=GroundLine)return value.size()==1;
+    if(!paletteKey(key))return false;
+    if(value.empty())return true; // channel reset
+    // RGB, player colour + 1, flags, copied channel, opacity, copy HSV.
+    if(value.size()!=23 || value[3]>3 || value[4]>31)return false;
+    Reader r{value,5};
+    if(r.take(2)>1101)return false;
+    float opacity=std::bit_cast<float>(uint32_t(r.take(4)));
+    if(!std::isfinite(opacity) || opacity<0 || opacity>1)return false;
+    for(int i=0;i<3;++i)if(!std::isfinite(std::bit_cast<float>(uint32_t(r.take(4)))))return false;
+    return true;
+}
 inline bool validObject(std::string_view s) {
     if(s.empty()) return true;
     if(s.size()>maxObjectBytes || s.find_first_of(";\r\n")!=s.npos || s.find('\0')!=s.npos)return false;
@@ -139,7 +179,7 @@ inline bool validObject(std::string_view s) {
 inline Bytes encode(Packet const& p) {
     if(p.changes.size()>maxObjects)return {};
     if(p.members.size()>maxBuilders)return {};
-    Bytes b{static_cast<uint8_t>(p.members.empty()?1:2),static_cast<uint8_t>(p.full)};
+    Bytes b{static_cast<uint8_t>(p.hasStyle?3:(p.members.empty()?1:2)),static_cast<uint8_t>(p.full)};
     for(uint64_t n:{p.author,p.revision,p.ackFor,p.ack})put(b,n,8);
     put(b,p.changes.size(),4);
     for(auto const& c:p.changes) {
@@ -147,7 +187,7 @@ inline Bytes encode(Packet const& p) {
         for(auto n:{c.key.owner,c.key.serial,c.clock,c.writer})put(b,n,8);
         put(b,c.object.size(),4);b.insert(b.end(),c.object.begin(),c.object.end());
     }
-    if(!p.members.empty()){
+    if(p.hasStyle || !p.members.empty()){
         if(b.size()+1+p.members.size()*33>maxBytes)return {};
         put(b,p.members.size(),1);
         for(auto const& [id,v]:p.members){
@@ -156,10 +196,20 @@ inline Bytes encode(Packet const& p) {
             for(float f:{v.x,v.y,v.left,v.bottom,v.right,v.top})put(b,std::bit_cast<uint32_t>(f),4);
         }
     }
+    if(p.hasStyle){
+        if(p.style.size()>1012)return {};
+        put(b,p.style.size(),2);
+        for(auto const& s:p.style){
+            if(!validSetting(s.key,s.value))return {};
+            put(b,s.key,2);put(b,s.clock,8);put(b,s.writer,8);put(b,s.value.size(),1);
+            b.insert(b.end(),s.value.begin(),s.value.end());
+        }
+        if(b.size()>maxBytes)return {};
+    }
     return b;
 }
 inline std::optional<Packet> decode(Bytes const& b) {
-    if(b.size()<38 || b.size()>maxBytes || (b[0]!=1 && b[0]!=2) || b[1]>1)return {};
+    if(b.size()<38 || b.size()>maxBytes || (b[0]<1 || b[0]>3) || b[1]>1)return {};
     Reader r{b,2};Packet p;
     p.full=b[1];p.author=r.take(8);p.revision=r.take(8);p.ackFor=r.take(8);p.ack=r.take(8);
     auto count=r.take(4);
@@ -173,16 +223,33 @@ inline std::optional<Packet> decode(Bytes const& b) {
         if(!validObject(c.object))return {};
         p.changes.push_back(std::move(c));
     }
-    if(b[0]==2){
+    if(b[0]>=2){
         if(!r.has(1))return {};
         size_t members=r.take(1);
-        if(!members || members>maxBuilders || !r.has(members*33))return {};
+        if((!members && b[0]==2) || members>maxBuilders || !r.has(members*33))return {};
         for(size_t i=0;i<members;++i){
             uint64_t id=r.take(8);auto flags=r.take(1);
             Presence v;v.pointing=flags&1;v.selected=flags&2;
             for(float* f:{&v.x,&v.y,&v.left,&v.bottom,&v.right,&v.top})
                 *f=std::bit_cast<float>(static_cast<uint32_t>(r.take(4)));
             if(!id || flags>3 || !v.valid() || !p.members.emplace(id,v).second)return {};
+        }
+    }
+    if(b[0]==3){
+        p.hasStyle=true;
+        if(!r.has(2))return {};
+        auto count=r.take(2);
+        if(count>1012 || (!p.revision && count) || !r.has(count*19))return {};
+        std::array<bool,GroundLine+1> seen{};
+        for(size_t i=0;i<count;++i){
+            if(!r.has(19))return {};
+            Setting s{uint16_t(r.take(2)),r.take(8),r.take(8),{}};
+            auto len=r.take(1);
+            if(!s.clock || s.clock>=(uint64_t(1)<<62) || !s.writer || s.key>=seen.size() || seen[s.key] || !r.has(len))return {};
+            seen[s.key]=true;
+            s.value.assign(b.begin()+r.pos,b.begin()+r.pos+len);r.pos+=len;
+            if(!validSetting(s.key,s.value))return {};
+            p.style.push_back(std::move(s));
         }
     }
     if(r.pos!=b.size())return {};

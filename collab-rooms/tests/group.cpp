@@ -57,4 +57,39 @@ int main() {
     outgoing.members.emplace(2,Presence{});
     bad=encode(outgoing);bad.pop_back();
     assert(!decode(bad));
+
+    host.editSetting(Background,{17});host.editSetting(Ground,{8});
+    auto snapshot=host.packet(a.author,0,0,true,true);
+    assert(snapshot.style.size()==2 && snapshot.hasStyle && encode(snapshot)[0]==3);
+    for(auto const& s:snapshot.style){a.acceptSetting(s,false);b.acceptSetting(s,false);}
+    auto checkpoint=host.revision;
+    a.editSetting(Background,{24});b.editSetting(Ground,{12});
+    assert(host.acceptSetting(a.style.at(Background).first,true));
+    assert(host.acceptSetting(b.style.at(Ground).first,true));
+    auto styles=host.packet(3,0,checkpoint,true,true);
+    styles.members.emplace(1,Presence{});
+    auto restored=open(seal(styles,key),key);
+    assert(restored && restored->style.size()==2 && restored->members==styles.members);
+    for(auto const& s:restored->style){a.acceptSetting(s,false);b.acceptSetting(s,false);}
+    assert(a.style.at(Ground).first.value==Bytes{12} && b.style.at(Background).first.value==Bytes{24});
+    auto rev=host.revision;
+    assert(!host.acceptSetting(a.style.at(Background).first,true) && host.revision==rev);
+    assert(host.packet(2,0,rev,true,true).style.empty());
+    assert(host.packet(2,0,0,true,false).style.empty()); // v1.3 peer
+    Bytes color{100,140,225,0,7};
+    put(color,42,2);
+    for(float f:{.75f,-30.f,1.f,.8f})put(color,std::bit_cast<uint32_t>(f),4);
+    assert(validSetting(1000,color) && validSetting(42,{}) && !validSetting(Background,{}));
+    a.editSetting(1000,color);
+    a.editSetting(42,{});
+    auto rich=a.packet(1,0,0,true,true);
+    auto roundtrip=open(seal(rich,key),key);
+    assert(roundtrip && roundtrip->style.size()==rich.style.size());
+    for(size_t i=0;i<rich.style.size();++i)assert(roundtrip->style[i].value==rich.style[i].value);
+    auto truncated=encode(rich);truncated.pop_back();
+    assert(!decode(truncated));
+    rich.style.push_back(rich.style.front());
+    assert(!decode(encode(rich))); // repeated key
+    color[4]=0xff;
+    assert(!validSetting(1000,color) && !validSetting(1101,{}));
 }
