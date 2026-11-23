@@ -50,34 +50,78 @@ inline std::optional<CCPoint> fileCenter(LevelEditorLayer* ed) {
     return center+offset;
 }
 
-// Keep partial imports out of the undo history until the entire picture exists.
-class Placement {
+inline void appendPanel(std::string& text, Tile const& t, bool precise, int layer, float x, float y,
+                        float scaleX, float scaleY, int group, int sharedGroup = 0) {
+    auto hsv = tint(t.color,precise);
+    fmt::format_to(std::back_inserter(text),
+        "1,3638,2,{:.4f},3,{:.4f},20,{},24,{},25,1,128,{:.5f},129,{:.5f},"
+        "21,1011,22,1011,41,1,42,1,43,{},44,{},96,1,64,1,67,1",
+        x,y,layer,static_cast<int>(ZLayer::T1),scaleX,
+        scaleY,hsv,hsv);
+    if (group) fmt::format_to(std::back_inserter(text),",57,{}",group);
+    if (sharedGroup) fmt::format_to(std::back_inserter(text),".{}",sharedGroup);
+    text.push_back(';');
+}
+
+// Record only complete insertions in Undo. Closing the popup rolls back partial work.
+class ObjectBatch {
+protected:
     Ref<LevelEditorLayer> editor;
-    mosaic::Plan const& plan;
     short layer;
-    std::array<int,256> groups{};
     Ref<CCArray> added = CCArray::create();
     Ref<CCArray> art = CCArray::create();
+    size_t initialCount = 0;
+    bool committed = false;
+    ObjectBatch(LevelEditorLayer* ed, short target) : editor(ed), layer(target) {}
+    bool canAppend() const {
+        auto* world = editor->getAllObjects();
+        return world && world->count() == initialCount + count();
+    }
+    bool append(std::string const& text, size_t expected, bool isArt) {
+        auto* batch = editor->createObjectsFromString(text.c_str(),true,false);
+        if (!batch) return false;
+        added->addObjectsFromArray(batch);
+        if (isArt) art->addObjectsFromArray(batch);
+        return batch->count() == expected;
+    }
+public:
+    size_t count() const { return added->count(); }
+    void commit() {
+        editor->addToUndoList(UndoObject::createWithArray(added,UndoCommand::Paste),false);
+        committed=true;
+        auto* ui=editor->m_editorUI;
+        ui->deselectAll();
+        ui->selectObjects(art,true);
+        ui->updateButtons();
+        ui->updateObjectInfoLabel();
+    }
+    ~ObjectBatch() {
+        if (committed || !count()) return;
+        if (auto* world=editor->getAllObjects()) {
+            std::unordered_set<GameObject*> live;
+            for (auto* object : CCArrayExt<GameObject*>(world)) live.insert(object);
+            for (auto* object : CCArrayExt<GameObject*>(added.data()))
+                if (live.erase(object)) editor->removeObject(object,true);
+        }
+        if (auto* ui=editor->m_editorUI) { ui->updateButtons(); ui->updateObjectInfoLabel(); }
+    }
+};
+
+class Placement : public ObjectBatch {
+    mosaic::Plan const& plan;
+    std::array<int,256> groups{};
     CCSize native{};
     float stepX=0, stepY=0, left=0, bottom=0;
-    size_t initialCount=0;
-    bool committed=false;
 
     void appendTile(std::string& text, mosaic::Tile const& t) const {
         float x = left+(t.x+t.width*.5f)*stepX;
         float y = bottom+(plan.preview.height-t.y-t.height*.5f)*stepY;
-        auto hsv = tint(t.color,plan.sourceColors);
-        fmt::format_to(std::back_inserter(text),
-            "1,3638,2,{:.4f},3,{:.4f},20,{},24,{},25,1,128,{:.5f},129,{:.5f},"
-            "21,1011,22,1011,41,1,42,1,43,{},44,{},96,1,64,1,67,1",
-            x,y,layer,static_cast<int>(ZLayer::T1),stepX*t.width/native.width,
-            stepY*t.height/native.height,hsv,hsv);
-        if (int group=groups[t.color.a]) fmt::format_to(std::back_inserter(text),",57,{}",group);
-        text.push_back(';');
+        appendPanel(text,t,plan.sourceColors,layer,x,y,stepX*t.width/native.width,
+            stepY*t.height/native.height,groups[t.color.a]);
     }
 public:
     Placement(LevelEditorLayer* ed, mosaic::Plan const& p, short target)
-      : editor(ed), plan(p), layer(target) {}
+      : ObjectBatch(ed,target), plan(p) {}
 
     std::string prepare(float pixelSize) {
         auto* name = ObjectToolbox::sharedState()->intKeyToFrame(panel);
@@ -105,10 +149,8 @@ public:
         return {};
     }
 
-    size_t count() const { return added->count(); }
     bool advance() {
-        auto* world=editor->getAllObjects();
-        if (!world || world->count()!=initialCount+count()) return false;
+        if (!canAppend()) return false;
         size_t first=count();
         bool isArt=first<plan.tiles.size();
         size_t end=std::min(first+192,isArt ? plan.tiles.size() : plan.objectCount());
@@ -123,31 +165,7 @@ public:
                     30*(1+i-plan.tiles.size()),layer,a/255.,groups[a]);
             }
         }
-        auto* batch=editor->createObjectsFromString(text.c_str(),true,false);
-        if (!batch) return false;
-        added->addObjectsFromArray(batch);
-        if (isArt) art->addObjectsFromArray(batch);
-        return batch->count()==end-first;
-    }
-
-    void commit() {
-        editor->addToUndoList(UndoObject::createWithArray(added,UndoCommand::Paste),false);
-        committed=true;
-        auto* ui=editor->m_editorUI;
-        ui->deselectAll();
-        ui->selectObjects(art,true);
-        ui->updateButtons();
-        ui->updateObjectInfoLabel();
-    }
-    ~Placement() {
-        if (committed || !count()) return;
-        if (auto* world=editor->getAllObjects()) {
-            std::unordered_set<GameObject*> live;
-            for (auto* object : CCArrayExt<GameObject*>(world)) live.insert(object);
-            for (auto* object : CCArrayExt<GameObject*>(added.data()))
-                if (live.erase(object)) editor->removeObject(object,true);
-        }
-        if (auto* ui=editor->m_editorUI) { ui->updateButtons(); ui->updateObjectInfoLabel(); }
+        return append(text,end-first,isArt);
     }
 };
 }

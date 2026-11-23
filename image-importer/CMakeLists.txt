@@ -1,8 +1,21 @@
 cmake_minimum_required(VERSION 3.25)
-project(ImageImporter VERSION 1.2.1 LANGUAGES CXX)
+project(ImageImporter VERSION 1.3.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 add_library(ImageImporter SHARED src/main.cpp src/image.cpp)
 add_subdirectory("$ENV{GEODE_SDK}" geode)
 setup_geode_mod(ImageImporter DONT_INSTALL)
+
+if(ANDROID)
+    target_sources(ImageImporter PRIVATE src/video-android.cpp)
+elseif(WIN32)
+    target_sources(ImageImporter PRIVATE src/video-win.cpp)
+    target_link_libraries(ImageImporter mfplat mfreadwrite mfuuid ole32)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    # The project uses the same C++ cross-toolchain for Objective-C++ sources.
+    set_source_files_properties(src/video-ios.mm PROPERTIES LANGUAGE CXX COMPILE_OPTIONS "-x;objective-c++")
+    target_sources(ImageImporter PRIVATE src/video-ios.mm)
+    target_link_libraries(ImageImporter "-framework AVFoundation" "-framework Foundation"
+        "-framework CoreMedia" "-framework CoreGraphics")
+endif()

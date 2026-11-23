@@ -3,7 +3,7 @@
   "gd": {"win": "2.2081", "android": "2.2081", "ios": "2.2081"},
   "id": "venadix.image-importer",
   "name": "Venadix Image Importer",
-  "version": "v1.2.1",
+  "version": "v1.3.0",
   "developer": "Venadix",
-  "description": "Import a PNG or JPEG as editable, colored decoration objects in the level editor."
+  "description": "Import images and MP4 clips as editable decorations with timed Toggle triggers."
 }

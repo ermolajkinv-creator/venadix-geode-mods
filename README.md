@@ -15,7 +15,7 @@ VenadixMod объединяет игровые инструменты и кат�
 | [Background Maker](background-maker/about.md) | Создаёт шесть фонов размером 18 × 11,5 блоков с автоматическим подбором двух цветов земли. Центр фона при движении на два блока опережает куб по горизонтали, нижний край общего фона стоит на линии земли. Для каждой доступен эффект Nine Circles. [Примеры фонов](background-maker/docs/presets.png) |
 | [Clubstep Monster Maker](clubstep-monster-maker/about.md) | Создаёт монстров из галереи и генерирует новые варианты. Для оформления использует Auto Decorator |
 | [Editor Collab Rooms](collab-rooms/about.md) | Объединяет до восьми авторов уровня по одному коду комнаты |
-| [Image Importer](image-importer/about.md) | Превращает PNG и JPEG в объекты уровня |
+| [Image Importer](image-importer/about.md) | Превращает PNG, JPEG и кадры MP4 в объекты уровня. Для видео создаёт Toggle и Spawn |
 | [Venadix Toolkit](venadix-toolkit/about.md) | Показывает движение от Move-триггеров на сетке и добавляет инструменты редактирования и заготовки структур |
 | [Venadix Ruler](venadix-ruler/about.md) | Измеряет расстояния в редакторе |
 | Editor Collab (offline) | Файловый обмен. В каталоге есть готовый пакет для Windows и Android |

@@ -3,7 +3,7 @@
   "gd": {"win": "2.2081", "android": "2.2081", "ios": "2.2081"},
   "id": "venadix.installer",
   "name": "VenadixMod",
-  "version": "v2.8.1",
+  "version": "v2.9.0",
   "developer": "Venadix",
   "description": "Gameplay, creator tools, icon colours, HUD, speed controls, replays and a catalog of 12 Venadix mods.",
   "resources": {"files": ["packages/*.bundle", "resources/cheat-indicator.png"]}

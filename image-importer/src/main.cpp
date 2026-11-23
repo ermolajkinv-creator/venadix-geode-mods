@@ -1,5 +1,5 @@
 #include "../../editor-layout/editor-menu.hpp"
-#include "placement.hpp"
+#include "video-popup.hpp"
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
 #include <Geode/ui/Popup.hpp>
@@ -131,6 +131,12 @@ class ImagePopup final : public Popup {
         pixel=(pixel+1)%pixelSizes.size();
         pixelText->setString(std::array{"1/8 block","1/4 block","1/2 block"}[pixel]);
     }
+    void onVideo(CCObject*) {
+        auto ed=editor.lock();
+        if (!ed || placement || picker.isPending()) return;
+        onClose(nullptr);
+        mosaic::video::VideoPopup::open(ed.data());
+    }
     void onChoose(CCObject*) {
         if (placement || picker.isPending() || decoder.isPending()) return;
         planner.cancel();
@@ -225,6 +231,7 @@ class ImagePopup final : public Popup {
             cell->ignoreAnchorPointForPosition(false); cell->setAnchorPoint({0,0});
             cell->setPosition({float(16*x),float(16*y)}); bg->addChild(cell);
         }
+        button("Video",82,97,200,menu_selector(ImagePopup::onVideo));
         choose=button("Choose file",132,271,177,menu_selector(ImagePopup::onChoose));
         label("Detail",224,151,.35f);
         button("Source",96,224,132,menu_selector(ImagePopup::onDetail),&detailText);
