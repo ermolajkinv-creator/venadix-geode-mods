@@ -222,7 +222,6 @@ class $modify(VenadixRun,PlayLayer) {
         auto next=training::cycleIndex(startIndex(),s.starts.size(),delta);
         stopBot();
         s.chosenStart=next ? s.starts[next-1].data() : nullptr;
-        setStartPosObject(*s.chosenStart);
         s.switching=true;
         s.requested=Mode::off;
         s.restart=true;
@@ -336,6 +335,8 @@ class $modify(VenadixRun,PlayLayer) {
             m_isTestMode=m_startPosObject!=nullptr; s.ownTestFlag=false;
         }
         nativeReset();
+        // GD resolves the selected start's song and offset during the reset.
+        if (switched) startMusic();
         if (!m_isPlatformer && m_player1) s.bestRun.start=getCurrentPercent();
         s.resetting=false;
         s.mode=next;
