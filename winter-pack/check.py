@@ -1,5 +1,6 @@
-"""Verify the native resource names, size tiers and sprite rectangles in a Winter Glow ZIP."""
+"""Verify the native resource names, size tiers and sprite rectangles in a Winter texture pack."""
 
+import argparse
 import csv
 import json
 from itertools import combinations
@@ -7,7 +8,6 @@ from pathlib import Path
 import plistlib
 import re
 import struct
-import sys
 from zipfile import ZipFile
 
 ROOT = Path(__file__).parent
@@ -84,16 +84,21 @@ def read_sheet(archive, expected, name, texture):
     return size, sheet["frames"]
 
 
-def check(path):
+def check(path, material=False):
+    manifest = json.loads((ROOT / ("material.json" if material else "pack.json")).read_text())
+    texture_prefix = "MaterialWinterUI" if material else "WinterUI"
     catalog = table("frames.tsv")
     icons = table("player-frames.tsv")
     expected = {"pack.json", "pack.png"}
     with ZipFile(path) as archive:
         assert archive.testzip() is None
         assert len(archive.namelist()) == len(set(archive.namelist()))
-        assert json.loads(archive.read("pack.json")) == json.loads((ROOT / "pack.json").read_text())
+        assert json.loads(archive.read("pack.json")) == manifest
         assert png_size(archive.read("pack.png")) == (256, 256)
-        for notice in (ROOT / "fonts").glob("*.txt"):
+        notices = list((ROOT / "fonts").glob("*.txt"))
+        if material:
+            notices.append(ROOT.parent / "winter-type/resources/RussoOne-OFL.txt")
+        for notice in notices:
             name = "licenses/" + notice.name
             assert archive.read(name) == notice.read_bytes()
             expected.add(name)
@@ -105,7 +110,7 @@ def check(path):
             for code, native in SHEETS.items():
                 rows = [r for r in catalog if r["sheet"] == code]
                 size, frames = read_sheet(
-                    archive, expected, native + tag + ".plist", "WinterUI" + code + tag + ".png"
+                    archive, expected, native + tag + ".plist", texture_prefix + code + tag + ".png"
                 )
                 assert max(size) <= 1024 * scale
                 assert len(rows) == len(frames)
@@ -152,9 +157,13 @@ def check(path):
         # Only the listed resources may enter the pack, including no native background or ground images.
         assert set(archive.namelist()) == expected, set(archive.namelist()) ^ expected
     print(
-        f"Winter Glow verified: {len(catalog)} sprite names, {len(FORMS)} default player forms, 3 texture qualities"
+        f"{manifest['name']} verified: {len(catalog)} sprite names, {len(FORMS)} default player forms, 3 texture qualities"
     )
 
 
 if __name__ == "__main__":
-    check(sys.argv[1])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('path')
+    parser.add_argument('--material', action='store_true')
+    args = parser.parse_args()
+    check(args.path, args.material)

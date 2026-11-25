@@ -2,6 +2,7 @@
 #include <cstring>
 #include "profile.hpp"
 #include "raster.hpp"
+#include "avatar.hpp"
 #include "placement.hpp"
 #include <Geode/modify/EditorUI.hpp>
 #include <Geode/ui/Notification.hpp>
@@ -101,6 +102,13 @@ class FriendIconPopup final : public Popup {
         enableInsert(true);
         setStatus(fmt::format("{}  |  {} objects",name,plan.objectCount()));
     }
+    void onAvatar(CCObject*) {
+        auto ed=editor.lock();
+        if (!placement && ed && ed.data()==LevelEditorLayer::get()) {
+            onClose(nullptr);
+            friendicon::AvatarPopup::open(ed.data());
+        }
+    }
     void onLookup(CCObject*) {
         if (placement) return;
         std::string raw=input->getString();
@@ -175,8 +183,10 @@ class FriendIconPopup final : public Popup {
         m_mainLayer->addChild(input);
         status=CCLabelBMFont::create("","bigFont.fnt");
         status->setPosition({148,61}); m_mainLayer->addChild(status);
-        find=button("Lookup",98,menu_selector(FriendIconPopup::onLookup));
-        insert=button("Insert",198,menu_selector(FriendIconPopup::onInsert));
+        auto avatar=button("YouTube Icon",247,menu_selector(FriendIconPopup::onAvatar));
+        avatar->setID("youtube-icon-generator");
+        find=button("Lookup",49,menu_selector(FriendIconPopup::onLookup));
+        insert=button("Insert",148,menu_selector(FriendIconPopup::onInsert));
         resetLookup();
         input->setCallback([this](std::string const&) { if (!placement) resetLookup(); });
         return true;

@@ -30,7 +30,7 @@ namespace {
 
     const std::array packages{
         Package{"editortools.auto-decorator", "Winter Auto Decorator", "29 styles, gradients and offline decor prompts",
-                {1,30,1}, {6,0,0}, "67accfc4fc7e29e94eb903cecc2a022cd90437804118374be1a24e088bc4cb67",
+                {1,31,0}, {6,0,0}, "a3687436abac87a46ccca4a4759dcfc06cae82ae81556f21955c50f5ded75fbd",
                 false, {151, 240, 104}},
         Package{"venadix.collab-rooms", "Winter Collab Rooms", "Share objects, backgrounds and colours with eight editors",
                 {1,7,1}, {6,0,0}, "194b6e59ec6c08a07f55d5c50587820b5d2900ced1461f737b1ba28ea28b2982",
@@ -50,7 +50,7 @@ namespace {
         Package{"venadix.background-maker", "Winter Background Maker", "Photo backgrounds and seven illustrated scenes",
                 {1,8,0}, {6,0,0}, "28b28e3a27d716bab7c4e4bf8c38aa60da2365d152d7b2b755ffa44f63b1e442", true, {139,211,225}},
         Package{"venadix.friend-icon", "Winter Friend Icon", "Insert a detailed one-block player icon",
-                {1,3,1}, {6,0,0}, "0dcef66b4d706ad5b873b5a9c79ffc9f0d171b446084107dc69b185b4203ef43", true, {170,216,155}},
+                {1,4,0}, {6,0,0}, "18a6fac68085cb76758d820efb1ce08967b7224d05bdd2c96d63c3910b86ee89", true, {170,216,155}},
         Package{"venadix.jukebox-helper", "Winter Jukebox Helper", "Video audio from Termux into Jukebox",
                 {1,2,1}, {6,0,0}, "f5b18aa48fa3fc39495a17234c095e3c23a99fcaaeb35c27e54f15636a084128", true, {247,161,119}},
         Package{"venadix.mashup-maker", "Winter Mashup Maker", "Mix two tracks and preview the result",

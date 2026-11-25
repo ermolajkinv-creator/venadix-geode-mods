@@ -172,7 +172,7 @@ def art(kind, layer):
     return image
 
 
-def atlases():
+def atlases(artwork=art):
     with (ROOT / "player-frames.tsv").open() as f:
         rows = csv.DictReader(f, delimiter="\t")
         for file, parts in groupby(rows, lambda r: r["file"]):
@@ -212,7 +212,7 @@ def atlases():
                         "offset_y",
                     )
                 ]
-                sprite = art(kind, layer).resize((w, h), SMOOTH)
+                sprite = artwork(kind, layer).resize((w, h), SMOOTH)
                 if rot:
                     sprite = sprite.transpose(Image.Transpose.ROTATE_270)
                 atlas.paste(sprite, (x, y))

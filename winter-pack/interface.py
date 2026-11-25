@@ -58,8 +58,8 @@ def font(name, size):
 
 
 @lru_cache(maxsize=512)
-def mark(text, icon, width, height):
-    face = font("Lucide-UI.ttf" if icon else "BarlowCondensed-ExtraBold.ttf", 160)
+def mark(text, icon, width, height, typeface="BarlowCondensed-ExtraBold.ttf"):
+    face = font("Lucide-UI.ttf" if icon else typeface, 160)
     left, top, right, bottom = face.getbbox(text)
     mask = Image.new("L", (max(1, right - left), max(1, bottom - top)))
     ImageDraw.Draw(mask).text((-left, -top), text, font=face, fill=255)

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       texture_pack_only:
-        description: Update Winter Glow in the current release
+        description: Update both Winter texture packs in the current release
         type: boolean
         default: false
 
@@ -19,15 +19,17 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify installer and catalog
         run: python3 tools/check_packages.py packages/venadix.installer.geode
-      - name: Verify Winter Glow
-        run: python3 winter-pack/check.py packages/Winter-Glow.zip
-      - name: Update Winter Glow in the current release
+      - name: Verify Winter texture packs
+        run: |
+          python3 winter-pack/check.py packages/Winter-Glow.zip
+          python3 winter-pack/check.py --material packages/Material-Winter.zip
+      - name: Update both Winter texture packs in the current release
         if: inputs.texture_pack_only
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag=$(jq -r .version venadix-installer/mod.json)
-          gh release upload "$tag" packages/Winter-Glow.zip --clobber
+          gh release upload "$tag" packages/Winter-Glow.zip packages/Material-Winter.zip --clobber
       - name: Upload all Geode packages to a private draft
         if: ${{ !inputs.texture_pack_only }}
         env:
@@ -47,7 +49,7 @@ jobs:
           for bundle in venadix-installer/packages/*.bundle; do
             cp "$bundle" "$RUNNER_TEMP/packages/$(basename "$bundle" .bundle).geode"
           done
-          gh release upload "$tag" packages/venadix.installer.geode packages/Winter-Glow.zip "$RUNNER_TEMP"/packages/*.geode --clobber
+          gh release upload "$tag" packages/venadix.installer.geode packages/Winter-Glow.zip packages/Material-Winter.zip "$RUNNER_TEMP"/packages/*.geode --clobber
       - name: Add the BetterEdit Android port and its source archive
         if: ${{ !inputs.texture_pack_only }}
         env:

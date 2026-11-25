@@ -104,6 +104,8 @@ class Placement : public ObjectBatch {
         appendPanel(text,t,plan.sourceColors,layer,x,y,stepX*t.width/native.width,
             stepY*t.height/native.height,groups[t.color.a]);
     }
+protected:
+    CCPoint lowerLeft() const { return {left,bottom}; }
 public:
     Placement(LevelEditorLayer* ed, mosaic::Plan const& p, short target)
       : ObjectBatch(ed,target), plan(p) {}

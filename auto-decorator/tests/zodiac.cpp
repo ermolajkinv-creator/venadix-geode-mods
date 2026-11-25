@@ -20,6 +20,18 @@ int main() {
         }
     }
 
+    std::array<int,styles::themes.size()> visible{};
+    ++visible[static_cast<size_t>(styles::Style::Winter)]; // pinned outside the grid
+    for (size_t i=0; i<styles::pages.size(); ++i) {
+        auto page=styles::pages[i];
+        assert(!page.empty() && page.size()<=9);
+        for (auto style:page) {
+            assert(styles::tabFor(style)==static_cast<styles::Tab>(i));
+            ++visible[static_cast<size_t>(style)];
+        }
+    }
+    for (int count:visible) assert(count==1);
+
     auto const& winter=styles::resolve("Winter");
     assert(winter.style==styles::Style::Winter && !winter.zodiac() && !winter.realistic());
     assert(styles::themes[static_cast<size_t>(winter.style)].name=="Winter");

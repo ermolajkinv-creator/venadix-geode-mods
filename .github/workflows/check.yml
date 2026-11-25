@@ -15,8 +15,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify bundled Geode packages
         run: python3 tools/check_packages.py packages/venadix.installer.geode
-      - name: Verify Winter Glow texture pack
-        run: python3 winter-pack/check.py packages/Winter-Glow.zip
+      - name: Verify Winter texture packs
+        run: |
+          python3 winter-pack/check.py packages/Winter-Glow.zip
+          python3 winter-pack/check.py --material packages/Material-Winter.zip
       - name: Test safe attempts, recordings and route search
         run: |
           g++ -std=c++23 -O2 venadix-installer/tests/training.cpp -o "$RUNNER_TEMP/training-test"

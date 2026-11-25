@@ -3561,12 +3561,25 @@ class $modify(AutoDecoratorEditor, EditorUI) {
             return false;
         }
 
-        auto button=CCMenuItemSpriteExtra::create(styles::pill("Decor",49,19,true),
-            this,menu_selector(AutoDecoratorEditor::onStylePicker));
+        auto sprite = ButtonSprite::create("Decor");
+        sprite->setScale(0.55f);
+        auto button = CCMenuItemSpriteExtra::create(
+            sprite, this, menu_selector(AutoDecoratorEditor::onDecorate)
+        );
         button->setID("auto-decorator-button");
-        auto menu=CCMenu::create();
+
+        auto menu = CCMenu::create();
         menu->setID(menuID);
         menu->addChild(button);
+        auto style = Mod::get()->getSettingValue<std::string>("style");
+        auto* styleSprite = ButtonSprite::create(style.c_str(), 99, 0, 0.65f, true);
+        styleSprite->setScale(0.53f);
+        auto* styleButton = CCMenuItemSpriteExtra::create(
+            styleSprite, this, menu_selector(AutoDecoratorEditor::onStylePicker)
+        );
+        styleButton->setID("auto-decorator-style");
+        styleButton->setPosition({0.f, -21.f});
+        menu->addChild(styleButton);
         venadix::editor_menu::add(this,menu);
         return true;
     }
@@ -3580,10 +3593,20 @@ class $modify(AutoDecoratorEditor, EditorUI) {
 
     void onStylePicker(CCObject* sender) {
         if (m_isPaused || !m_editorLayer || m_editorLayer->m_playbackMode != PlaybackMode::Not) return;
-        auto selection=getSelectedObjects();
-        styles::Picker::open([self=Ref<AutoDecoratorEditor>(this)](std::optional<styles::prompt::Recipe> recipe) {
-            if(LevelEditorLayer::get()==self->m_editorLayer) self->decorateSelection(recipe);
-        },selection && selection->count());
+        auto* button = static_cast<CCMenuItemSpriteExtra*>(sender);
+        auto* label = static_cast<ButtonSprite*>(button->getNormalImage());
+        auto* selection = getSelectedObjects();
+        styles::Apply prompt;
+        if (selection && selection->count()) {
+            prompt = [self = Ref<AutoDecoratorEditor>(this)](auto recipe) {
+                if (LevelEditorLayer::get() == self->m_editorLayer) self->decorateSelection(recipe);
+            };
+        }
+        styles::Picker::open(label, std::move(prompt));
+    }
+
+    void onDecorate(CCObject*) {
+        decorateSelection(std::nullopt);
     }
 
     void decorateSelection(std::optional<styles::prompt::Recipe> recipe) {

@@ -1,5 +1,6 @@
 #include "../src/profile.hpp"
 #include "../src/raster.hpp"
+#include "../src/avatar-plan.hpp"
 #include <cassert>
 #include <cmath>
 #include <vector>
@@ -8,6 +9,24 @@ using namespace friendicon;
 using mosaic::Pixel;
 
 int main() {
+    // The editor avatar and exported art share a square canvas. Only the bright
+    // outside ring receives the group Pulse, even when the cube has the same tint.
+    mosaic::Image badge{288,288,{}};
+    for (int y=0;y<288;++y) for (int x=0;x<288;++x) {
+        double radius=std::hypot(x+.5-144,y+.5-144)/288;
+        badge.pixels.push_back(radius<.20 || (radius>.450 && radius<.463) ?
+            Pixel{168,246,255,255} : Pixel{9,27,42,255});
+    }
+    auto avatar=avatarPlan(badge);
+    assert(avatar.canvasWidth==144 && avatar.canvasHeight==144 && avatar.sourceColors);
+    size_t pulsed=0;
+    for (auto tile:avatar.tiles) if (isAvatarRim(tile,avatar.preview.width)) {
+        ++pulsed;
+        assert(tile.color.g>140 && std::hypot(tile.x+tile.width*.5-72,tile.y+tile.height*.5-72)>62);
+    }
+    assert(pulsed>16 && pulsed<avatar.tiles.size() && avatar.opacityLevels.empty());
+    assert(avatarPlan({128,64,{}}).tiles.empty());
+
     auto account=findAccount("1:Orbit2:16:9|1:Orbit:2:17:14:4:16:341#999:0:10","oRBit");
     assert(account && account->id==341 && account->type==4);
     assert(!findAccount("-1","Orbit") && !findAccount("1:Orbit2:16:341","Orbit"));

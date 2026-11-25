@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <span>
 #include <string_view>
 
 namespace styles {
@@ -111,7 +112,7 @@ namespace styles {
         return themes.front();
     }
 
-    enum class Tab { General, Minimalistic, Realistic, Zodiac };
+    enum class Tab { General, Minimalistic, Realistic, Zodiac, Studio };
 
     inline constexpr std::array general{
         Style::Neon, Style::Dark, Style::Glacier, Style::Magma, Style::Stars,
@@ -123,10 +124,12 @@ namespace styles {
 
     inline constexpr std::array zodiacStyles{Style::ZodiacCobalt, Style::ZodiacNeon, Style::ZodiacRuins, Style::ZodiacEmber};
 
+    inline constexpr std::array studio{Style::NightDesk, Style::AuroraRibbon, Style::AmberGlass, Style::PolarGradient};
+    inline constexpr std::array<std::span<Style const>, 5> pages{general, minimalistic, realistic, zodiacStyles, studio};
+
     constexpr Tab tabFor(Style style) {
-        if (style >= Style::ZodiacCobalt && style <= Style::ZodiacEmber) return Tab::Zodiac;
-        for (auto item : realistic) if (item == style) return Tab::Realistic;
-        for (auto item : minimalistic) if (item == style) return Tab::Minimalistic;
-        return Tab::General;
+        for (size_t i = 0; i < pages.size(); ++i)
+            for (auto item : pages[i]) if (item == style) return static_cast<Tab>(i);
+        return Tab::General; // Winter is pinned on every page.
     }
 }

@@ -269,6 +269,29 @@ def preview_image(drawn,path):
     im.convert('RGB').save(path)
 
 
+def add_sheets(entries, specs, drawn, scale, tag, prefix):
+    for sheet in sorted({f.sheet for f in specs}):
+        atlas,frames=pack_sheet([f for f in specs if f.sheet==sheet],drawn,scale)
+        texture=prefix+sheet+tag+'.png'
+        native='GJ_LaunchSheet' if sheet=='Launch' else 'GJ_GameSheet'+sheet
+        entries[texture]=png(atlas)
+        entries[native+tag+'.plist']=plist(atlas,frames,texture)
+
+
+def add_player(entries, atlases):
+    for name,atlas,frames in atlases:
+        entries[name+'.png']=png(atlas)
+        entries[name+'.plist']=plist(atlas,frames,name+'.png')
+
+
+def write_archive(entries, out):
+    out.parent.mkdir(parents=True,exist_ok=True)
+    with zipfile.ZipFile(out,'w',compression=zipfile.ZIP_DEFLATED) as pack:
+        for name,data in sorted(entries.items()):
+            info=zipfile.ZipInfo(name,(2026,1,1,0,0,0))
+            pack.writestr(info,data,compress_type=zipfile.ZIP_DEFLATED)
+
+
 def build(out,preview=None):
     entries={'pack.json':(ROOT/'pack.json').read_bytes()}
     for notice in sorted(ui.FONTS.glob('*.txt')):
@@ -294,20 +317,9 @@ def build(out,preview=None):
         entries['GJ_progressBar_001'+tag+'.png']=png(ui.progress(scale))
         for name,(w,h) in ui.SLIDERS.items():
             entries[name+tag+'.png']=png(ui.slider(name,w,h,scale))
-        for sheet in sorted({f.sheet for f in specs}):
-            atlas,frames=pack_sheet([f for f in specs if f.sheet==sheet],drawn,scale)
-            texture='WinterUI'+sheet+tag+'.png'
-            native='GJ_LaunchSheet' if sheet=='Launch' else 'GJ_GameSheet'+sheet
-            entries[texture]=png(atlas)
-            entries[native+tag+'.plist']=plist(atlas,frames,texture)
-    for name,atlas,frames in player.atlases():
-        entries[name+'.png']=png(atlas)
-        entries[name+'.plist']=plist(atlas,frames,name+'.png')
-    out.parent.mkdir(parents=True,exist_ok=True)
-    with zipfile.ZipFile(out,'w',compression=zipfile.ZIP_DEFLATED) as pack:
-        for name,data in sorted(entries.items()):
-            info=zipfile.ZipInfo(name,(2026,1,1,0,0,0))
-            pack.writestr(info,data,compress_type=zipfile.ZIP_DEFLATED)
+        add_sheets(entries, specs, drawn, scale, tag, 'WinterUI')
+    add_player(entries, player.atlases())
+    write_archive(entries, out)
     if preview:
         preview_image(drawn,preview)
 
