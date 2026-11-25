@@ -1,4 +1,4 @@
-# Venadix Jukebox Helper
+# Winter Jukebox Helper
 
 Мод добавляет кнопку **Video** в окно **Add Song** в Jukebox. Она принимает ссылки на обычные видео YouTube, Shorts и TikTok, в том числе короткие ссылки из меню «Поделиться». Название и автора мод берёт из видео. Можно заранее ввести свои в окне Jukebox.
 

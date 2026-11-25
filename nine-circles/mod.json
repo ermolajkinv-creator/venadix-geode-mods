@@ -2,8 +2,8 @@
   "geode": "6.0.0",
   "gd": {"win":"2.2091","android":"2.2091"},
   "id": "venadix.nine-circles",
-  "name": "Venadix Nine Circles",
-  "version": "v1.9.0",
-  "developer": "Venadix",
+  "name": "Winter Nine Circles",
+  "version": "v1.10.0",
+  "developer": "WinterSnowGMD",
   "description": "Fill slope hills and passable fake paths with Classic pulses or Modern ribbons with Star Map constellations and ringed planets, circuit contacts or crystal facets."
 }

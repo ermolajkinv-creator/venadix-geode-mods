@@ -1,4 +1,4 @@
-# Editor Collab Rooms
+# Winter Collab Rooms
 
 До восьми человек могут одновременно строить один уровень в Geometry Dash 2.2091. Для коротких приглашений установите **Editor Collab Rooms 1.6.0** у хозяина и гостей.
 

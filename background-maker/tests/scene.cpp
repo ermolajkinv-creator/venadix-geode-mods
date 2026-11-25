@@ -47,7 +47,7 @@ int main() {
             assert(controls[2]==controlRecord(1007,*field.exit,y,7,12,",10,0,35,0"));
         }
     }
-    for(Theme t:{Theme::Alpine,Theme::City,Theme::Orbit,Theme::Inferno,Theme::Aurora,Theme::Abyss}) {
+    for(Theme t:{Theme::Alpine,Theme::City,Theme::Orbit,Theme::Inferno,Theme::Aurora,Theme::Abyss,Theme::Winter}) {
         auto palette=palettes[int(t)];
         for(unsigned seed:{0u,1u,23u,41u,999999u}) {
             for(bool pulses:{false,true}) {

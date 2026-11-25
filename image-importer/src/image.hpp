@@ -22,7 +22,7 @@ struct Loaded {
     int originalWidth = 0, originalHeight = 0;
 };
 struct Tile { int x, y, width, height; Pixel color; };
-enum class Palette { Original, Arcade16, Pocket4 };
+enum class Palette { Original, Arcade16, Pocket4, Winter };
 struct Plan {
     Image preview;
     std::vector<Tile> tiles;

@@ -97,7 +97,7 @@ namespace {
             if (!Popup::init(340, 235, "GJ_square05.png")) return false;
             selection = measured;
             blocks = Mod::get()->getSavedValue<bool>("measure-in-blocks", true);
-            setTitle("Venadix Ruler", "goldFont.fnt", .72f, 17.f);
+            setTitle("Winter Ruler", "goldFont.fnt", .72f, 17.f);
             label(fmt::format("{} selected", selection.count), 19, 196, .44f, {124,230,207});
             drawDiagram();
             constexpr std::array names{"Width", "Height", "Centers", "X gap", "Y gap"};

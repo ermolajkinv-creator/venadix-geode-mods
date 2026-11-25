@@ -5,9 +5,9 @@
     "android": "2.2091"
   },
   "id": "editortools.auto-decorator",
-  "name": "Auto Decorator",
-  "version": "v1.27.0",
-  "developer": "Editor Tools",
+  "name": "Winter Auto Decorator",
+  "version": "v1.28.0",
+  "developer": "WinterSnowGMD",
   "description": "Decorates blocks, slopes, spikes, spike strips, orbs, saws and portals with permanent glow, detailed inlays and optional pulses.",
   "settings": {
     "style": {
@@ -38,7 +38,8 @@
         "Circuit Cobalt",
         "Circuit Neon",
         "Wave Ruins",
-        "Wave Ember"
+        "Wave Ember",
+        "Winter"
       ],
       "description": "Select the preset applied by the Decor button."
     },

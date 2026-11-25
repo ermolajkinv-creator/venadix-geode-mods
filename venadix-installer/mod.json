@@ -2,9 +2,9 @@
   "geode": "6.0.0",
   "gd": {"win": "2.2091", "android": "2.2091"},
   "id": "venadix.installer",
-  "name": "VenadixMod",
-  "version": "v3.0.1",
-  "developer": "Venadix",
-  "description": "Gameplay, creator tools, icon colours, HUD, speed controls, replays and a catalog of 11 Venadix mods.",
+  "name": "WinterMod",
+  "version": "v3.1.0",
+  "developer": "WinterSnowGMD",
+  "description": "Gameplay, creator tools, icon colours, HUD, speed controls, replays and a catalog of 11 Winter mods.",
   "resources": {"files": ["packages/*.bundle", "resources/cheat-indicator.png"]}
 }

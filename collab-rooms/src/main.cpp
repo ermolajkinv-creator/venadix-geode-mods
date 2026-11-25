@@ -688,7 +688,7 @@ class RoomPopup final : public Popup {
     }
     bool initRoom() {
         if(!Popup::init(356,210,"GJ_square05.png"))return false;
-        setTitle("Editor Collab Rooms");
+        setTitle("Winter Collab Rooms");
         note=label("",153,.39f);
         input=TextInput::create(268,"Room code (ABCDE-FGHJK)");input->setPosition({178,116});
         input->setMaxCharCount(34);input->setID("room-code");m_mainLayer->addChild(input,2);

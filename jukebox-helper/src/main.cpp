@@ -150,7 +150,7 @@ class VideoPopup : public Popup {
     bool setup(FLAlertLayer* form) {
         if (!Popup::init(320,181,"GJ_square05.png")) return false;
         owner = form;
-        setTitle("Video to NONG","goldFont.fnt",.76f,16);
+        setTitle("Winter Jukebox Helper","goldFont.fnt",.76f,16);
         url = TextInput::create(280,"YouTube, Shorts or TikTok link");
         url->setCommonFilter(CommonFilter::Any);
         url->setMaxCharCount(2048);

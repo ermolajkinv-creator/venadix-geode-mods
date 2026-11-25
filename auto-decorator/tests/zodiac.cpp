@@ -20,6 +20,9 @@ int main() {
         }
     }
 
+    auto const& winter=styles::resolve("Winter");
+    assert(winter.style==styles::Style::Winter && !winter.zodiac() && !winter.realistic());
+    assert(styles::themes[static_cast<size_t>(winter.style)].name=="Winter");
     for (auto style : styles::zodiacStyles) {
         auto const& theme=styles::themes[static_cast<size_t>(style)];
         assert(styles::resolve(theme.name).style==style);

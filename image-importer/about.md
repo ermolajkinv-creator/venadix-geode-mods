@@ -1,4 +1,6 @@
-# Venadix Image Importer
+# Winter Image Importer
+
+В режиме с ограниченным разрешением палитра **Winter** преобразует изображение в восемь ледяных оттенков.
 
 В редакторе нажми **Image → Choose file** и выбери PNG или JPEG. На iPhone и iPad можно выбрать изображение из «Файлов».
 

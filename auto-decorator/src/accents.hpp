@@ -18,7 +18,7 @@ namespace accents {
             case ZodiacCobalt: case ZodiacNeon: case ZodiacRuins: case ZodiacEmber: case Depressed: case Harbor: case Canyon: case Foundry: case Dusk: case Noir: return {.10f,.02f,0,t.frame,t.glow};
             case Dark:      return {.135f,.041f,.024f,"0a0a-0.48a1a1",t.glow};
             case Classic:   return {.160f,.028f,0,t.secondary,t.accent};
-            case Glacier:   return {.104f,.022f,0,t.secondary,t.accent};
+            case Winter: case Glacier:   return {.104f,.022f,0,t.secondary,t.accent};
             case Magma:     return {.133f,.035f,.019f,"8a0.73a-0.59a1a1",t.glow};
             case Copper:    return {.124f,.022f,0,t.frame,t.secondary};
             case Neon:      return {.134f,.025f,0,t.secondary,t.accent};
@@ -45,6 +45,18 @@ namespace accents {
             line(x+w,y,x,y-h,.043f,tint); line(x,y-h,x-w,y,.043f,tint);
         };
         switch (t.style) {
+            case Winter: {
+                if (!focal) { kite(0,0,.08f,.14f,g); return; }
+                for (int i=0;i<6;++i) {
+                    float angle=(i+.5f)*std::numbers::pi_v<float>/3.f;
+                    float x=std::cos(angle), y=std::sin(angle);
+                    line(.045f*x,.045f*y,.30f*x,.30f*y,.027f,g);
+                    for (float side : {-1.f,1.f})
+                        line(.175f*x,.175f*y,.22f*x-side*.069f*y,.22f*y+side*.069f*x,.021f,a);
+                }
+                disc(0,0,.076f,a);
+                return;
+            }
             case ZodiacCobalt:
                 line(-.13f,-.23f,-.13f,.23f,.055f,g);
                 if (focal) line(-.04f,-.16f,-.04f,.12f,.027f,a);
@@ -238,7 +250,7 @@ namespace accents {
                 line(x,-.327f,x,-.191f,.028f,a,2);
                 disc(x+.109f,-.299f,.040f,b,1);
                 break;
-            case Glacier: case Inferno: case Prism:
+            case Winter: case Glacier: case Inferno: case Prism:
                 line(x-.09f,-.305f,x-.012f,-.237f,.027f,b,1);
                 line(x-.012f,-.237f,x+.080f,-.254f,.022f,g,1);
                 line(x-.012f,-.237f,x+.008f,-.182f,.018f,a,2);
@@ -303,7 +315,7 @@ namespace accents {
             case Classic: case Neon:
                 vee(.21f,.16f,.56f,.035f,t.secondary,t.glow);
                 line(-.12f,.13f,.12f,.13f,.027f,t.accent);break;
-            case Glacier: case Prism:
+            case Winter: case Glacier: case Prism:
                 line(-s*.24f,.15f,0,.67f,.032f,t.accent);
                 line(0,.67f,s*.10f,.32f,.026f,t.secondary);
                 line(s*.10f,.32f,-s*.24f,.15f,.025f,t.frame);break;

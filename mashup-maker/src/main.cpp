@@ -410,7 +410,7 @@ class Mixer : public Popup {
     bool setup(CCMenuItemSpriteExtra* plus) {
         if (!Popup::init(370,265,"GJ_square05.png")) return false;
         nativeAdd=plus;
-        setTitle("Mashup Maker","goldFont.fnt",.7f,12.f);
+        setTitle("Winter Mashup Maker","goldFont.fnt",.7f,12.f);
         for (int i=0;i<2;++i) {
             float x=94.f+182*i;
             auto& t=tracks[i];

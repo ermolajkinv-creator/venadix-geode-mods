@@ -342,6 +342,20 @@ namespace {
         auto dot = [&](float x, float y, float diameter, std::string_view color) {
             place(circleID, x, y, diameter, diameter, 0.f, color);
         };
+        if (theme.style == Style::Winter) {
+            if (slot == 0 || landmark) {
+                auto stroke = [&](float x,float y,float u,float v,float w,std::string_view tint,int = 0) {
+                    line({x,y},{u,v},w,tint);
+                };
+                auto disc = [&](float x,float y,float d,std::string_view tint,int = 0) { dot(x,y,d,tint); };
+                accents::emblem(theme,true,alternate,stroke,disc);
+            } else if (slot == 2 || slot == 5) {
+                line({-.32f,.11f},{-.06f,-.08f},.022f,theme.secondary);
+                line({-.06f,-.08f},{.15f,.06f},.019f,theme.glow);
+                line({.07f,.01f},{.06f,.15f},.017f,theme.frame);
+            }
+            return;
+        }
         if (theme.flatSilhouette()) {
             auto col = static_cast<int64_t>(std::floor(position.x/gridStep+.0001f));
             auto row = static_cast<int64_t>(std::floor(position.y/gridStep+.0001f));
@@ -435,7 +449,7 @@ namespace {
                         line({sign*.15f,.12f},{sign*.26f,.17f},.018f,theme.accent);
                     }
                     return;
-                case Style::Glacier:
+                case Style::Winter: case Style::Glacier:
                     if (family == 1) {
                         for(int i=0;i<3;++i) {
                             float x=(i-1)*.13f, h=(i==1?.27f:.14f);
@@ -581,7 +595,7 @@ namespace {
                 }
                 break;
             }
-            case Style::Glacier: {
+            case Style::Winter: case Style::Glacier: {
                 float const cx = alternate ? -0.085f : 0.085f;
                 float const sign = alternate ? -1.f : 1.f;
                 place(panelID, cx, 0.f, 0.30f, 0.30f, 45.f, "-148a0.69a-0.48a1a1", theme.inlayOrder());
@@ -954,7 +968,7 @@ namespace {
                 stroke(-.11f,.24f,-.025f,apex,.031f,theme.secondary);
                 star(.075f,.28f,.067f,theme.glow);
                 break;
-            case Style::Glacier:
+            case Style::Winter: case Style::Glacier:
                 stroke(-.13f,.25f,.015f,apex+.06f,.051f,theme.secondary);
                 stroke(.015f,apex+.06f,.09f,.35f,.03f,theme.accent);
                 stroke(.09f,.35f,-.13f,.25f,.024f,theme.glow);
@@ -1115,7 +1129,7 @@ namespace {
                             if (variant % 3) stroke(.09f,.12f,.185f,.12f,.033f,theme.accent);
                             else stud(.14f,.12f,.055f,theme.glow);
                             break;
-                        case Style::Glacier:
+                        case Style::Winter: case Style::Glacier:
                             stroke(-tip,.085f,.08f,.18f,.044f,theme.secondary);
                             stroke(.08f,.18f,.20f,.11f,.03f,theme.accent);
                             if (variant >= 4) stroke(-.15f,.16f,-.04f,.191f,.022f,theme.glow);
@@ -3329,7 +3343,7 @@ namespace {
         bool setup(std::unique_ptr<DecorationRun> job) {
             run = std::move(job);
             if (!Popup::init(280,122,"GJ_square05.png")) return false;
-            setTitle("Auto Decorator");
+            setTitle("Winter Auto Decorator");
             status = CCLabelBMFont::create("","bigFont.fnt");
             status->setAlignment(kCCTextAlignmentCenter);
             status->setPosition({140,66});

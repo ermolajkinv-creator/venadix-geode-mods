@@ -148,7 +148,7 @@ namespace {
             if (!level || (editor && (!editor->m_editorUI || !editor->m_objectLayer))) return false;
             float const height = editor ? 285.f : 176.f;
             if (!Popup::init(320.f, height, "GJ_square05.png")) return false;
-            setTitle("Venadix Toolkit", "goldFont.fnt", .75f, 20.f);
+            setTitle("Winter Toolkit", "goldFont.fnt", .75f, 20.f);
             name.assign(level->m_levelName.data(), level->m_levelName.size());
             levelID = level->m_levelID.value();
             caption(name.empty() ? "Untitled level" : name, height - 50.f, .58f, ccWHITE);

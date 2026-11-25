@@ -646,7 +646,7 @@ class BackgroundPopup final : public Popup {
     }
     bool setup(LevelEditorLayer* ed) {
         if(!Popup::init(304,268,"GJ_square05.png"))return false;
-        editor=ed;setTitle("Background Maker");
+        editor=ed;setTitle("Winter Background Maker");
         for(size_t k=0;k<ids.size();++k) {
             auto* name=ObjectToolbox::sharedState()->intKeyToFrame(ids[k]);
             frames[k]=name?CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName(name):nullptr;
@@ -664,7 +664,7 @@ class BackgroundPopup final : public Popup {
             b->setScale(.82f);b->setPosition({x,y});b->setTag(tag);m_buttonMenu->addChild(b);return b;
         };
         for(size_t i=0;i<tabs.size();++i)
-            tabs[i]=button(names[i],93,58.f+94*(i%3),222.f-24*(i/3),menu_selector(BackgroundPopup::onTab),i);
+            tabs[i]=button(names[i],78,42.f+73*(i%4),222.f-24*(i/4),menu_selector(BackgroundPopup::onTab),i);
         preview=CCNode::create();preview->setScale(.72f);preview->setPosition({74,88});m_mainLayer->addChild(preview);
         moveTime=std::clamp(Mod::get()->getSavedValue<int>("move-time-centiseconds",defaultMoveTime),0,maxMoveTime);
         auto* selection=ed->m_editorUI->getSelectedObjects();

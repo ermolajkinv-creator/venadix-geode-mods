@@ -20,9 +20,9 @@ namespace monsters {
     constexpr float socketShade=.028f;
     constexpr float pi=std::numbers::pi_v<float>;
     struct Palette { char const* name; int hue; float saturation; };
-    inline constexpr std::array<Palette,8> palettes{{
+    inline constexpr std::array<Palette,9> palettes{{
         {"Violet",-88,.89f},{"Ruby",-7,.91f},{"Amber",37,.95f},{"Lime",92,.89f},
-        {"Cyan",177,.86f},{"Azure",-139,.91f},{"Rose",-38,.81f},{"Silver",0,0.f}
+        {"Cyan",177,.86f},{"Azure",-139,.91f},{"Rose",-38,.81f},{"Silver",0,0.f},{"Winter",-159,.55f}
     }};
     inline constexpr std::array presets{"Chain Maw","Iron Idol","Gatekeeper","Twin Fangs","Split Gaze","Crooked Maw"};
     struct Part { int id; float x,y,w,h,angle,light; int z; bool flipY=false; };

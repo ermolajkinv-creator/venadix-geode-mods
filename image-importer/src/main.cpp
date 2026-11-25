@@ -18,8 +18,8 @@ using mosaic::Placement;
 constexpr std::array resolutions{0,32,64,96};
 constexpr std::array detailNames{"Source","32 px","64 px","96 px"};
 constexpr std::array pixelSizes{3.75f,7.5f,15.f};
-constexpr std::array palettes{mosaic::Palette::Original, mosaic::Palette::Arcade16, mosaic::Palette::Pocket4};
-constexpr std::array paletteNames{"Original","Arcade 16","Pocket 4"};
+constexpr std::array palettes{mosaic::Palette::Original, mosaic::Palette::Arcade16, mosaic::Palette::Pocket4, mosaic::Palette::Winter};
+constexpr std::array paletteNames{"Original","Arcade 16","Pocket 4","Winter"};
 constexpr std::array<size_t,4> objectLimits{0,250,500,1000};
 
 constexpr std::array<size_t,4> sourceLimits{16384,65536,1024,4096};
@@ -222,7 +222,7 @@ class ImagePopup final : public Popup {
     bool setup(LevelEditorLayer* ed) {
         if (!Popup::init(376,232,"GJ_square05.png")) return false;
         editor=ed;
-        setTitle("Image Importer","goldFont.fnt",.75f,16);
+        setTitle("Winter Image Importer","goldFont.fnt",.75f,16);
         auto* bg=CCLayerColor::create({22,27,40,255},152.f,128.f);
         bg->ignoreAnchorPointForPosition(false); bg->setAnchorPoint({0,0}); bg->setPosition({20,57});
         m_mainLayer->addChild(bg);

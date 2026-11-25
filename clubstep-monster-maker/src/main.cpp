@@ -266,7 +266,7 @@ namespace {
             parts=cluster(preset,random,count,random?seed:13u+97u*preset,finish);
             auto p=palettes[palette];
             colorName->setString(p.name);
-            marker->setPosition({49.f+palette*31.f,60});
+            marker->setPosition({33.f+palette*29.f,60});
             tabs[0]->setColor(random?ccc3(151,153,170):ccWHITE);
             tabs[1]->setColor(random?ccWHITE:ccc3(151,153,170));
             variant->setString(random?"Reroll":presets[preset]);
@@ -338,7 +338,7 @@ namespace {
             if(!level || !level->m_editorUI || !level->m_objectLayer)return false;
             geode::Dispatch<editortools::MonsterFinish*>(editortools::monsterFinishEvent).send(&finish);
             if(!finish.paint) {
-                Notification::create("Enable Auto Decorator 1.20.0 or newer",NotificationIcon::Error)->show();return false;
+                Notification::create("Enable Winter Auto Decorator",NotificationIcon::Error)->show();return false;
             }
             sprites=textures();
             if(sprites.empty()){Notification::create("Missing Geometry Dash sprites",NotificationIcon::Error)->show();return false;}
@@ -350,7 +350,7 @@ namespace {
             palette=savedPalette();
             count=std::clamp(mod->getSavedValue<int>("heads",1),1,3);
             seed=static_cast<uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count())|1u;
-            setTitle("Clubstep Monster Maker","goldFont.fnt",.69f,15.f);
+            setTitle("Winter Clubstep Monster Maker","goldFont.fnt",.69f,15.f);
             tabs[0]=textButton("Monsters",106,menu_selector(Maker::onTab),0,78,236,.82f);
             tabs[1]=textButton("Random",106,menu_selector(Maker::onTab),1,174,236,.82f);
             variant=textButton("Chain Maw",121,menu_selector(Maker::onVariant),0,112,90,.83f);
@@ -361,7 +361,7 @@ namespace {
                 auto c=color(palettes[i],.92f);
                 auto* chip=CCLayerColor::create({c.r,c.g,c.b,255},21,14);
                 chip->setPosition({2,2});swatch->addChild(chip);
-                button(swatch,menu_selector(Maker::onPalette),static_cast<int>(i),49+i*31.f,61,1);
+                button(swatch,menu_selector(Maker::onPalette),static_cast<int>(i),33+i*29.f,61,1);
             }
             marker=CCDrawNode::create();marker->drawSegment({-9,-10},{9,-10},1,{1,1,1,1});
             m_mainLayer->addChild(marker,2);

@@ -573,6 +573,7 @@ class CirclesPopup final : public Popup {
     Ref<EditorUI> editor;
     ccColor3B color{};
     int speed=1;
+    ccColor3B colorBeforeWinter{255,155,38};
     Style style=Style::Classic;
     circles::hills::Fill fill=circles::hills::Fill::Hills;
     ButtonSprite* fillButton=nullptr;
@@ -608,7 +609,10 @@ class CirclesPopup final : public Popup {
         picker->show();
     }
     void onStyle(CCObject*) {
+        if (style == Style::Winter) color = colorBeforeWinter;
+        else colorBeforeWinter = color;
         style=static_cast<Style>((static_cast<size_t>(style)+1)%circles::styleNames.size());
+        if (style == Style::Winter) color = {151,223,255};
         refresh();
     }
     void onFill(CCObject*) {fill=static_cast<circles::hills::Fill>((static_cast<int>(fill)+1)%3);refresh();}
@@ -623,6 +627,8 @@ class CirclesPopup final : public Popup {
         if(!error.empty()){Notification::create(error,NotificationIcon::Warning)->show();return;}
         Mod::get()->setSavedValue("rgb",(color.r<<16)|(color.g<<8)|color.b);
         Mod::get()->setSavedValue("tempo",speed);
+        if (style==Style::Winter)
+            Mod::get()->setSavedValue("rgb-before-winter",(colorBeforeWinter.r<<16)|(colorBeforeWinter.g<<8)|colorBeforeWinter.b);
         Mod::get()->setSavedValue("style",static_cast<int>(style));
         Mod::get()->setSavedValue("hill-fill",static_cast<int>(fill));
         onClose(nullptr);
@@ -630,12 +636,14 @@ class CirclesPopup final : public Popup {
     }
     bool initWithEditor(EditorUI* ui) {
         if(!Popup::init(304,222,"GJ_square05.png"))return false;
-        editor=ui;setTitle("Nine Circles");
+        editor=ui;setTitle("Winter Nine Circles");
         int legacy=Mod::get()->getSavedValue<bool>("modern-style",false)?1:0;
         int saved=Mod::get()->getSavedValue<int>("style",legacy);
         style=saved>=0 && saved<static_cast<int>(circles::styleNames.size())?static_cast<Style>(saved):Style::Classic;
         int rgb=Mod::get()->getSavedValue<int>("rgb",style==Style::Classic?0xff3a13:0xff9b26);
         color={static_cast<GLubyte>(rgb>>16),static_cast<GLubyte>(rgb>>8),static_cast<GLubyte>(rgb)};
+        int regular=Mod::get()->getSavedValue<int>("rgb-before-winter",0xff9b26);
+        colorBeforeWinter={static_cast<GLubyte>(regular>>16),static_cast<GLubyte>(regular>>8),static_cast<GLubyte>(regular)};
         speed=std::clamp(Mod::get()->getSavedValue<int>("tempo",1),0,2);
         fill=static_cast<circles::hills::Fill>(std::clamp(Mod::get()->getSavedValue<int>("hill-fill",0),0,2));
         auto button=[&](char const* label,float x,float y,SEL_MenuHandler action) {

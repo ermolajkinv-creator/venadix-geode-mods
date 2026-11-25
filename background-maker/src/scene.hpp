@@ -11,8 +11,8 @@
 
 namespace background {
 
-enum class Theme { Alpine, City, Orbit, Inferno, Aurora, Abyss };
-inline constexpr std::array names{"Alpine","City","Orbit","Solar Inferno","Aurora","Abyss"};
+enum class Theme { Alpine, City, Orbit, Inferno, Aurora, Abyss, Winter };
+inline constexpr std::array names{"Alpine","City","Orbit","Solar Inferno","Aurora","Abyss","Winter"};
 enum class Shape { Box, Disc, Rise, Fall, Wash, Halo, Flare, Peak };
 inline constexpr std::array nativeIDs{3638,3637,693,693,503,3828,3969,3628};
 inline constexpr int lastDepth=22;
@@ -28,7 +28,8 @@ inline constexpr std::array<Palette,names.size()> palettes{{
     {{28, 25, 61}, {138, 204, 221}},
     {{48, 13, 37}, {255, 107, 43}},
     {{20, 39, 66}, {113, 236, 184}},
-    {{10, 40, 68}, {85, 211, 235}}
+    {{10, 40, 68}, {85, 211, 235}},
+    {{24, 49, 84}, {138, 224, 255}}
 }};
 
 inline Color mix(Color a, Color b, float t) {
@@ -236,6 +237,38 @@ class Scene {
         for(int i=0;i<3;++i) {
             float size=w*(1-i*.22f);
             put(Shape::Peak,x-size*.5f,y+h*(.17f+i*.27f),size,h*(.58f-i*.045f),c,depth);
+        }
+    }
+
+    void winter(int n) {
+        auto [sky,ice] = palette;
+        const float x = n*tile;
+        const unsigned k = 1500u + n*83u;
+        stars(n,21);
+        if (n%3 == 0) {
+            float moon = x + 120 + 200*noise(k);
+            halo(moon,182,88,88,mix(sky,ice,.50f),3);
+            disc(moon,182,26,26,mix(ice,{248,253,255},.62f),4);
+        }
+        ridge(n,9,103,34,mix(sky,ice,.30f),mix(sky,ice,.24f),5);
+        for (int j=0;j<3;++j) {
+            const float left=x+8+j*155, peak=left+50+38*noise(k+1+j);
+            const float tip=109+43*noise(k+7+j);
+            Point summit{peak,tip}, saddle{peak+6,58};
+            facet({left,58},summit,saddle,mix(sky,ice,.58f),6);
+            facet(summit,{left+145,58},saddle,mix(sky,ice,.32f),6);
+            facet(summit,{peak+(left-peak)*.32f,tip+(58-tip)*.32f},
+                  {peak+2,tip-15},mix(ice,{241,250,255},.63f),7);
+        }
+        ridge(n,8,53,13,mix(sky,ink,.18f),mix(sky,ink,.28f),9);
+        box(x,0,tile,36,mix(sky,ice,.33f),11);
+        for (int j=0;j<17;++j) {
+            float px=x+14+450*noise(k+12+j), y=22+5*noise(k+35+j);
+            spruce(px,y,19+17*noise(k+55+j),mix(sky,ink,.61f),12);
+        }
+        for (int j=0;j<9;++j) {
+            float px=x+9+420*noise(k+81+j), y=5+14*noise(k+96+j);
+            box(px,y,8+20*noise(k+111+j),.9f,mix(sky,ice,.64f),15);
         }
     }
 
@@ -705,6 +738,7 @@ public:
             sky(n);
             if(pulses)pulseBands(n);
             switch(theme) {
+                case Theme::Winter: winter(n); break;
                 case Theme::Alpine: alpine(n); break;
                 case Theme::City: city(n); break;
                 case Theme::Orbit: orbit(n); break;

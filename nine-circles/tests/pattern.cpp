@@ -157,7 +157,7 @@ static void testMotifs() {
     assert(links==3 && rings==1 && planets==1 && nodes==3);
     Polygon block{{-35,-55},{85,-55},{85,83},{-35,83}};
     Polygon a{block[0],block[1],block[2]},b{block[0],block[2],block[3]};
-    for(auto style:{Style::Stars,Style::Circuit,Style::Prism}) {
+    for(auto style:{Style::Stars,Style::Circuit,Style::Prism,Style::Winter}) {
         auto whole=measure(style,block),left=measure(style,a),right=measure(style,b);
         assert(whole==measure(style,block,true));
         for(size_t key=0;key<whole.size();++key)assert(std::abs(whole[key]-left[key]-right[key])<.18);

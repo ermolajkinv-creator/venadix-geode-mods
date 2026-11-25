@@ -6,6 +6,7 @@
 namespace suite {
 using leveltools::Tool;
 inline constexpr std::array<float,8> presets{.10f,.25f,.30f,.50f,.75f,1.f,1.5f,2.f};
+inline constexpr int winterTheme=0x173650;
 inline constexpr std::array<int,6> palettes{0x332432,0x192738,0x18382f,0x32264b,0x252528,0x473025};
 inline constexpr std::array<int,7> iconDefaults{0xff656e,0xffdc80,0x63e4dc,0xfb869c,0x8edfff,0xffb758,0x9cece5};
 inline cocos2d::ccColor3B rgb(int c) {

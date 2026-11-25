@@ -5,7 +5,7 @@
 #include <string_view>
 
 namespace styles {
-    enum class Style { Neon, Dark, Glacier, Magma, Stars, Synthwave, Copper, Classic, Inferno, Solar, Bloom, Prism, Mint, Lime, Depressed, Harbor, Canyon, Foundry, Dusk, Noir, ZodiacCobalt, ZodiacNeon, ZodiacRuins, ZodiacEmber };
+    enum class Style { Neon, Dark, Glacier, Magma, Stars, Synthwave, Copper, Classic, Inferno, Solar, Bloom, Prism, Mint, Lime, Depressed, Harbor, Canyon, Foundry, Dusk, Noir, ZodiacCobalt, ZodiacNeon, ZodiacRuins, ZodiacEmber, Winter };
 
     struct Theme {
         Style style;
@@ -16,13 +16,17 @@ namespace styles {
 
         constexpr bool realistic() const { return style >= Style::Depressed && style <= Style::Noir; }
 
-        constexpr bool zodiac() const { return style >= Style::ZodiacCobalt; }
+        constexpr bool zodiac() const { return style >= Style::ZodiacCobalt && style <= Style::ZodiacEmber; }
 
         constexpr int zodiacHaloOrder() const { return 232 + 3*(int(style)-int(Style::ZodiacCobalt)); }
 
         constexpr int spikeOrder() const { return realistic() ? frameOrder : 420 + 5 * static_cast<int>(style); }
         constexpr int accentOrder() const { return 500 + 4 * static_cast<int>(style); }
-        constexpr int effectOrder() const { return (zodiac() ? 840 + 10 * (int(style)-int(Style::ZodiacCobalt)) : 600 + 10 * int(style)); }
+        constexpr int effectOrder() const {
+            if (style == Style::Winter) return 890;
+            if (zodiac()) return 840 + 10 * (int(style)-int(Style::ZodiacCobalt));
+            return 600 + 10 * int(style);
+        }
         constexpr int pulseOrder() const { return 800 + static_cast<int>(style); }
         constexpr int sideOrder() const { return 400 + static_cast<int>(style); }
         constexpr int inlayOrder() const { return frameOrder + 2; }
@@ -85,7 +89,10 @@ namespace styles {
         Theme{Style::ZodiacRuins, "Wave Ruins", 266, 273, 0.f, 0.f,
               "-35a0.80a-0.56a1a1", "-38a0.76a-0.93a1a1", "-36a0.90a-0.20a1a1", "-33a0.12a-0.03a1a1", "-37a0.88a-0.73a1a1"},
         Theme{Style::ZodiacEmber, "Wave Ember", 274, 281, 0.f, 0.f,
-              "9a0.95a-0.42a1a1", "0a0.69a-0.95a1a1", "14a0.99a-0.01a1a1", "24a0.065a-0.015a1a1", "4a0.98a-0.61a1a1"}
+              "9a0.95a-0.42a1a1", "0a0.69a-0.95a1a1", "14a0.99a-0.01a1a1", "24a0.065a-0.015a1a1", "4a0.98a-0.61a1a1"},
+        Theme{Style::Winter, "Winter", 282, 288, .045f, .16f,
+              "-151a0.53a-0.22a1a1", "-144a0.72a-0.80a1a1", "-164a0.55a-0.04a1a1",
+              "-157a0.13a0a1a1", "-147a0.67a-0.37a1a1"}
     };
 
     inline constexpr Theme const& resolve(std::string_view name) {
@@ -106,7 +113,7 @@ namespace styles {
     inline constexpr std::array zodiacStyles{Style::ZodiacCobalt, Style::ZodiacNeon, Style::ZodiacRuins, Style::ZodiacEmber};
 
     constexpr Tab tabFor(Style style) {
-        if (style >= Style::ZodiacCobalt) return Tab::Zodiac;
+        if (style >= Style::ZodiacCobalt && style <= Style::ZodiacEmber) return Tab::Zodiac;
         for (auto item : realistic) if (item == style) return Tab::Realistic;
         for (auto item : minimalistic) if (item == style) return Tab::Minimalistic;
         return Tab::General;

@@ -1,4 +1,4 @@
-# Venadix Mashup Maker
+# Winter Mashup Maker
 
 Собери мешап из двух песен прямо в Geometry Dash. Нужны Jukebox 3.9+, Geode 6.0.0+ и GD 2.2091. Мод работает со скачанной музыкой на Android и Windows.
 

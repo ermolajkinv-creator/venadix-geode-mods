@@ -10,7 +10,7 @@ int main() {
         image.pixels[y*image.width+x] = {uint8_t(x*2),uint8_t(y*4),uint8_t(x*11+y*7),
                                          uint8_t(x<5 ? 0 : 255)};
 
-    for (auto palette : {Palette::Original,Palette::Arcade16,Palette::Pocket4}) {
+    for (auto palette : {Palette::Original,Palette::Arcade16,Palette::Pocket4,Palette::Winter}) {
         auto full = plan(image,96,palette);
         for (size_t cap : {0,1,250,500,1000}) {
             auto result = plan(image,96,palette,cap);
@@ -31,6 +31,10 @@ int main() {
             }
             assert(rendered == pic.pixels);
             if (palette == Palette::Arcade16) assert(colors.size() <= 16);
+            if (palette == Palette::Winter) {
+                assert(colors.size() <= 8);
+                for (auto t : result.tiles) assert(t.color.r < t.color.g && t.color.g < t.color.b);
+            }
             if (palette == Palette::Pocket4) assert(colors.size() <= 4);
             if (!cap) for (size_t i=0; i<pic.pixels.size(); ++i)
                 assert(pic.pixels[i].a == image.pixels[i].a);

@@ -4,8 +4,8 @@
 #include <cstdint>
 
 namespace circles {
-enum class Style { Classic, Modern, Stars, Circuit, Prism };
-inline constexpr std::array styleNames{"Classic","Modern","Stars","Circuit","Prism"};
+enum class Style { Classic, Modern, Stars, Circuit, Prism, Winter };
+inline constexpr std::array styleNames{"Classic","Modern","Stars","Circuit","Prism","Winter"};
 }
 
 namespace circles::motifs {
@@ -153,6 +153,17 @@ bool accent(Style style,Polygon const& hull,Field field,uint32_t bits,int phase,
                     brush.ellipse(point(11,2.3f),{1.7f,1.7f},0,next,Tone::Mid);
                 }
             }
+            break;
+        }
+        case Style::Winter: {
+            for (int i=0;i<6;++i) {
+                float a=(i+.5f)*std::numbers::pi_v<float>/3.f;
+                Point ray{std::cos(a),std::sin(a)}, side{-ray.y,ray.x};
+                brush.bar(ray*.65f,ray*4.4f,.62f,phase,Tone::Light);
+                for (float sign:{-1.f,1.f})
+                    brush.bar(ray*2.4f,ray*3.15f+side*(sign*.95f),.46f,next,Tone::Mid);
+            }
+            brush.diamond({0,0},.95f,1.1f,next,Tone::Light);
             break;
         }
         case Style::Circuit:

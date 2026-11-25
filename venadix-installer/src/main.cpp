@@ -29,32 +29,32 @@ namespace {
     };
 
     const std::array packages{
-        Package{"editortools.auto-decorator", "Auto Decorator", "24 styles with glowing edges and detailed inlays",
-                {1,27,0}, {6,0,0}, "e12e92881791adae4e7425f253ffe95d04d5b1b8ed296e2e17b9f7c9c72eb94a",
+        Package{"editortools.auto-decorator", "Winter Auto Decorator", "25 styles with glowing edges and detailed inlays",
+                {1,28,0}, {6,0,0}, "353260106e9dc41d7c770ec29ad3d3f688e3a7cc88828875807cbf4eee1e0b83",
                 false, {151, 240, 104}},
-        Package{"venadix.collab-rooms", "Editor Collab Rooms", "Share objects, backgrounds and colours with eight editors",
-                {1,6,0}, {6,0,0}, "205f306f3c42e260ebf2c4ccbd461b209bc5c744a3b3095944d408843a59db64",
+        Package{"venadix.collab-rooms", "Winter Collab Rooms", "Share objects, backgrounds and colours with eight editors",
+                {1,7,0}, {6,0,0}, "bf6ebd99ae78f753ac7116d6452ac9ada6399a07ee7741eed4df689eec8351c5",
                 true, {96, 207, 244}},
-        Package{"venadix.toolkit", "Venadix Toolkit", "Move preview, structures and selection tools",
-                {1,3,0}, {6,0,0}, "5a139d8623518fc7d18a93f495275eca8c671f2ce2fbe504eb32d25d1362ac08",
+        Package{"venadix.toolkit", "Winter Toolkit", "Move preview, structures and selection tools",
+                {1,4,0}, {6,0,0}, "4af3aec5e3876496b6f73659c65db8624f0b2d7ce4cd5552ccf66d2e43e45b8d",
                 true, {245, 185, 100}},
-        Package{"venadix.ruler", "Venadix Ruler", "Selection size, center distance and gaps",
-                {1,1,0}, {6,0,0}, "1aaaba3847b7eff2bc611f66450060afd081ed06976e230dac8750bf8b3d3850",
+        Package{"venadix.ruler", "Winter Ruler", "Selection size, center distance and gaps",
+                {1,2,0}, {6,0,0}, "fb8459c9bcdce9ec54782ca5e8f8ffbb388f4492ebf01a85434c87148a68a8de",
                 true, {124, 230, 207}},
-        Package{"venadix.clubstep-monster-maker", "Clubstep Monster Maker", "Monster clusters with Auto Decorator",
-                {1,7,0}, {6,0,0}, "5d4df29538f7e4e5e2edf58228e18588225590157c136861acb71025e8cd4f75", false, {187,149,255}},
-        Package{"venadix.image-importer", "Image Importer", "Import images and videos with timed Toggles",
-                {1,4,0}, {6,0,0}, "4f5c2e491aef9ebe06a25469db9d73735369bc93b206236782e0241b2d0d910c", true, {111,205,246}},
-        Package{"venadix.nine-circles", "Nine Circles", "Outline and glow with editable edge opacity",
-                {1,9,0}, {6,0,0}, "a2f13a2902a6c3182669c6b9b9059954608d72b405e8e4383b3689500efc1cee", true, {255,174,66}},
-        Package{"venadix.background-maker", "Background Maker", "Timed player X lock and six backgrounds",
-                {1,6,0}, {6,0,0}, "45ba3d362c739c364ef4831043bcbac4bf773ef579a56ac3aacfde595d719287", true, {139,211,225}},
-        Package{"venadix.friend-icon", "Friend Icon", "Insert a detailed one-block player icon",
-                {1,2,0}, {6,0,0}, "37ab620c84acfe4d7f45440ad95a0c87e35b8c336143f925e6030d24ada74a9c", true, {170,216,155}},
-        Package{"venadix.jukebox-helper", "Jukebox Helper", "Video audio from Termux into Jukebox",
-                {1,1,0}, {6,0,0}, "5fe332a0c8dc057abab87d6d68061b41f821f03cead12a5c5cb6e86fde19b1ae", true, {247,161,119}},
-        Package{"venadix.mashup-maker", "Mashup Maker", "Mix two tracks and preview the result",
-                {1,1,0}, {6,0,0}, "a69399524441974a1d46484cae7f9d4d5d421a6a3e9380adad748ed097858c02", true, {191,156,248}}
+        Package{"venadix.clubstep-monster-maker", "Winter Clubstep Monster Maker", "Monster clusters with Auto Decorator",
+                {1,8,0}, {6,0,0}, "4905c517e99301b2b390dacccc825fc31aaa58a3ae3815660776604d16726ef0", false, {187,149,255}},
+        Package{"venadix.image-importer", "Winter Image Importer", "Import images and videos with timed Toggles",
+                {1,5,0}, {6,0,0}, "39adf6da3482f30c716bf46cd28c5d4fab207a78a33ba43fb4d5aa63e18c0d3a", true, {111,205,246}},
+        Package{"venadix.nine-circles", "Winter Nine Circles", "Outline and glow with editable edge opacity",
+                {1,10,0}, {6,0,0}, "e76adf90e7e5328beb15dc33ccbf319a16c6d0cacf3cc73ef13a1f61726a04b7", true, {255,174,66}},
+        Package{"venadix.background-maker", "Winter Background Maker", "Timed player X lock and seven backgrounds",
+                {1,7,0}, {6,0,0}, "ad517c3ace2311f85c6f1f0ef6d4797c93e6d08726d35ac1efed9099ba1e8793", true, {139,211,225}},
+        Package{"venadix.friend-icon", "Winter Friend Icon", "Insert a detailed one-block player icon",
+                {1,3,0}, {6,0,0}, "0e40eea94f8b51f5d00d27f45be48cbca1d7ffbdc1bdc5c6ba7a8d8feb28dcb6", true, {170,216,155}},
+        Package{"venadix.jukebox-helper", "Winter Jukebox Helper", "Video audio from Termux into Jukebox",
+                {1,2,0}, {6,0,0}, "a50080939ffe3f1185babb674da65dad98f6795159179392fadaaf6d46634200", true, {247,161,119}},
+        Package{"venadix.mashup-maker", "Winter Mashup Maker", "Mix two tracks and preview the result",
+                {1,2,0}, {6,0,0}, "b613d9f958bb887be4d1f4d4dd315bc347aca897049b563e9a68e7d888324b14", true, {191,156,248}}
     };
     constexpr size_t count = packages.size();
     constexpr size_t rows = count;
@@ -261,7 +261,7 @@ namespace {
                 m_mainLayer->addChild(card, 1);
                 auto* edge = CCLayerColor::create({p.color.r,p.color.g,p.color.b,255}, 2.f, 22.f);
                 card->addChild(edge);
-                label(p.title, 26.f, y + 6.f, .43f, {255,255,255});
+                label(p.title, 26.f, y + 6.f, .43f, {255,255,255})->limitLabelWidth(200.f,.43f,.28f);
                 auto detail = fmt::format("{}   |   Geode {}+", p.version.toNonVString(), p.loader.toNonVString());
                 label(detail.c_str(), 26.f, y - 2.f, .29f, p.color);
                 label(p.description, 26.f, y - 8.f, .28f, {194,204,215})->limitLabelWidth(196.f, .31f, .22f);
@@ -301,7 +301,7 @@ namespace {
             }
             auto message = installGroup(i);
             refresh();
-            if (!message.empty()) FLAlertLayer::create("Venadix Installer", message, "OK")->show();
+            if (!message.empty()) FLAlertLayer::create("WinterMod", message, "OK")->show();
         }
 
         void onInstallAll(CCObject*) {

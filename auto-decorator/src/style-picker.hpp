@@ -20,6 +20,7 @@ namespace styles {
             }
             underline->setPositionX(44.f+86.f*active);
             for (auto const& theme : themes) {
+                if (theme.style == Style::Winter) continue;
                 bool show = tabFor(theme.style) == tab;
                 auto* card = cards[static_cast<size_t>(theme.style)];
                 card->setVisible(show);
@@ -45,12 +46,12 @@ namespace styles {
         void addEffect(bool glow) {
             auto key=glow?"glow-deco":"trigger-deco";
             bool on=Mod::get()->getSettingValue<bool>(key);
-            auto* sprite=ButtonSprite::create(glow?(on?"Glow: Strong":"Glow: Soft"):(on?"Trigger Deco On":"Trigger Deco Off"),134,0,.50f,true);
+            auto* sprite=ButtonSprite::create(glow?(on?"Glow: Strong":"Glow: Soft"):(on?"Trigger Deco On":"Trigger Deco Off"),115,0,.47f,true);
             auto* button=CCMenuItemSpriteExtra::create(sprite,this,menu_selector(Picker::onEffect));
             button->setID(key);
             button->setTag(glow?0:1);
             button->setScale(.84f);
-            button->setPosition({glow?109.f:237.f,23.f});
+            button->setPosition({glow?67.f:279.f,23.f});
             m_buttonMenu->addChild(button);
         }
 
@@ -121,6 +122,14 @@ namespace styles {
             for (size_t i=0; i<minimalistic.size(); ++i) addCard(minimalistic[i],i,minimalistic.size(),current);
             for (size_t i=0; i<realistic.size(); ++i) addCard(realistic[i],i,realistic.size(),current);
             for (size_t i=0; i<zodiacStyles.size(); ++i) addCard(zodiacStyles[i],i,zodiacStyles.size(),current);
+            auto* snow = ButtonSprite::create("Winter", 84, 0, .55f, true);
+            snow->setColor(current == Style::Winter ? ccc3(225,250,255) : ccc3(134,213,255));
+            auto* winter = CCMenuItemSpriteExtra::create(snow,this,menu_selector(Picker::onPick));
+            winter->setID(fmt::format("preset-{}", static_cast<int>(Style::Winter)));
+            winter->setTag(static_cast<int>(Style::Winter));
+            winter->setScale(.85f);
+            winter->setPosition({173,23});
+            m_buttonMenu->addChild(winter);
             addEffect(true);
             addEffect(false);
             showTab(tabFor(current));

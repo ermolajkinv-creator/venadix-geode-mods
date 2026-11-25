@@ -458,31 +458,31 @@ class Hub final : public Popup {
     void profileFile(bool save) {
         if (picking) return;
         file::FilePickOptions opts;
-        if (save) opts.defaultPath="Venadix-HUD.txt";
+        if (save) opts.defaultPath="Winter-HUD.txt";
 #ifdef GEODE_IS_ANDROID
-        opts.filters.push_back({"Venadix HUD",{"text/plain","application/octet-stream"}});
+        opts.filters.push_back({"Winter HUD",{"text/plain","application/octet-stream"}});
 #elif defined(GEODE_IS_IOS)
-        opts.filters.push_back({"Venadix HUD",{"txt"}});
+        opts.filters.push_back({"Winter HUD",{"txt"}});
 #else
-        opts.filters.push_back({"Venadix HUD",{"*.txt"}});
+        opts.filters.push_back({"Winter HUD",{"*.txt"}});
 #endif
         picking=true;
         picker.spawn(file::pick(save?file::PickMode::SaveFile:file::PickMode::OpenFile,std::move(opts)),
             [this,save](file::PickResult result) {
                 picking=false;
-                if (!result) { FLAlertLayer::create("Venadix HUD",result.unwrapErr(),"OK")->show(); return; }
+                if (!result) { FLAlertLayer::create("Winter HUD",result.unwrapErr(),"OK")->show(); return; }
                 if (!result.unwrap()) return;
                 auto path=*result.unwrap();
                 if (save) {
                     auto written=file::writeString(path,hud::encode(options().profile()));
-                    if (!written) FLAlertLayer::create("Venadix HUD",written.unwrapErr(),"OK")->show();
+                    if (!written) FLAlertLayer::create("Winter HUD",written.unwrapErr(),"OK")->show();
                     return;
                 }
                 std::ifstream stream(path.native(),std::ios::binary);
                 std::array<char,4097> bytes{};
                 stream.read(bytes.data(),bytes.size());
                 auto parsed=hud::decode(std::string(bytes.data(),size_t(stream.gcount())));
-                if (!parsed) { FLAlertLayer::create("Venadix HUD",tr("Choose a Venadix HUD profile.","Выбери файл профиля Venadix HUD."),"OK")->show(); return; }
+                if (!parsed) { FLAlertLayer::create("Winter HUD",tr("Choose a Winter HUD profile.","Выбери файл профиля Winter HUD."),"OK")->show(); return; }
                 options().importLayout(*parsed);
                 rebuildLater();
             });
@@ -575,6 +575,12 @@ class Hub final : public Popup {
             });
             btn->setPosition({140.f+47*(i%3),193.f-31*(i/3)}); menu->addChild(btn);
         }
+        chip(menu,"Winter",187,101,136,23,[this]{
+            auto& o=options();
+            o.theme=suite::winterTheme;
+            o.mod->setSavedValue("panel-color",o.theme);
+            rebuildLater();
+        },o.theme==suite::winterTheme);
         action("Edit colours","Свой цвет",187,125,136,[this]{colorPicker(options().theme,[](int c){
             options().theme=c; options().mod->setSavedValue("panel-color",c);
         });});
@@ -713,7 +719,7 @@ class Hub final : public Popup {
         auto* arrow=CCSprite::createWithSpriteFrameName("GJ_arrow_03_001.png");
         arrow->setScale(26.f/std::max(arrow->getContentHeight(),arrow->getContentWidth()));
         menuItem(backMenu,arrow,0,0,[this]{onClose(nullptr);});
-        version=CCLabelBMFont::create(("VenadixMod "+Mod::get()->getVersion().toVString()).c_str(),"chatFont.fnt");
+        version=CCLabelBMFont::create(("WinterMod "+Mod::get()->getVersion().toVString()).c_str(),"chatFont.fnt");
         version->setAnchorPoint({1,0}); version->setScale(.48f);
         static_cast<CCLabelBMFont*>(version)->setColor({154,144,157}); addChild(version,1);
         update(0); updateBlur(); build(); scheduleUpdate();

@@ -168,7 +168,7 @@ class FriendIconPopup final : public Popup {
     bool setup(LevelEditorLayer* ed) {
         if (!Popup::init(296,208,"GJ_square05.png")) return false;
         editor=ed;
-        setTitle("Friend Icon","goldFont.fnt",.75f,17.f);
+        setTitle("Winter Friend Icon","goldFont.fnt",.75f,17.f);
         input=TextInput::create(230,"GD username");
         input->setFilter(userCharacters); input->setMaxCharCount(32);
         input->setScale(.84f); input->setPosition({148,154});

@@ -141,6 +141,13 @@ Loaded load(std::filesystem::path const& path) {
 namespace {
 Pixel paletteColor(Pixel c, Palette palette) {
     if (palette == Palette::Original) return c;
+    if (palette == Palette::Winter) {
+        constexpr std::array<Pixel,8> ice{{
+            {12,25,48,255}, {22,49,78,255}, {34,79,110,255}, {47,111,146,255},
+            {79,149,183,255}, {126,191,219,255}, {180,227,245,255}, {237,250,255,255}
+        }};
+        return ice[(54*c.r + 183*c.g + 19*c.b) / 8192];
+    }
     if (palette == Palette::Pocket4) {
         constexpr std::array<Pixel,4> greens{{
             {15,56,15,255}, {48,98,48,255}, {139,172,15,255}, {155,188,15,255}

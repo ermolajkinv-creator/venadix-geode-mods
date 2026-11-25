@@ -2,8 +2,8 @@
   "geode": "6.0.0",
   "gd": { "win": "2.2091", "android": "2.2091" },
   "id": "venadix.ruler",
-  "name": "Venadix Ruler",
-  "version": "v1.1.0",
-  "developer": "Venadix",
+  "name": "Winter Ruler",
+  "version": "v1.2.0",
+  "developer": "WinterSnowGMD",
   "description": "Measure a selection, the distance between two centers and the horizontal or vertical clearance in the level editor."
 }

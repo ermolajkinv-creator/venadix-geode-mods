@@ -25,10 +25,10 @@ jobs:
             gh release edit "$tag" --target "$GITHUB_SHA"
           else
             gh release create "$tag" --draft --target "$GITHUB_SHA" \
-              --title "VenadixMod ${tag#v}" --notes-file venadix-installer/about.md
+              --title "WinterMod ${tag#v}" --notes-file venadix-installer/about.md
           fi
           mkdir "$RUNNER_TEMP/packages"
           for bundle in venadix-installer/packages/*.bundle; do
             cp "$bundle" "$RUNNER_TEMP/packages/$(basename "$bundle" .bundle).geode"
           done
-          gh release upload "$tag" packages/venadix.installer.geode "$RUNNER_TEMP"/packages/*.geode --clobber
+          gh release upload "$tag" packages/venadix.installer.geode packages/Winter-Glow.zip "$RUNNER_TEMP"/packages/*.geode --clobber

@@ -35,7 +35,7 @@ namespace relief {
             case Lime:     return {"103a0.75a-0.66a1a1","89a0.76a-0.10a1a1","64a0.68a0a1a1",.8f};
             case Neon:     return {"-76a0.70a-0.74a1a1","-67a0.74a-0.59a1a1","-82a0.70a-0.68a1a1",.62f};
             case Dark:     return {"0a0a-0.82a1a1","0a0a-0.70a1a1","0a0a-0.77a1a1",.78f};
-            case Glacier:  return {"-152a0.82a-0.55a1a1","-166a0.69a-0.25a1a1","-143a0.75a-0.39a1a1",.89f};
+            case Winter: case Glacier:  return {"-152a0.82a-0.55a1a1","-166a0.69a-0.25a1a1","-143a0.75a-0.39a1a1",.89f};
             case Magma:    return {"10a0.66a-0.73a1a1","18a0.72a-0.58a1a1","5a0.62a-0.67a1a1",.62f};
             case Stars:    return {"-106a0.65a-0.79a1a1","-91a0.56a-0.68a1a1","-122a0.71a-0.73a1a1",.48f};
             case Synthwave:return {"-98a0.80a-0.53a1a1","-79a0.77a-0.32a1a1","-110a0.80a-0.40a1a1",.64f};
@@ -260,7 +260,7 @@ namespace relief {
                 lens(shoulder,bend,.11f,.13f,theme.secondary);
                 lens(shoulder,bend,.065f,.078f,theme.frame);
                 break;
-            case Glacier:
+            case Winter: case Glacier:
                 draw({{.10f,.16f},{shoulder,.91f},{reach,bend}},stone.plane);
                 draw({{reach,bend},{shoulder,.91f},{.91f,.14f}},stone.cut);
                 draw({{.10f,.16f},{shoulder,.91f},{shoulder-.042f,.72f}},theme.glow);
@@ -463,7 +463,7 @@ namespace relief {
                 return;
             }
             case Inferno: return;
-            case Glacier: break;
+            case Winter: case Glacier: break;
         }
         paint({{0,0},{ridge,0},{0,left}}, stone.body);
         paint({{0,left},{ridge,0},{1,right}}, stone.plane);

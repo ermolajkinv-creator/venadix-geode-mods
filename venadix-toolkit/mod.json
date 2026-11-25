@@ -5,9 +5,9 @@
     "android": "2.2091"
   },
   "id": "venadix.toolkit",
-  "name": "Venadix Toolkit",
-  "version": "v1.3.0",
-  "developer": "Venadix",
+  "name": "Winter Toolkit",
+  "version": "v1.4.0",
+  "developer": "WinterSnowGMD",
   "description": "Level info, play session stats and editor tools for camera bookmarks, matching objects and previewing Move triggers.",
   "settings": {
     "show-session-hud": {

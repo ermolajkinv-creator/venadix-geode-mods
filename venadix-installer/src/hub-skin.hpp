@@ -1,6 +1,7 @@
 #pragma once
 
 #include "hub-model.hpp"
+#include "suite.hpp"
 #include <Geode/Geode.hpp>
 
 namespace hub::skin {
@@ -23,11 +24,12 @@ inline void plate(CCDrawNode* n,float x,float y,float w,float h,float cut,unsign
 
 inline void frame(CCDrawNode* n,float w,float h,unsigned theme) {
     // The bevel follows the whole panel on both wide phones and unfolded screens.
+    bool winter = theme == suite::winterTheme;
     plate(n,0,0,w,h,7,0x140e18);
-    plate(n,1,1,w-2,h-2,6.5f,0xffda88);
-    plate(n,2.2f,2.2f,w-4.4f,h-4.4f,5.8f,0xa55161);
-    plate(n,3.7f,3.7f,w-7.4f,h-7.4f,4.8f,0xff8e98);
-    plate(n,5,5,w-10,h-10,4,0x261c2b);
+    plate(n,1,1,w-2,h-2,6.5f,winter ? 0xd4f6ff : 0xffda88);
+    plate(n,2.2f,2.2f,w-4.4f,h-4.4f,5.8f,winter ? 0x438fbc : 0xa55161);
+    plate(n,3.7f,3.7f,w-7.4f,h-7.4f,4.8f,winter ? 0x93dfff : 0xff8e98);
+    plate(n,5,5,w-10,h-10,4,winter ? 0x15283d : 0x261c2b);
     plate(n,6.4f,6.4f,w-12.8f,h-12.8f,3.4f,theme);
     // Dark glass lets the chosen theme show between the navigation and the tools.
     unsigned well=((theme>>1)&0x7f7f7f)+0x050508;

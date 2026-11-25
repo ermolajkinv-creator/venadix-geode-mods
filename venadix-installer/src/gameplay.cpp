@@ -949,7 +949,7 @@ class TrainingPanel final : public Popup {
                 color={255,160,145};
             } else if (p->m_isPracticeMode) text="Practice Mode";
             else if (p->m_isTestMode) text="Test Mode";
-            else text="No Venadix assists used";
+            else text="No WinterMod assists used";
             if (current==replays && mode==Mode::record) text+=fmt::format("  |  REC {}",s.recordingSlot+1);
             if (current==replays && mode==Mode::search) text+=fmt::format("  |  Try {}",s.search.trial+(s.restart?1:0));
         } else text=options().flags[leveltools::safe] ? "Auto Safe enabled" : "Auto Safe disabled";
@@ -1052,7 +1052,7 @@ class TrainingPanel final : public Popup {
         auto screen=CCDirector::get()->getWinSize();
         auto scale=std::min({1.f,(screen.width-22.f)/468.f,(screen.height-18.f)/276.f});
         if (scale<1.f) { m_noElasticity=true; m_mainLayer->setScale(scale); }
-        setTitle("VenadixMod","goldFont.fnt",.80f,15);
+        setTitle("WinterMod","goldFont.fnt",.80f,15);
         auto* p=active();
         auto* rail=CCLayerColor::create({24,21,30,240},91,191);
         rail->setPosition({10,34}); m_mainLayer->addChild(rail);
