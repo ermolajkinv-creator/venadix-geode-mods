@@ -39,7 +39,7 @@ CCMenuItemSpriteExtra* namedButton(CCMenu* menu, std::string_view caption) {
     return nullptr;
 }
 
-// Jukebox 3.8 has no exported import API. Submit through its own Add Song form so it
+// Jukebox 3.9 has no exported import API. Submit through its own Add Song form so it
 // owns the active song, the level's song ID, the file and the saved manifest.
 struct SongForm {
     CCMenu* tabs;
@@ -59,7 +59,7 @@ struct SongForm {
         if (!hosted || !add) return {};
         auto input = typeinfo_cast<TextInput*>(box->getChildByIDRecursive("special-input"));
         auto title = typeinfo_cast<TextInput*>(box->getChildByID("song-name-input"));
-        // 3.8 labels both artist and level with the same ID. Artist is the first.
+        // Jukebox labels both artist and level with the same ID. Artist is the first.
         auto artist = typeinfo_cast<TextInput*>(box->getChildByID("artist-name-input"));
         if (!input || !title || !artist) return {};
         return SongForm{tabs,hosted,add,input,title,artist};
@@ -98,11 +98,11 @@ class VideoPopup : public Popup {
     void onConvert(CCObject*) {
         std::string link = url->getString();
         if (link.empty()) { message("Paste a video link first."); return; }
-        url->defocus();
+        url->unfocus();
         convert->setEnabled(false);
         message("Extracting audio in Termux...");
         auto post = web::WebRequest();
-        post.timeout(std::chrono::seconds(625)).followRedirects(false)
+        post.timeout(asp::Duration::fromSecs(625)).followRedirects(false)
             .header("Authorization","Bearer " + pairKey())
             .bodyJSON(matjson::makeObject({{"url",link}}));
         request.spawn(post.post(std::string(origin) + "/convert"),[this](web::WebResponse result) {

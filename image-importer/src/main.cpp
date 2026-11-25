@@ -156,7 +156,7 @@ class ImagePopup final : public Popup {
                 return;
             }
             status->setString("Reading image...");
-            auto path=std::move(*result.unwrap());
+            auto path=result.unwrap()->native();
             decoder.spawn(async::runtime().spawnBlocking<mosaic::Loaded>([path=std::move(path)]{
                 return mosaic::load(path);
             }),[this](mosaic::Loaded loaded){

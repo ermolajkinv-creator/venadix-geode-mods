@@ -1,8 +1,11 @@
 cmake_minimum_required(VERSION 3.25)
-project(MashupMaker VERSION 1.0.2 LANGUAGES CXX)
+project(MashupMaker VERSION 1.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 add_library(MashupMaker SHARED src/main.cpp src/codec.cpp)
 add_subdirectory("$ENV{GEODE_SDK}" geode)
 setup_geode_mod(MashupMaker DONT_INSTALL)
+
+find_package(ZLIB REQUIRED)
+target_link_libraries(MashupMaker ZLIB::ZLIB)

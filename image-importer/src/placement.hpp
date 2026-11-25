@@ -130,7 +130,7 @@ public:
         if (!frame || !world || plan.tiles.empty()) return "Image placement is unavailable.";
         native = frame->getOriginalSize();
         if (!(native.width>0 && native.height>0)) return "The square decoration has no dimensions.";
-        gd::unordered_set<int> reserved;
+        std::unordered_set<int> reserved;
         for (auto a : plan.opacityLevels) {
             int id=editor->getNextFreeGroupID(reserved);
             if (id<=0 || id>9999 || reserved.find(id)!=reserved.end())

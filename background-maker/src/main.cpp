@@ -146,7 +146,7 @@ std::string locate(LevelEditorLayer* ed,Field& field,CCSize square,GameObject*& 
 
 class FreeGroups {
     LevelEditorLayer* editor;
-    gd::unordered_set<int> reserved;
+    std::unordered_set<int> reserved;
 public:
     explicit FreeGroups(LevelEditorLayer* ed):editor(ed){}
     int next() {

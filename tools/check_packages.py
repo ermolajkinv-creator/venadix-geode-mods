@@ -43,12 +43,15 @@ def check():
     installer_meta = manifest(installer_dir / "mod.json")
     catalog_source = (installer_dir / "src/main.cpp").read_text()
     entries = re.findall(
-        r'Package\{"([^"]+)",[^\n]*\n\s*\{(\d+,\d+,\d+)\},\s*\{[^}]+\},\s*"([0-9a-f]{64})",\s*(true|false)',
+        r'Package\{"([^"]+)",[^\n]*\n\s*\{(\d+,\d+,\d+)\},\s*\{(\d+,\d+,\d+)\},\s*"([0-9a-f]{64})",\s*(true|false)',
         catalog_source)
-    catalog = {key: ("v" + version.replace(",", "."), digest, arm32 == "true")
-               for key, version, digest, arm32 in entries}
+    catalog = {key: ("v" + version.replace(",", "."), loader.replace(",", "."), digest, arm32 == "true")
+               for key, version, loader, digest, arm32 in entries}
     source = {mod["id"]: mod for mod in map(manifest, root.glob("*/mod.json"))}
-    expected_ids = (set(source) - {installer_meta["id"]}) | {"offline.editor-collab"}
+    expected_ids = set(source) - {installer_meta["id"]}
+    for mod in source.values():
+        if mod["geode"] != "6.0.0" or set(mod["gd"].values()) != {"2.2091"}:
+            raise ValueError(f"{mod['id']}: incompatible game or loader target")
     packages = {}
     if len(entries) != len(catalog) or set(catalog) != expected_ids:
         raise ValueError("Installer catalog differs from the expected mod IDs")
@@ -60,9 +63,9 @@ def check():
             meta = json.loads(archive.read("mod.json"))
             if meta["id"] != mod_id or (mod_id in source and meta != source[mod_id]):
                 raise ValueError(f"{mod_id}: unexpected package manifest")
-            version, digest, arm32 = catalog[mod_id]
-            if meta["version"] != version:
-                raise ValueError(f"{mod_id}: installer advertises a different version")
+            version, loader, digest, arm32 = catalog[mod_id]
+            if (meta["version"], meta["geode"]) != (version, loader):
+                raise ValueError(f"{mod_id}: installer advertises a different mod or loader version")
             check_binaries(archive, meta, arm32)
         packages[mod_id] = path.read_bytes()
         if hashlib.sha256(packages[mod_id]).hexdigest() != digest:
@@ -78,6 +81,12 @@ def check():
             if json.loads(archive.read("mod.json")) != installer_meta:
                 raise ValueError("Installer manifest differs from source")
             check_binaries(archive, installer_meta, True)
+            for name in archive.namelist():
+                if name.endswith((".dll", ".so", ".dylib")):
+                    binary = archive.read(name)
+                    for mod_id, (_, _, digest, _) in catalog.items():
+                        if digest.encode("ascii") not in binary:
+                            raise ValueError(f"{name}: built installer is missing the checksum for {mod_id}")
             prefix = f"resources/{installer_meta['id']}/"
             nested = {path for path in archive.namelist() if path.endswith(".bundle")}
             if nested != {f"{prefix}{mod_id}.bundle" for mod_id in packages}:

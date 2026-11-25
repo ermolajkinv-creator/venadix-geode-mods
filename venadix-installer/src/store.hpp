@@ -1,10 +1,9 @@
 #pragma once
 
-#include <openssl/sha.h>
-#include <array>
+#include <Geode/utils/crypto.hpp>
+#include <asp/fs/std.hpp>
 #include <chrono>
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <string_view>
 
@@ -12,25 +11,8 @@ namespace venadix {
     namespace fs = std::filesystem;
 
     inline std::string digest(fs::path const& path) {
-        std::ifstream input(path, std::ios::binary);
-        if (!input) return {};
-        SHA256_CTX context;
-        SHA256_Init(&context);
-        std::array<char, 16384> buffer{};
-        while (input) {
-            input.read(buffer.data(), buffer.size());
-            SHA256_Update(&context, buffer.data(), static_cast<size_t>(input.gcount()));
-        }
-        if (input.bad() || !input.eof()) return {};
-        std::array<unsigned char, SHA256_DIGEST_LENGTH> bytes{};
-        SHA256_Final(bytes.data(), &context);
-        constexpr char hex[] = "0123456789abcdef";
-        std::string hash;
-        for (auto b : bytes) {
-            hash += hex[b >> 4];
-            hash += hex[b & 15];
-        }
-        return hash;
+        auto hash = geode::sha256File(asp::fs::Path::fromStdPath(path));
+        return hash ? hash.unwrap().toString() : std::string{};
     }
 
     // The loader only sees a complete, verified package. A failed replacement leaves

@@ -261,8 +261,8 @@ namespace {
 }
 
 class $modify(ToolkitPlay, PlayLayer) {
-    bool init(GJGameLevel* level, bool replay, bool noObjects) {
-        if (!PlayLayer::init(level, replay, noObjects)) return false;
+    bool init(GJGameLevel* level, bool noObjects) {
+        if (!PlayLayer::init(level, noObjects)) return false;
         if (!noObjects) SessionClock::attach(this);
         return true;
     }

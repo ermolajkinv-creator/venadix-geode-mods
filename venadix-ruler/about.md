@@ -6,4 +6,4 @@
 
 Кнопка **Blocks / Units** переключает единицы измерения. Один блок равен 30 единицам редактора. Выбор сохраняется между запусками.
 
-Geometry Dash 2.2081, Geode 5.x. iOS ARM64, Windows x64 и Android ARM64/ARM32.
+Geometry Dash 2.2091, Geode 6.x. Windows x64 и Android ARM64/ARM32.

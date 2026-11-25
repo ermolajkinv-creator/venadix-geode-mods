@@ -17,7 +17,7 @@ constexpr char userCharacters[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRS
 
 web::WebFuture lookup(char const* endpoint, std::string form) {
     web::WebRequest request;
-    request.timeout(std::chrono::seconds(15)).userAgent("")
+    request.timeout(asp::Duration::fromSecs(15)).userAgent("")
         .header("Content-Type","application/x-www-form-urlencoded")
         .bodyString("gameVersion=22&secret=Wmfd2893gb7&" + form);
     return request.post(std::string("https://www.boomlings.com/database/") + endpoint);
@@ -107,7 +107,7 @@ class FriendIconPopup final : public Popup {
         std::string name(friendicon::trimmed(raw));
         resetLookup();
         if (name.empty()) return;
-        input->defocus();
+        input->unfocus();
         find->setEnabled(false);
         setStatus("Finding player...");
         std::string query=name;

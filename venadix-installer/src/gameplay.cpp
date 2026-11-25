@@ -1,3 +1,4 @@
+#include <asp/fs/std.hpp>
 #include "panel.hpp"
 #include "cheat-indicator.hpp"
 #include "training.hpp"
@@ -141,10 +142,10 @@ class $modify(VenadixRun,PlayLayer) {
             for (unsigned char c:std::string_view(m_level->m_levelString.c_str(),m_level->m_levelString.size())) hash=(hash^c)*1099511628211ull;
             key=fmt::format("{}-{}-{:x}",m_level->m_levelID.value(),m_level->m_levelVersion,hash);
         }
-        return Mod::get()->getSaveDir()/fmt::format("{}-{}-{}",key,startIndex(),training::tapeSuffix(generated,slot));
+        return std::filesystem::path(Mod::get()->getSaveDir().native())/fmt::format("{}-{}-{}",key,startIndex(),training::tapeSuffix(generated,slot));
     }
     void saveTape(bool generated,training::Recording const& recording) {
-        auto saved=utils::file::writeStringSafe(tapePath(generated,run().recordingSlot),training::encode(recording));
+        auto saved=utils::file::writeStringSafe(asp::fs::Path::fromStdPath(tapePath(generated,run().recordingSlot)),training::encode(recording));
         if (!saved) Notification::create("Could not save replay",NotificationIcon::Error)->show();
     }
     void finishRecording() {
@@ -276,7 +277,7 @@ class $modify(VenadixRun,PlayLayer) {
             auto path=tapePath(generated,s.selectedSlot);
             std::error_code ec;
             if (std::filesystem::file_size(path,ec)>training::maxRecordingBytes || ec) return false;
-            auto bytes=utils::file::readString(path);
+            auto bytes=utils::file::readString(asp::fs::Path::fromStdPath(path));
             if (!bytes || !(loaded=training::decode(bytes.unwrap()))) return false;
         }
         stopBot();
@@ -314,12 +315,12 @@ class $modify(VenadixRun,PlayLayer) {
         bool wasProtected=s.attempt.protectedRun;
         bool fromStart=full || s.restart;
         bool hasCheckpoint=(m_isPracticeMode || m_isPlatformer) &&
-            (m_currentCheckpoint || m_activatedCheckpoint || (m_checkpointArray && m_checkpointArray->count()));
+            (m_lastSavedCheckpoint || m_activatedCheckpoint || (m_checkpointArray && m_checkpointArray->count()));
         s.loadedCheckpoint=false;
         finishRecording();
         if (s.mode==Mode::search && !s.restart) s.search.finish(s.score,s.scoreTick);
-        bool switched=s.switching;
         s.switching=false;
+        s.chosenStart.reset();
         auto next=s.restart?s.requested:s.mode;
         if (s.restart || s.mode==Mode::play || s.mode==Mode::search) m_queuedButtons.clear();
         s.mode=s.requested=Mode::off;
@@ -328,15 +329,7 @@ class $modify(VenadixRun,PlayLayer) {
         s.cursor=0; s.finished=false; s.touchedDash={};
         s.score=-std::numeric_limits<double>::infinity(); s.scoreTick=0;
         // Native reset may finalize the old attempt. Keep its save guard until it returns.
-        if (switched) {
-            removeAllCheckpoints();
-            m_currentCheckpoint=nullptr; m_activatedCheckpoint=nullptr;
-            setStartPosObject(*s.chosenStart);
-            m_isTestMode=m_startPosObject!=nullptr; s.ownTestFlag=false;
-        }
         nativeReset();
-        // GD resolves the selected start's song and offset during the reset.
-        if (switched) startMusic();
         if (!m_isPlatformer && m_player1) s.bestRun.start=getCurrentPercent();
         s.resetting=false;
         s.mode=next;
@@ -743,7 +736,7 @@ class $modify(VenadixLevelData,GJGameLevel) {
     void storeNewLocalScore(int value,int type) {
         if (!protectedLevel(this)) GJGameLevel::storeNewLocalScore(value,type);
     }
-    void saveNewScore(int value,int type,int a,int b,int c,gd::string data,bool flag) {
+    void saveNewScore(int value,int type,int a,int b,int c,std::string data,bool flag) {
         if (!protectedLevel(this)) GJGameLevel::saveNewScore(value,type,a,b,c,data,flag);
     }
 };
@@ -763,8 +756,17 @@ class $modify(VenadixPhysics,GJBaseGameLayer) {
                     p->togglePracticeMode(true);
             }
             if (s.restart) {
-                if (s.switching && !p->m_isPracticeMode && !p->m_isPlatformer) p->resetLevel();
-                else p->resetLevelFromStart();
+                if (s.switching && s.chosenStart) {
+                    // GD 2.2091 resets at the selected point and seeks its music, including on a backward switch.
+                    auto* start = *s.chosenStart;
+                    p->removeAllCheckpoints();
+                    p->m_activatedCheckpoint = nullptr;
+                    p->m_isTestMode = start != nullptr;
+                    s.ownTestFlag = false;
+                    p->switchToStartPosObject(start);
+                } else {
+                    p->resetLevelFromStart();
+                }
             }
             p->mark();
             p->updateHUD();
@@ -1093,7 +1095,7 @@ public:
         if (popup->setup(replayTab)) {
             popup->autorelease();
             popup->show();
-            cocos::handleTouchPriority(popup);
+
         }
         else delete popup;
     }

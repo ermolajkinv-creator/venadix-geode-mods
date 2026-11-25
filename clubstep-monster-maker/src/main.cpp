@@ -194,7 +194,7 @@ namespace {
                 return 30.f*std::max(std::round(value/30.f),std::ceil(-edge/30.f));
             };
             std::vector<int> ids(d.groupCount+1);
-            gd::unordered_set<int> reserved;
+            std::unordered_set<int> reserved;
             for(int i=1;i<=d.groupCount;++i) {
                 int id=editor->getNextFreeGroupID(reserved);
                 if(id<=0 || id>9999 || reserved.find(id)!=reserved.end()){

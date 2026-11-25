@@ -96,7 +96,7 @@ public:
     static void open(Tool t,std::function<void(bool)> callback) {
         auto* card=new ToolCard;
         if (!card->setup(t,std::move(callback))) { delete card; return; }
-        card->autorelease(); card->show(); cocos::handleTouchPriority(card);
+        card->autorelease(); card->show();
     }
 };
 
@@ -298,7 +298,7 @@ class Hub final : public Popup {
         if (scroll) {
             bar=Scrollbar::create(grid); bar->setPosition({gridX+170.f*gridColumns+3,gridY+gridH/2}); section->addChild(bar);
         }
-        cocos::handleTouchPriority(this);
+
     }
     void showGrid(float y,float height,int columns=2,float x=109) {
         gridY=y; gridH=height; gridColumns=columns; gridX=x; fill();
@@ -439,7 +439,14 @@ class Hub final : public Popup {
         bool available=play && play->isRunning() && !play->m_hasCompletedLevel && !play->m_levelEndAnimationStarted;
         action("Restart Attempt","Начать заново",194,203,158,[this]{pauseAction(false);},false,available);
         action("Toggle Practice","Режим практики",365,203,158,[this]{pauseAction(true);},false,available);
-        action("Open Settings","Настройки игры",194,161,158,[]{MoreOptionsLayer::create()->show();});
+        action("Open Settings","Настройки игры",194,161,158,[]{
+            auto* scene = CCScene::get();
+            auto* settings = OptionsLayer::create();
+            if (scene && settings) {
+                scene->addChild(settings, scene->getHighestChildZ() + 1);
+                settings->showLayer(false);
+            }
+        });
         action("Graphics Settings","Настройки графики",365,161,158,[]{VideoOptionsLayer::create()->show();});
         action("Training","Тренировка",194,119,158,[]{openVenadixTraining(false);});
         action("Replays","Повторы",365,119,158,[]{openVenadixTraining(true);});
@@ -469,7 +476,7 @@ class Hub final : public Popup {
                     if (!written) FLAlertLayer::create("Venadix HUD",written.unwrapErr(),"OK")->show();
                     return;
                 }
-                std::ifstream stream(path,std::ios::binary);
+                std::ifstream stream(path.native(),std::ios::binary);
                 std::array<char,4097> bytes{};
                 stream.read(bytes.data(),bytes.size());
                 auto parsed=hud::decode(std::string(bytes.data(),size_t(stream.gcount())));
@@ -694,7 +701,7 @@ class Hub final : public Popup {
             }
             default: showGrid(11,260); break;
         }
-        cocos::handleTouchPriority(this);
+
     }
     bool initHub() {
         if (!Popup::init(panelWidth,panelHeight,"GJ_square01.png")) return false;

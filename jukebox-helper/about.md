@@ -4,7 +4,7 @@
 
 ## Настройка на Android
 
-1. Установи Jukebox 3.8 или новее и Jukebox Helper в Geode. Требуются Geometry Dash 2.2081 и Geode 5.10.1 или новее. На тот же телефон установи [Termux из F-Droid](https://f-droid.org/packages/com.termux/).
+1. Установи Jukebox 3.9 или новее и Jukebox Helper в Geode. Требуются Geometry Dash 2.2091 и Geode 6.0.0 или новее. На тот же телефон установи [Termux из F-Droid](https://f-droid.org/packages/com.termux/).
 2. На странице уровня открой Jukebox, выбери нужную песню и нажми **+ → Video → Setup**. Мод скопирует команду для этого телефона.
 3. Вставь команду в Termux и нажми Enter. Она устанавливает yt-dlp, FFmpeg, Node.js и локальный конвертер. Дождись сообщения **NONG converter ready** и вернись в игру. Держи сеанс Termux открытым до конца загрузки.
 

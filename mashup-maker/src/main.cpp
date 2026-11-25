@@ -1,3 +1,4 @@
+#include <asp/fs/std.hpp>
 #include "mix.hpp"
 #include "activation.hpp"
 #include "timeline.hpp"
@@ -34,7 +35,7 @@ struct AudioFile {
 using File = std::shared_ptr<AudioFile>;
 
 File tempFile(char const* filename) {
-    auto parent=dirs::getTempDir() / Mod::get()->getID();
+    auto parent=fs::path(dirs::getTempDir().native()) / Mod::get()->getID().c_str();
     std::error_code ec;
     fs::create_directories(parent,ec);
     if (ec) return {};
@@ -101,7 +102,7 @@ struct PendingAudio : CCObject {
         // Successful Add closes the form before returning to this method.
         Ref<CCNode> keepForm = form;
         auto content = songRows.lock();
-        bool isMix = localTab->isVisible() && fileInput->getString()==string::pathToString(audio->path);
+        bool isMix = localTab->isVisible() && fileInput->getString()==asp::fs::Path::fromStdPath(audio->path).string();
         auto rows = [&] {
             mashup::RowIds ids;
             if (content && content->getChildrenCount()) {
@@ -149,7 +150,7 @@ bool fillNewForm(CCNode* node, CCNode* songRows, File file, std::string const& n
     holder->songRows=songRows;
     for (auto child : CCArrayExt<CCNode*>(menu->getChildren())) {
         auto add=typeinfo_cast<CCMenuItemSpriteExtra*>(child);
-        // On a fresh 3.8 form the only native button in this menu submits Add.
+        // On a fresh Add Song form the only native button in this menu submits Add.
         // Its caption can be translated or reskinned.
         if (!add || add->m_pListener!=node || !add->m_pfnSelector) continue;
         holder->originalTarget=add->m_pListener;
@@ -159,7 +160,7 @@ bool fillNewForm(CCNode* node, CCNode* songRows, File file, std::string const& n
     }
     node->setUserObject("mix-file"_spr,holder);
     holder->release();
-    path->setString(string::pathToString(holder->audio->path));
+    path->setString(asp::fs::Path::fromStdPath(holder->audio->path).string());
     title->setString(name);
     artist->setString("Mashup Maker");
     if (!holder->originalAdd)
@@ -220,7 +221,7 @@ class Mixer : public Popup {
     void play(File out) {
         auto engine=FMODAudioEngine::sharedEngine();
         auto system=engine->m_system;
-        auto path=string::pathToString(out->path);
+        auto path=asp::fs::Path::fromStdPath(out->path).string();
         if (!system || system->createSound(path.c_str(),FMOD_CREATESTREAM|FMOD_LOOP_OFF,nullptr,&sound)!=FMOD_OK ||
             system->playSound(sound,engine->m_backgroundMusicChannel,true,&voice)!=FMOD_OK) {
             stop(); message("Could not start audio playback."); return;
@@ -313,7 +314,7 @@ class Mixer : public Popup {
         int i=static_cast<CCNode*>(sender)->getTag();
         auto id=numFromString<int>(tracks[i].id->getString());
         if (!id || id.unwrap()<=0) { message("Enter a downloaded song's numeric ID."); return; }
-        tracks[i].id->defocus(); loadID(i,id.unwrap());
+        tracks[i].id->unfocus(); loadID(i,id.unwrap());
     }
     void onFile(CCObject* sender) {
         if (busy) return;
@@ -330,7 +331,7 @@ class Mixer : public Popup {
             if (!result) { message("Could not open the file picker."); return; }
             if (!result.unwrap()) return;
             auto path=std::move(*result.unwrap());
-            selectTrack(i,fromPath(path),string::pathToString(path.stem()));
+            selectTrack(i,fromPath(path.native()),std::string(path.stem().value_or("")));
         });
     }
     void onVolume(CCObject*) {
@@ -386,7 +387,7 @@ class Mixer : public Popup {
         if (!a || !b) { message("Choose both tracks using File or Load ID."); return; }
         auto out=tempFile(preview ? "preview.wav" : "mashup.wav");
         if (!out) { message("Could not create a temporary audio file."); return; }
-        offset->defocus(); listenFrom->defocus(); levelStart->defocus();
+        offset->unfocus(); listenFrom->unfocus(); levelStart->unfocus();
         auto cancel=std::make_shared<std::atomic_bool>(false);
         cancellation=cancel; busy=true;
         mashup::Mix mix{a->path,b->path,tracks[0].gain->getValue(),tracks[1].gain->getValue(),times->trackB};

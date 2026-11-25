@@ -440,7 +440,7 @@ struct Session : CCObject {
         if(group && !host && !links.empty() && links.begin()->second.peer){
             room::Packet goodbye;
             goodbye.author=doc.author;goodbye.ackFor=links.begin()->second.peer;
-            web::WebRequest req;req.timeout(5s).header("Content-Type","application/octet-stream").body(room::seal(goodbye,lobbyKey));
+            web::WebRequest req;req.timeout(asp::Duration::fromSecs(5)).header("Content-Type","application/octet-stream").body(room::seal(goodbye,lobbyKey));
             leaveTask.spawn(req.post(lobbyUrl),[](web::WebResponse){});
         }
         stop("Left the room. Save your local level as usual.");
@@ -459,13 +459,13 @@ struct Session : CCObject {
         room::Packet full;
         full.author=doc.author;full.ackFor=guest;
         auto body=room::seal(full,room::derive(key,"h-key"));
-        web::WebRequest req;req.timeout(5s).header("Content-Type","application/octet-stream").body(std::move(body));
+        web::WebRequest req;req.timeout(asp::Duration::fromSecs(5)).header("Content-Type","application/octet-stream").body(std::move(body));
         fullTask.spawn(req.post(relay+room::route(key,true)),[](web::WebResponse){});
     }
 
     void rendezvous(Clock::time_point now) {
         if(lobbyTask.isPending() || now<nextLobby)return;
-        web::WebRequest req;req.timeout(12s).header("Cache-Control","no-store");
+        web::WebRequest req;req.timeout(asp::Duration::fromSecs(12)).header("Cache-Control","no-store");
         if(host){
             lobbyTask.spawn(req.get(lobbyUrl),[this](web::WebResponse res){
                 auto now=Clock::now();nextLobby=res.ok()?now:now+350ms;
@@ -516,7 +516,7 @@ struct Session : CCObject {
 
     bool exchange(Link& link,room::Presence presence,std::map<uint64_t,room::Presence> const& members,Clock::time_point now) {
         if(!link.readTask.isPending() && !link.inbox && now>=link.nextRead){
-            web::WebRequest req;req.timeout(32s).header("Cache-Control","no-store");
+            web::WebRequest req;req.timeout(asp::Duration::fromSecs(32)).header("Cache-Control","no-store");
             link.readTask.spawn(req.get(link.readUrl),[this,&link](web::WebResponse res){
                 link.nextRead=Clock::now()+(res.ok()?0s:2s);
                 if(res.ok()){
@@ -534,7 +534,7 @@ struct Session : CCObject {
         if(data.empty()){stop("Sync stopped: the shared level exceeds the room limit.");return false;}
         link.sentRevision=doc.revision;link.sentAck=link.received;link.sentPeer=link.peer;
         link.sentPresence=presence;link.sentMembers=members;link.lastSend=now;
-        web::WebRequest req;req.timeout(32s).header("Content-Type","application/octet-stream").body(std::move(data));
+        web::WebRequest req;req.timeout(asp::Duration::fromSecs(32)).header("Content-Type","application/octet-stream").body(std::move(data));
         link.sendTask.spawn(req.post(link.sendUrl),[&link](web::WebResponse res){
             link.nextSend=res.ok()?link.lastSend+100ms:Clock::now()+2s;
             if(!res.ok())link.lastSend={};

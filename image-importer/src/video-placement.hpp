@@ -40,7 +40,7 @@ public:
         if (native.width <= 0 || native.height <= 0) return "Invalid decoration size.";
         auto center = fileCenter(editor.data());
         if (!center) return "Could not locate the editor camera.";
-        gd::unordered_set<int> reserved;
+        std::unordered_set<int> reserved;
         size_t n = clip.frames.size();
         for (size_t i = 0; i < 2*n+1+size_t(follow); ++i) {
             int id = editor->getNextFreeGroupID(reserved);

@@ -26,7 +26,7 @@
 
 В версии 1.20.2 исправлен вылет при нажатии **Decor** на Android. Генератор берёт выделенные объекты из текущего уровня и пропускает устаревшие записи.
 
-Мод для редактора Geometry Dash 2.2081 с Geode 5.0.0.
+Мод для редактора Geometry Dash 2.2091 с Geode 6.0.0.
 
 1. Помести файл `.geode` в папку `geode/mods` и перезапусти игру.
 2. Открой редактор и выдели блоки, слоупы, шипы, зубчатые гряды, орбы, пилы или порталы.
@@ -84,7 +84,7 @@
 
 ## Сборка
 
-Потребуются CMake 3.25+, компилятор с поддержкой C++23, [Geode CLI](https://github.com/geode-sdk/cli/releases) и [Geode SDK v5.0.0](https://github.com/geode-sdk/geode/tree/v5.0.0). Укажи путь к SDK в переменной `GEODE_SDK` и установи бинарники загрузчика командой `geode sdk install-binaries`.
+Потребуются CMake 3.25+, компилятор с поддержкой C++23, [Geode CLI](https://github.com/geode-sdk/cli/releases) и [Geode SDK v6.0.0](https://github.com/geode-sdk/geode/tree/v6.0.0). Укажи путь к SDK в переменной `GEODE_SDK` и установи бинарники загрузчика командой `geode sdk install-binaries`.
 
 Укажи также `GEODE_BINDINGS_REPO_PATH` на репозиторий [geode-sdk/bindings](https://github.com/geode-sdk/bindings) с коммитом `d69991ef026b8da983ef008bd6147fa3eeff2bd1`.
 
@@ -93,4 +93,4 @@ cmake -S . -B build -DSKIP_BUILDING_CODEGEN=OFF
 cmake --build build --config Release
 ```
 
-Для Android ARM64 добавь к первой команде `-DCMAKE_TOOLCHAIN_FILE=<NDK>/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-23`. Для Windows используй x64. На macOS с Xcode можно собрать iOS-пакет командой `geode build -p ios`.
+Для Android ARM64 добавь к первой команде `-DCMAKE_TOOLCHAIN_FILE=<NDK>/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_STL=c++_shared -DANDROID_PLATFORM=android-23`. Для Windows используй x64.

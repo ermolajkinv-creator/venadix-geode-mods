@@ -125,7 +125,7 @@ class VideoPopup final : public Popup {
             choose->setEnabled(true);
             if (!result) { FLAlertLayer::create("File picker",result.unwrapErr(),"OK")->show(); return; }
             if (!result.unwrap()) return;
-            path=std::move(*result.unwrap()); reload();
+            path=result.unwrap()->native(); reload();
         });
     }
     void onInsert(CCObject*) {

@@ -2709,7 +2709,7 @@ namespace {
         std::set<int> existingPulses;
         std::set<std::pair<int,int>> alphaSteps;
         std::multimap<PositionKey,Membership> savedLamps;
-        gd::unordered_set<int> reserved;
+        std::unordered_set<int> reserved;
         std::map<ZoneKey,Zone>::iterator nextZone;
         bool fullGroups=false;
 

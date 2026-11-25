@@ -294,7 +294,7 @@ struct Plan {
             if(s.addOutline)if(auto* old=outlined.find(s,rim,s.mask,legacyOutlineOrder))replaced.insert(old);
         }
         outlineOnly=std::none_of(sources.begin(),sources.end(),[](Source const& s){return s.paint;});
-        gd::unordered_set<int> reserved;
+        std::unordered_set<int> reserved;
         auto group=[&] {
             int id=ed->getNextFreeGroupID(reserved);
             return id>0 && id<=9999 && reserved.insert(id).second?id:0;
