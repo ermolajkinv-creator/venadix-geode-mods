@@ -73,6 +73,10 @@ jobs:
           sudo apt-get install -y libfreetype-dev libharfbuzz-dev
           g++ -std=c++23 -O2 winter-type/tests/render.cpp winter-type/src/render.cpp image-importer/src/image.cpp $(pkg-config --cflags --libs freetype2 harfbuzz) -o "$RUNNER_TEMP/winter-type-test"
           "$RUNNER_TEMP/winter-type-test" winter-type/resources/RussoOne.ttf
+      - name: Test exposed edges on decorated arches
+        run: |
+          g++ -std=c++23 -O2 auto-decorator/tests/contour.cpp -o "$RUNNER_TEMP/contour-test"
+          "$RUNNER_TEMP/contour-test"
       - name: Test large Auto Decorator batches
         run: |
           g++ -std=c++23 -O2 auto-decorator/tests/batches.cpp -o "$RUNNER_TEMP/deco-batch-test"

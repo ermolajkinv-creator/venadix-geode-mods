@@ -30,7 +30,7 @@ namespace {
 
     const std::array packages{
         Package{"editortools.auto-decorator", "Winter Auto Decorator", "29 styles, gradients and offline decor prompts",
-                {1,30,0}, {6,0,0}, "ddd4e13de30fc857fa877904d8d37e49a38974da5820d255737655a2759eb757",
+                {1,30,1}, {6,0,0}, "67accfc4fc7e29e94eb903cecc2a022cd90437804118374be1a24e088bc4cb67",
                 false, {151, 240, 104}},
         Package{"venadix.collab-rooms", "Winter Collab Rooms", "Share objects, backgrounds and colours with eight editors",
                 {1,7,1}, {6,0,0}, "194b6e59ec6c08a07f55d5c50587820b5d2900ced1461f737b1ba28ea28b2982",

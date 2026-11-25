@@ -2068,6 +2068,10 @@ namespace {
                     auto key=positionKey(brush.source,brush.source->getPosition()+offset);
                     auto grouped=pose;
                     grouped.groupKey=brush.groupKey;
+                    if (brush.retireOnly) {
+                        brush.pieces.retire(order,key,grouped,color);
+                        continue;
+                    }
                     if (!brush.pieces.claim(order,key,grouped)) continue;
                     appendDecoration(brush.out,brush.source,slopePanelID,brush.saved+offset,1.f,order,color,
                                      CCSize{pose.sx,pose.sy},pose.angle,pose.flipX,false,brush.groupList);
@@ -2473,7 +2477,7 @@ namespace {
             accent=hsv(mix(r.to,{255,255,255},.65f));
             edge=hsv(mix(r.from,{8,14,28},.46f));
         }
-        void draw(LandscapeCanvas& c) const {
+        void draw(LandscapeCanvas& c, classic::Edges const& perimeter) const {
             auto const& r=recipe;
             int n=r.gradient?int(bands.size()):1;
             // Sample in level coordinates so adjoining selected pieces share one gradient.
@@ -2507,8 +2511,29 @@ namespace {
                     c.poly({{cx-.07f,y},{cx,y-.14f},{cx,y+.18f}},accent,3);
                 }
             }
-            c.stroke(0,.96f,1,.96f,.022f,accent,4);
-            if(r.glow!=0) c.wash(0,.76f,1,.99f,bands.back(),1,true);
+            // Older levels have this cap across the entire bounding box, even on slopes.
+            // Recreate its exact pose for migration and keep any still-visible pieces.
+            auto cap=[&](float left,float right) {
+                c.stroke(left,.96f,right,.96f,.022f,accent,4);
+                if (r.glow!=0 || c.brush.retireOnly) c.wash(left,.76f,right,.99f,bands.back(),1,true);
+            };
+            if (c.brush.pieces.hasSavedLights) {
+                c.brush.retireOnly=true;
+                cap(0.f,1.f);
+                c.brush.retireOnly=false;
+            }
+            // Other sides, including inclined edges, get their rim from luminousEdges.
+            // A point at the top of a triangle is not a horizontal top face.
+            auto top=c.bottom+c.height;
+            for (size_t i=0;i<c.outline.size();++i) {
+                auto a=c.outline[i],b=c.outline[(i+1)%c.outline.size()];
+                if (std::abs(top-a.y)>.001f || std::abs(top-b.y)>.001f) continue;
+                float left=std::min(a.x,b.x),width=std::abs(b.x-a.x);
+                for (auto span:perimeter.exposed(origin.x+left,origin.y+top,1,0,0,-1,width,
+                        c.brush.source->m_editorLayer,c.brush.source->m_editorLayer2)) {
+                    cap(float((left-c.left+span.from)/c.width),float((left-c.left+span.to)/c.width));
+                }
+            }
         }
     };
 
@@ -2532,7 +2557,7 @@ namespace {
             y0=std::min(y0,p.y); y1=std::max(y1,p.y);
         }
         LandscapeCanvas whole{brush,triangle,light.halo,light.strip,outline,x0,y0,x1-x0,y1-y0};
-        if(t.style==Style::PolarGradient) { gradient.draw(whole); return; }
+        if(t.style==Style::PolarGradient) { gradient.draw(whole,perimeter); return; }
         if (t.studio()) {
             whole.box(0,0,1,1,t.face,0);
             if (t.style == Style::NightDesk) {
@@ -2952,6 +2977,16 @@ namespace {
                 else if(rail) appendRail(pass,g,existingPanel);
                 else if(!theme.zodiac() || !spike || strong) luminousEdges(pass,g,ramp,spike,perimeter,lightSprites,strong);
             };
+            if (facets.hasSavedLights && theme.style==Style::PolarGradient &&
+                !rail && !spike && trim.kind==TrimKind::None) {
+                // A tile decorated on its own may have all four old rims. Claiming the
+                // current outline below preserves the ones that still face open space.
+                auto old=brush;
+                old.retireOnly=true;
+                classic::Edges isolated;
+                luminousEdges(old,g,ramp,false,isolated,lightSprites,true);
+                luminousEdges(old,g,ramp,false,isolated,lightSprites,false);
+            }
             if(facets.hasSavedLights && !heavyGlow) {
                 auto old=brush;
                 old.retireOnly=true;
@@ -3013,7 +3048,8 @@ namespace {
             if (theme.realistic() || theme.zodiac() || theme.studio()) {
                 if (onDecorationLayer && object->m_zOrder>=frameOrder && object->m_zOrder<=frameOrder+7 &&
                     (object->m_objectID==panelID || object->m_objectID==circleID || object->m_objectID==slopePanelID || object->m_objectID==haloID || object->m_objectID==glowID || (theme.zodiac() && object->m_objectID==1292)))
-                    facets.index(object,Membership(object).signature());
+                    facets.index(object,Membership(object).signature(),theme.style==Style::PolarGradient &&
+                        (object->m_zOrder==frameOrder+1 || object->m_zOrder==frameOrder+4));
                 return;
             }
             if (onDecorationLayer && object->m_objectID == slopePanelID &&
@@ -3062,11 +3098,15 @@ namespace {
                 if (!slope && !isThinRail(geometry)) {
                     if (auto cell = structureCell(block)) structureSelection.add(*cell);
                 }
+                std::vector<classic::TerrainOutline::Side> footprint;
                 for (auto const& edge : classicOutline(geometry, slope)) {
                     auto const p = block->getPosition() + edge.start;
-                    perimeter.add(p.x, p.y, edge.along.x, edge.along.y, edge.inward.x, edge.inward.y,
-                                     edge.length, block->m_editorLayer, block->m_editorLayer2);
+                    if (theme.style==Style::PolarGradient)
+                        footprint.push_back({p.x,p.y,edge.inward.x,edge.inward.y});
+                    else perimeter.add(p.x, p.y, edge.along.x, edge.along.y, edge.inward.x, edge.inward.y,
+                                       edge.length, block->m_editorLayer, block->m_editorLayer2);
                 }
+                if (!footprint.empty()) perimeter.terrain.add(std::move(footprint));
             }
             if (!classic && slope) {
                 auto const ramp = Slope::from(block);
@@ -3282,6 +3322,7 @@ namespace {
             } else {
                 auto message = fallback ? fmt::format("Added {} details using Classic default",placed)
                                         : fmt::format("Added {} decorations",placed);
+                if (!placed) message=fmt::format("Removed {} old decorations",replaced->count());
                 if(fullGroups)message+=" (some sources already use 10 groups)";
                 Notification::create(message,NotificationIcon::Success)->show();
             }

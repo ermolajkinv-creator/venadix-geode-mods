@@ -1,5 +1,6 @@
 #pragma once
 
+#include "terrain-outline.hpp"
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -8,10 +9,6 @@
 #include <vector>
 
 namespace classic {
-    struct Span {
-        double from, to;
-    };
-
     // Opposing faces share a line key and use opposite directions on that line.
     class Edges {
         using Key = std::tuple<int, long long, int, int>;
@@ -39,6 +36,8 @@ namespace classic {
         }
 
     public:
+        TerrainOutline terrain;
+
         void add(double x, double y, double tx, double ty, double nx, double ny,
                  double length, int layer, int layer2) {
             auto [key, a, b] = project(x, y, tx, ty, nx, ny, length, layer, layer2, false);
@@ -46,6 +45,7 @@ namespace classic {
         }
 
         void merge() {
+            terrain.prepare();
             for (auto& [key, spans] : intervals) {
                 std::sort(spans.begin(), spans.end(), [](Span a, Span b) { return a.from < b.from; });
                 std::size_t used = 0;
@@ -60,6 +60,7 @@ namespace classic {
 
         std::vector<Span> exposed(double x, double y, double tx, double ty, double nx, double ny,
                                   double length, int layer, int layer2) const {
+            if (!terrain.empty()) return terrain.exposed(x,y,tx,ty,nx,ny,length);
             auto [key, a, b] = project(x, y, tx, ty, nx, ny, length, layer, layer2, true);
             auto found = intervals.find(key);
             if (found == intervals.end()) return {{0., length}};
