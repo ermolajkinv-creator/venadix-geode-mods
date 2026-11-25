@@ -66,7 +66,7 @@ int main() {
     assert(!generate(orb, {{NAN, 0, 1}}, Mode::Keyframes, 0, 1, 2, 1, {}, 3).count);
     for (bool follow : {false, true})
         for (double distance : {-3., 4.}) {
-            auto r = parse(winterlift::generate(30, 100, 60, distance, 2, follow, 3, 12));
+            auto r = parse(winterlift::generate(30, 100, 60, {{0, distance, 2}}, follow, 3, 12, {}).records);
             assert(r.size() == 2);
             auto cap = r[0], move = r[1];
             assert(cap.at(1) == 1 && cap.at(135) == 1 && cap.at(495) == 1 && cap.at(496) == 1);
@@ -74,5 +74,49 @@ int main() {
             assert(move.at(3) > cap.at(3) && move.at(2) == cap.at(2) && move.at(30) == 13);
             assert(move.at(29) == distance * 30 && move.at(10) == 2 && move.at(58) == follow);
         }
-    assert(winterlift::generate(0, 0, 30, 2, 0, false, 0, 1).empty());
+    assert(!winterlift::generate(0, 0, 30, {{0, 2, 0}}, false, 0, 1, {}).count);
+    namespace motion = wintertools::motion;
+    std::vector<Step> edited{{1, 1, .5}, {2, 2, 1}, {0, 0, 2}};
+    motion::moveKey(edited, 0, {-3, 4});
+    assert(edited[0].dx == -3 && edited[0].dy == 4 && edited[1].dx == 6 && edited[1].dy == -1);
+    motion::moveKey(edited, 1, {400, -700});
+    assert(motion::endpoint(edited, 2).x == 97 && motion::endpoint(edited, 2).y == -96);
+    auto last = motion::endpoint(edited, 3);
+    assert(last.x == 3 && last.y == 3 && motion::eraseKey(edited, 1));
+    assert(edited[1].dx == 6 && edited[1].dy == -1 && edited[1].seconds == 2);
+    std::vector<Step> wide{{100, 0, 1}, {100, 0, 1}};
+    assert(!motion::eraseKey(wide, 0) && wide.size() == 2);
+    assert(!motion::valid({0, 0, .05}, .1) && motion::valid({0, 0, .05}, .05));
+    for (double time : {0., .125, .5, .7, .85, 1.4, 2.85, 900.}) {
+        auto p = motion::sample(steps, time, true);
+        auto q = player.position(20 + time, ease).value();
+        assert(std::abs((q.x - 500) / 30 - p.x) < .000001 && std::abs((q.y - 200) / 30 - p.y) < .000001);
+    }
+    assert(motion::sample({{.055, 0, 1}}, 2, false).x == .055);
+    assert(motion::sample({{.055, 0, 1}}, 2, true).x == 2. / 30);
+    std::vector<int> groups{21, 22, 23};
+    for (bool classic : {false, true}) {
+        auto lift = winterlift::generate(30, 100, 60, steps, classic, 3, 12, groups);
+        auto rec = parse(lift.records);
+        assert(lift.count == rec.size() && rec.size() == 7);
+        assert(rec[0].at(57) == 12 && rec[1].at(11) == 1 && rec[1].at(51) == groups.front());
+        assert(rec[1].at(3) > rec[0].at(3) && rec[1].at(128) == rec[0].at(128));
+        for (size_t i = 0; i < steps.size(); ++i) {
+            auto move = rec[2 + i * 2];
+            assert(move.at(1) == 901 && move.at(57) == groups[i] && move.at(62) == 1);
+            assert(move.at(51) == 12 && move.at(30) == 13 && move.at(58) == 0);
+            assert(move.at(28) == 30 * steps[i].dx && move.at(29) == 30 * steps[i].dy &&
+                   move.at(10) == steps[i].seconds);
+            if (i + 1 < steps.size()) {
+                auto spawn = rec[3 + i * 2];
+                assert(spawn.at(1) == 1268 && spawn.at(62) == 1 && spawn.at(57) == groups[i]);
+                assert(spawn.at(51) == groups[i + 1] && spawn.at(63) == steps[i].seconds);
+            }
+        }
+    }
+    auto vertical =
+        parse(winterlift::generate(0, 0, 30, {{0, 2, 1}, {0, -3, 2}}, true, 0, 1, {2, 3}).records);
+    assert(vertical[2].at(58) == 1 && vertical[4].at(58) == 1);
+    assert(!winterlift::generate(0, 0, 30, steps, false, 0, 1, {}).count);
+    assert(!winterlift::generate(0, 0, 30, {{0, 0, 1}}, true, 0, 1, {}).count);
 }

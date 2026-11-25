@@ -61,10 +61,10 @@ namespace {
                 {1,1,1}, {6,0,0}, "acc287fbddb02bb84cb9bce1be6dfc1eee61eefc3fd6d6bb1b8b91b984e7f3ad", true, {120,220,255}},
         Package{"venadix.winter-rainbow", "WinterRainbow", "Rainbow and custom gradients with native Area Tint triggers",
                 {1,0,1}, {6,0,0}, "d45b00ee6b64f1b75227c515609ff04fb2da3961b49480bc43c857a081f3cfdf", true, {104,201,254}},
-        Package{"venadix.winter-dash-orb", "WinterDashOrb", "Ride a dash orb along its Keyframe or Move path",
-                {1,1,0}, {6,0,0}, "0559e7cf2c529818ec18427b500044d571568aca6b70871cba72d500896fc063", true, {132,223,218}},
-        Package{"venadix.winter-move-player", "WinterMovePlayer", "Touch-activated lifts with smooth native Moves",
-                {1,0,0}, {6,0,0}, "a5e0ec93e4eecc008fddf74e1f3e95b7ed8cd638131e1b1fb95dd01034014b5c", true, {132,223,218}}
+        Package{"venadix.winter-dash-orb", "WinterDashOrb", "Draw and preview the player's dash route",
+                {1,2,0}, {6,0,0}, "f537bc83c36947f8981aa00b45d07c3b4fc413a16cf6071ca70af6ef70eeff60", true, {132,223,218}},
+        Package{"venadix.winter-move-player", "WinterMovePlayer", "Draw and preview a multi-key player lift",
+                {1,1,0}, {6,0,0}, "a14bb9569d0155f9a7aa26ec6715310f782f7bd8b66b4cc5adf3fd1f7a782a0b", true, {132,223,218}}
     };
     constexpr size_t count = packages.size();
     constexpr size_t rows = count;

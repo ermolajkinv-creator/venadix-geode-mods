@@ -1,4 +1,5 @@
 #pragma once
+#include "../../editor-layout/motion-route.hpp"
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
@@ -7,12 +8,8 @@
 #include <vector>
 
 namespace winterdash {
-struct Point {
-    double x, y;
-};
-struct Step {
-    double dx, dy, seconds;
-}; // relative blocks, seconds to reach the point
+using wintertools::motion::Point;
+using wintertools::motion::Step;
 enum class Mode { Keyframes, Moves };
 struct Path {
     std::string records;
@@ -21,13 +18,13 @@ struct Path {
 
 inline Path generate(Point orb, std::vector<Step> const& steps, Mode mode, int layer, int target, int start,
                      int animation, std::vector<int> const& moveGroups, int launchGroup) {
-    if (steps.empty() || steps.size() > 32 || !std::isfinite(orb.x) || !std::isfinite(orb.y) || target <= 0 ||
-        start <= 0 || target == start || launchGroup <= 0 || launchGroup == start || launchGroup == target ||
+    if (steps.empty() || steps.size() > wintertools::motion::maxKeys || !std::isfinite(orb.x) ||
+        !std::isfinite(orb.y) || target <= 0 || start <= 0 || target == start || launchGroup <= 0 ||
+        launchGroup == start || launchGroup == target ||
         (mode == Mode::Moves && moveGroups.size() != steps.size()))
         return {};
     for (auto s : steps)
-        if (!std::isfinite(s.dx) || !std::isfinite(s.dy) || !std::isfinite(s.seconds) ||
-            std::abs(s.dx) > 100 || std::abs(s.dy) > 100 || s.seconds < .05 || s.seconds > 60)
+        if (!wintertools::motion::valid(s, .05))
             return {};
     std::ostringstream out;
     out.imbue(std::locale::classic());

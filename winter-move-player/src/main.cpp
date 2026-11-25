@@ -1,27 +1,11 @@
-#include "../../editor-layout/movement-popup.hpp"
+#include "../../editor-layout/route-popup.hpp"
 #include "lift.hpp"
 #include <Geode/modify/EditorUI.hpp>
 
 using namespace geode::prelude;
 namespace winterlift {
-class LiftPopup final : public wintertools::MovementPopup {
-    TextInput *height, *duration;
-    ButtonSprite* direction;
-    bool up = true;
-    void flip(CCObject*) {
-        up = !up;
-        direction->setString(up ? "Up" : "Down");
-    }
-    void apply(CCObject*) {
-        auto h = number(height), t = number(duration);
-        if (!h || *h < .04 || *h > 100) {
-            message("Height must be 0.04 to 100 blocks.");
-            return;
-        }
-        if (!t || *t < .1 || *t > 60) {
-            message("Use 0.1 to 60 seconds.");
-            return;
-        }
+class LiftPopup final : public wintertools::RouteEditor {
+    void insert() override {
         auto ed = editor.lock();
         venadix::selection_edit::EditBatch batch(ed.data());
         if (auto error = batch.prepare(picked.data()); !error.empty()) {
@@ -44,31 +28,34 @@ class LiftPopup final : public wintertools::MovementPopup {
             message("No free group for this object.");
             return;
         }
-        auto lift = generate(x + batch.fileShift.x, top + batch.fileShift.y, width, up ? *h : -*h, *t,
-                             !ed->m_levelSettings->m_platformerMode, batch.layer, group);
-        if (lift.empty()) {
-            message("Could not read this object's bounds.");
+        std::vector<int> legs;
+        if (steps.size() > 1) {
+            for (size_t i = 0; i < steps.size(); ++i) {
+                int id = batch.freeGroup();
+                if (!id) {
+                    message("No free group for all lift keys.");
+                    return;
+                }
+                legs.push_back(id);
+            }
+        }
+        auto lift = generate(x + batch.fileShift.x, top + batch.fileShift.y, width, steps,
+                             !ed->m_levelSettings->m_platformerMode, batch.layer, group, legs);
+        if (!lift.count) {
+            message("Move at least one key by one level unit.");
             return;
         }
-        complete(batch.commit(lift, 2), "Player lift added");
+        complete(batch.commit(lift.records, lift.count), "Player lift added");
     }
 
   public:
     static void open(LevelEditorLayer* ed, GameObject* selected) {
         auto p = new LiftPopup;
-        if (!p->init(290, 164, "GJ_square05.png")) {
+        if (!p->initRoute(ed, selected, false)) {
             delete p;
             return;
         }
         p->autorelease();
-        p->editor = ed;
-        p->picked->addObject(selected);
-        p->setTitle("WinterMovePlayer");
-        p->height = p->input("Height (blocks)", "3", 92, 95);
-        p->duration = p->input("Seconds", "1.5", 198, 95);
-        p->direction = p->button("Up", 75, 145, 63, menu_selector(LiftPopup::flip));
-        p->status = p->label("Step onto the top to start the lift.", 145, 39, .35f);
-        p->button("Apply", 95, 145, 17, menu_selector(LiftPopup::apply));
         p->show();
     }
 };
