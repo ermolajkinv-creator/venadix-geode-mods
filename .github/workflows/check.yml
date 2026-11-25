@@ -37,6 +37,8 @@ jobs:
         run: |
           g++ -std=c++23 -O2 winter-beat/tests/take.cpp -o "$RUNNER_TEMP/beat-test"
           "$RUNNER_TEMP/beat-test"
+          g++ -std=c++23 -O2 winter-beat/tests/studio.cpp -o "$RUNNER_TEMP/studio-test"
+          "$RUNNER_TEMP/studio-test"
       - name: Test mashup audio rendering
         run: |
           g++ -std=c++23 -O1 mashup-maker/tests/render.cpp mashup-maker/src/codec.cpp -o "$RUNNER_TEMP/mashup-test"

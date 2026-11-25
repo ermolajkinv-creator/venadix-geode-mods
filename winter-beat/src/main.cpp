@@ -1,5 +1,5 @@
 #include "insert.hpp"
-#include "song.hpp"
+#include "studio-popup.hpp"
 #include "../../editor-layout/editor-menu.hpp"
 #include <Geode/modify/EditorUI.hpp>
 #include <Geode/ui/ColorPickPopup.hpp>
@@ -16,7 +16,7 @@ class BeatPopup final : public Popup {
     Song song;
     Take take, recording;
     double fromSelection = 0, offset = 0;
-    bool fromBeginning = false;
+    bool fromBeginning = false, arrangeWave = false;
     ccColor3B color{120, 220, 255};
     CCLabelBMFont *status = nullptr, *clock = nullptr, *padLabel = nullptr;
     CCMenuItemSpriteExtra *recordBtn = nullptr, *previewBtn = nullptr, *insertBtn = nullptr, *originBtn = nullptr,
@@ -138,6 +138,13 @@ class BeatPopup final : public Popup {
         else if (!take.taps.empty())
             start(false);
     }
+    void onWave(CCObject*) {
+        if (mode != Mode::Idle || take.taps.empty()) {
+            message("Record and stop a take first.");
+            return;
+        }
+        studio::Canvas::open(studio::Tool::Wave, editor.data(), targets.data(), take, color);
+    }
     void onBackTap(CCObject*) {
         if (mode == Mode::Preview)
             return;
@@ -170,6 +177,10 @@ class BeatPopup final : public Popup {
     void onInsert(CCObject*) {
         if (mode != Mode::Idle || take.taps.empty())
             return;
+        if (arrangeWave) {
+            studio::Canvas::open(studio::Tool::Wave, editor.data(), targets.data(), take, color);
+            return;
+        }
         if (auto err = insert(editor.data(), targets.data(), take, color, offset); !err.empty()) {
             message(err);
             return;
@@ -277,7 +288,9 @@ class BeatPopup final : public Popup {
         if (!targets->count())
             return false;
         fromSelection = std::isfinite(earliest) ? std::max(0., earliest) : 0.;
-        setTitle("WinterBeat");
+        setTitle(arrangeWave ? "WinterWave" : "WinterBeat");
+        if (!arrangeWave)
+            button("Wave", 53, 286, 229, menu_selector(BeatPopup::onWave));
         originBtn = button("From selection", 130, 73, 199, menu_selector(BeatPopup::onOrigin), &originText);
         colorBtn = button("Colour", 74, 181, 199, menu_selector(BeatPopup::onColor));
         swatch = surface({color.r, color.g, color.b, 255}, {218, 193, 13, 13});
@@ -295,7 +308,7 @@ class BeatPopup final : public Popup {
         status = label("", 164, 44, .33f);
         recordBtn = button("Record", 105, 64, 21, menu_selector(BeatPopup::onRecord), &recordText);
         previewBtn = button("Preview", 105, 164, 21, menu_selector(BeatPopup::onPreview), &previewText);
-        insertBtn = button("Insert", 105, 264, 21, menu_selector(BeatPopup::onInsert));
+        insertBtn = button(arrangeWave ? "Arrange" : "Insert", 105, 264, 21, menu_selector(BeatPopup::onInsert));
         controls();
         showTime(audioStart(fromSelection, offset).value_or(0));
         message(fmt::format("{} selected. Record along to the level song.", targets->count()));
@@ -303,8 +316,9 @@ class BeatPopup final : public Popup {
     }
 
 public:
-    static void open(LevelEditorLayer* ed, CCArray* selected) {
+    static void open(LevelEditorLayer* ed, CCArray* selected, bool wave = false) {
         auto p = new BeatPopup;
+        p->arrangeWave = wave;
         if (!p->setup(ed, selected)) {
             delete p;
             Notification::create("Select visible level objects to pulse.", NotificationIcon::Info)->show();
@@ -315,6 +329,13 @@ public:
     }
 };
 } // namespace winterbeat
+void winterbeat::studio::openRecorder(LevelEditorLayer* ed, CCArray* sel, bool wave) {
+    if (ed->m_levelSettings->m_platformerMode) {
+        Notification::create("Beat placement uses the classic timeline.", NotificationIcon::Info)->show();
+        return;
+    }
+    winterbeat::BeatPopup::open(ed, sel, wave);
+}
 class $modify(WinterBeatEditor, EditorUI) {
     bool init(LevelEditorLayer* ed) {
         if (!EditorUI::init(ed))
@@ -326,12 +347,35 @@ class $modify(WinterBeatEditor, EditorUI) {
         b->setScale(.82f);
         menu->addChild(b);
         venadix::editor_menu::add(this, menu);
+        auto studio = CCMenu::create();
+        studio->setID("studio-menu"_spr);
+        auto entry = CCMenuItemSpriteExtra::create(ButtonSprite::create("Studio", .48f), this,
+                                                   menu_selector(WinterBeatEditor::openStudio));
+        entry->setScale(.82f);
+        studio->addChild(entry);
+        venadix::editor_menu::add(this, studio);
         return true;
     }
     void showUI(bool show) {
         EditorUI::showUI(show);
+        if (auto n = getChildByID("studio-menu"_spr))
+            n->setVisible(show);
         if (auto n = getChildByID("beat-menu"_spr))
             n->setVisible(show);
+    }
+    void openStudio(CCObject*) {
+        auto ed = m_editorLayer;
+        if (!ed || !ed->m_levelSettings || !ed->m_drawGridLayer || m_isPlayingMusic || m_isPaused ||
+            ed->m_playbackMode != PlaybackMode::Not) {
+            Notification::create("Stop playback first.", NotificationIcon::Info)->show();
+            return;
+        }
+        auto sel = getSelectedObjects();
+        if (!sel || !sel->count()) {
+            Notification::create("Select the objects first.", NotificationIcon::Info)->show();
+            return;
+        }
+        winterbeat::studio::StudioMenu::open(ed, sel);
     }
     void openBeat(CCObject*) {
         auto ed = m_editorLayer;

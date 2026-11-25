@@ -5,7 +5,7 @@ namespace hub {
 struct HelpText { char const* en; char const* ru; };
 inline constexpr auto helpText=[] {
     std::array<HelpText,total> text{};
-    text[noclip]={"Pass through hazards during a run.","Позволяет проходить сквозь препятствия."};
+    text[noclip]={"Pass through hazards in a level or editor playtest.","Позволяет проходить сквозь препятствия в уровне и при тесте в редакторе."};
     text[safe]={"Keep an assisted attempt out of saved progress, even if the assist is switched off before the finish.","Не засчитывает попытку с помощью, даже если выключить помощь до финиша."};
     text[boxes]={"Draw collision shapes during play.","Показывает хитбоксы во время игры."};
     text[deathBoxes]={"Show collision shapes when the player dies.","Показывает хитбоксы в момент смерти."};

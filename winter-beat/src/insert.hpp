@@ -17,10 +17,7 @@ inline bool inGroup(GameObject* obj, int group) {
 struct Membership {
     int group;
     Ref<CCArray> targets;
-    void change(LevelEditorLayer* ed, bool add) const {
-        std::unordered_set<GameObject*> live;
-        for (auto o : CCArrayExt<GameObject*>(ed->getAllObjects()))
-            live.insert(o);
+    void change(LevelEditorLayer* ed, bool add, std::unordered_set<GameObject*> const& live) const {
         for (auto o : CCArrayExt<GameObject*>(targets.data())) {
             if (!live.contains(o) || inGroup(o, group) == add)
                 continue;
@@ -33,11 +30,21 @@ struct Membership {
         }
     }
 };
+struct GroupChanges {
+    std::vector<Membership> assignments;
+    void change(LevelEditorLayer* ed, bool add) const {
+        std::unordered_set<GameObject*> live;
+        for (auto o : CCArrayExt<GameObject*>(ed->getAllObjects()))
+            live.insert(o);
+        for (auto const& item : assignments)
+            item.change(ed, add, live);
+    }
+};
 // The native undo stack may move an entry or make a new one for redo.
 class BeatJournal final : public CCObject {
     struct Entry {
         WeakRef<UndoObject> command;
-        std::shared_ptr<Membership> edit;
+        std::shared_ptr<GroupChanges> edit;
     };
     std::vector<Entry> entries;
 
@@ -52,11 +59,11 @@ public:
         }
         return journal;
     }
-    void attach(UndoObject* command, std::shared_ptr<Membership> edit) {
+    void attach(UndoObject* command, std::shared_ptr<GroupChanges> edit) {
         std::erase_if(entries, [](auto& entry) { return !entry.command.lock(); });
         entries.push_back({command, std::move(edit)});
     }
-    std::shared_ptr<Membership> take(UndoObject* command) {
+    std::shared_ptr<GroupChanges> take(UndoObject* command) {
         for (auto it = entries.begin(); it != entries.end();) {
             auto live = it->command.lock();
             if (live && live.data() == command) {
@@ -114,92 +121,125 @@ inline std::optional<CCPoint> fileOffset(GameObject* anchor, LevelEditorLayer* e
     return saved - anchor->getPosition();
 }
 
+// All generators preflight their complete selection before adding objects to the editor.
+struct EditBatch {
+    LevelEditorLayer* ed;
+    CCPoint fileShift{};
+    short layer = 0;
+    std::unordered_set<GameObject*> live;
+    std::unordered_set<int> reserved;
+    std::shared_ptr<GroupChanges> changes = std::make_shared<GroupChanges>();
+    explicit EditBatch(LevelEditorLayer* editor) : ed(editor) {}
+
+    std::string prepare(CCArray* targets) {
+        if (!ed || ed != LevelEditorLayer::get() || ed->m_playbackMode != PlaybackMode::Not || !targets ||
+            !targets->count() || !ed->getAllObjects())
+            return "Stop playback and select objects.";
+        layer = std::max<short>(0, ed->m_currentLayer);
+        if (ed->isLayerLocked(layer))
+            return "Unlock the current layer.";
+        for (auto o : CCArrayExt<GameObject*>(ed->getAllObjects()))
+            live.insert(o);
+        for (auto o : CCArrayExt<GameObject*>(targets))
+            if (!live.contains(o) || ed->isLayerLocked(o->m_editorLayer) ||
+                (o->m_editorLayer2 && ed->isLayerLocked(o->m_editorLayer2)))
+                return "Selection changed or is locked.";
+        auto shift = fileOffset(static_cast<GameObject*>(targets->firstObject()), ed);
+        if (!shift)
+            return "Could not locate the selection.";
+        fileShift = *shift;
+        ed->m_drawGridLayer->sortSpeedObjects();
+        return {};
+    }
+    int freeGroup() {
+        int id = ed->getNextFreeGroupID(reserved);
+        if (id < 1 || id > 9999 || !reserved.insert(id).second)
+            return 0;
+        return id;
+    }
+    int groupFor(CCArray* targets) {
+        std::unordered_set<GameObject*> selected;
+        for (auto o : CCArrayExt<GameObject*>(targets))
+            selected.insert(o);
+        auto first = static_cast<GameObject*>(targets->firstObject());
+        for (int i = 0; i < first->m_groupCount; ++i) {
+            int id = first->getGroupID(i);
+            if (id > 0 && std::all_of(live.begin(), live.end(),
+                                      [&](auto o) { return inGroup(o, id) == selected.contains(o); }))
+                return id;
+        }
+        for (auto o : selected)
+            if (o->m_groupCount >= 10)
+                return 0;
+        int id = freeGroup();
+        if (id)
+            changes->assignments.push_back({id, targets});
+        return id;
+    }
+    std::optional<CCPoint> timed(float t, float row, int& channel) const {
+        auto point = LevelTools::posForTime(t, ed->m_drawGridLayer->m_speedObjects,
+                                            int(ed->m_levelSettings->m_startSpeed), false, channel);
+        if (!std::isfinite(point.x) || !std::isfinite(point.y))
+            return {};
+        if (!channel && !ed->m_levelSettings->m_rotateGameplay)
+            point.y = row;
+        return point + fileShift;
+    }
+    std::string commit(std::string const& records, size_t count) {
+        if (!count)
+            return "Nothing to place.";
+        auto added = ed->createObjectsFromString(records, true, false);
+        auto rollback = [&] {
+            if (added)
+                for (auto o : CCArrayExt<GameObject*>(added))
+                    ed->removeObject(o, true);
+        };
+        if (!added || added->count() != count) {
+            rollback();
+            return "Could not insert every object.";
+        }
+        auto undo = UndoObject::createWithArray(added, UndoCommand::Paste);
+        if (!undo) {
+            rollback();
+            return "Could not create an Undo entry.";
+        }
+        for (auto const& item : changes->assignments) {
+            for (auto o : CCArrayExt<GameObject*>(item.targets.data())) {
+                ed->addObjectToGroup(o, item.group);
+                if (!inGroup(o, item.group)) {
+                    changes->change(ed, false);
+                    rollback();
+                    return "Could not group all objects.";
+                }
+            }
+        }
+        if (!changes->assignments.empty())
+            BeatJournal::get(ed, true)->attach(undo, changes);
+        ed->addToUndoList(undo, false);
+        ed->m_editorUI->updateButtons();
+        ed->m_editorUI->updateObjectInfoLabel();
+        return {};
+    }
+};
+
 inline std::string insert(LevelEditorLayer* ed, CCArray* targets, Take const& take, ccColor3B color,
                           double offset) {
-    if (!ed || ed != LevelEditorLayer::get() || ed->m_playbackMode != PlaybackMode::Not || take.taps.empty())
-        return "Stop playback and record at least one beat.";
-    auto world = ed->getAllObjects();
-    if (!world || !targets || !targets->count())
-        return "Select the decorations again.";
-    auto layer = std::max<short>(0, ed->m_currentLayer);
-    if (ed->isLayerLocked(layer))
-        return "Unlock the current layer first.";
-    std::unordered_set<GameObject*> selected, live;
-    for (auto o : CCArrayExt<GameObject*>(world))
-        live.insert(o);
-    for (auto o : CCArrayExt<GameObject*>(targets)) {
-        if (!live.contains(o) || ed->isLayerLocked(o->m_editorLayer) ||
-            (o->m_editorLayer2 && ed->isLayerLocked(o->m_editorLayer2)))
-            return "The selection changed or is on a locked layer.";
-        selected.insert(o);
-    }
-    auto first = static_cast<GameObject*>(targets->firstObject());
-    auto delta = fileOffset(first, ed);
-    if (!delta)
-        return "Could not locate the selection in the level.";
-    // Reuse a group only when its membership exactly matches this selection.
-    int group = 0;
-    for (int i = 0; i < first->m_groupCount && !group; ++i) {
-        int candidate = first->getGroupID(i);
-        if (candidate > 0 && std::all_of(live.begin(), live.end(),
-                                         [&](auto* o) { return inGroup(o, candidate) == selected.contains(o); }))
-            group = candidate;
-    }
-    bool fresh = !group;
-    if (fresh) {
-        if (std::any_of(selected.begin(), selected.end(), [](auto* o) { return o->m_groupCount >= 10; }))
-            return "A decoration already uses all 10 groups.";
-        group = ed->getNextFreeGroupID({});
-        if (group <= 0 || group > 9999)
-            return "No free group for this selection.";
-    }
+    EditBatch batch(ed);
+    if (auto error = batch.prepare(targets); !error.empty())
+        return error;
+    int group = batch.groupFor(targets);
+    if (!group)
+        return "No free group or an object already uses 10 groups.";
     std::ostringstream records;
     records.imbue(std::locale::classic());
-    auto grid = ed->m_drawGridLayer;
-    grid->sortSpeedObjects();
+    auto row = static_cast<GameObject*>(targets->firstObject())->getPositionY() + 60.f;
     for (auto ms : take.taps) {
         int channel = 0;
-        auto p = LevelTools::posForTime(float(levelTime(ms, offset)), grid->m_speedObjects,
-                                        int(ed->m_levelSettings->m_startSpeed), false, channel);
-        if (!std::isfinite(p.x) || !std::isfinite(p.y))
-            return "Could not map this beat onto the level.";
-        // In a horizontal section a separate row keeps the trigger off the artwork.
-        // A rotated/reversed timeline keeps both coordinates returned by GD.
-        if (!channel && !ed->m_levelSettings->m_rotateGameplay)
-            p.y = first->getPositionY() + 60.f;
-        p = p + *delta;
-        writePulse(records, p.x, p.y, layer, color.r, color.g, color.b, group, channel);
+        auto p = batch.timed(float(levelTime(ms, offset)), row, channel);
+        if (!p)
+            return "Could not map a beat to the level.";
+        writePulse(records, p->x, p->y, batch.layer, color.r, color.g, color.b, group, channel);
     }
-    auto added = ed->createObjectsFromString(records.str(), true, false);
-    auto rollback = [&] {
-        if (added)
-            for (auto o : CCArrayExt<GameObject*>(added))
-                ed->removeObject(o, true);
-    };
-    if (!added || added->count() != take.taps.size()) {
-        rollback();
-        return "Could not insert all Pulse triggers.";
-    }
-    auto undo = UndoObject::createWithArray(added, UndoCommand::Paste);
-    if (!undo) {
-        rollback();
-        return "Could not start an Undo entry.";
-    }
-    if (fresh) {
-        auto data = std::make_shared<Membership>(Membership{group, targets});
-        for (auto o : selected)
-            ed->addObjectToGroup(o, group);
-        for (auto o : selected)
-            if (!inGroup(o, group)) {
-                data->change(ed, false);
-                rollback();
-                return "Could not group all selected decorations.";
-            }
-        BeatJournal::get(ed, true)->attach(undo, std::move(data));
-    }
-    ed->addToUndoList(undo, false);
-    ed->m_editorUI->updateButtons();
-    ed->m_editorUI->updateObjectInfoLabel();
-    return {};
+    return batch.commit(records.str(), take.taps.size());
 }
 } // namespace winterbeat

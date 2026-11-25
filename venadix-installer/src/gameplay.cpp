@@ -11,6 +11,7 @@
 #include <deque>
 #include <Geode/Geode.hpp>
 #include <Geode/modify/PlayLayer.hpp>
+#include <Geode/modify/LevelEditorLayer.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/GJGameLevel.hpp>
 #include <Geode/modify/GameStatsManager.hpp>
@@ -743,6 +744,23 @@ class $modify(VenadixLevelData,GJGameLevel) {
 class $modify(VenadixStats,GameStatsManager) {
     void completedLevel(GJGameLevel* level) {
         if (!protectedLevel(level)) GameStatsManager::completedLevel(level);
+    }
+};
+class $modify(WinterEditorNoclip,LevelEditorLayer) {
+    bool ignoreTestDamage() const {
+        return m_playbackMode==PlaybackMode::Playing && options().flags[leveltools::noclip];
+    }
+    void playerTookDamage(PlayerObject* player) {
+        if (!ignoreTestDamage()) LevelEditorLayer::playerTookDamage(player);
+    }
+    void postUpdate(float dt) {
+        if (ignoreTestDamage()) {
+            // The editor also queues lethal contacts on each player for the end of the physics step.
+            for (auto* player : {m_player1,m_player2}) {
+                if (player) player->m_maybeIsColliding=false;
+            }
+        }
+        LevelEditorLayer::postUpdate(dt);
     }
 };
 class $modify(VenadixPhysics,GJBaseGameLayer) {
