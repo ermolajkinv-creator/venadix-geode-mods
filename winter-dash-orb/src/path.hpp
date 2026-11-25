@@ -1,0 +1,76 @@
+#pragma once
+#include <algorithm>
+#include <cmath>
+#include <iomanip>
+#include <locale>
+#include <sstream>
+#include <vector>
+
+namespace winterdash {
+struct Point {
+    double x, y;
+};
+struct Step {
+    double dx, dy, seconds;
+}; // relative blocks, seconds to reach the point
+enum class Mode { Keyframes, Moves };
+struct Path {
+    std::string records;
+    size_t count = 0;
+};
+
+inline Path generate(Point orb, std::vector<Step> const& steps, Mode mode, int layer, int target, int start,
+                     int animation, std::vector<int> const& moveGroups, bool touch) {
+    if (steps.empty() || steps.size() > 32 || !std::isfinite(orb.x) || !std::isfinite(orb.y) || target <= 0 ||
+        start <= 0 || target == start || (mode == Mode::Moves && moveGroups.size() != steps.size()))
+        return {};
+    for (auto s : steps)
+        if (!std::isfinite(s.dx) || !std::isfinite(s.dy) || !std::isfinite(s.seconds) ||
+            std::abs(s.dx) > 100 || std::abs(s.dy) > 100 || s.seconds < .05 || s.seconds > 60)
+            return {};
+    std::ostringstream out;
+    out.imbue(std::locale::classic());
+    out << std::fixed << std::setprecision(4);
+    size_t count = 0;
+    auto object = [&](int id, Point at) {
+        out << "1," << id << ",2," << at.x << ",3," << at.y << ",20," << layer << ",36,1";
+        ++count;
+    };
+    Point launch = touch ? orb : Point{std::max(0., orb.x - 90.), orb.y - 45.};
+    if (mode == Mode::Keyframes) {
+        Point p = orb;
+        for (size_t i = 0; i <= steps.size(); ++i) {
+            object(3032, p);
+            out << ",373," << animation << ",374," << i << ",51," << target << ",524,1";
+            if (!i)
+                out << ",57," << start;
+            if (i < steps.size()) {
+                auto s = steps[i];
+                out << ",10," << s.seconds << ",30,13";
+                p.x += s.dx * 30;
+                p.y += s.dy * 30;
+            }
+            out << ';';
+        }
+        // 76 selects the animation by its first keyframe's ordinary group.
+        object(3033, launch);
+        out << ",76," << start << ",51," << target << ",520,1,521,1,545,1,522,1,523,1,546,1,11," << touch
+            << ';';
+    } else {
+        object(1268, launch);
+        out << ",51," << start << ",63,0,11," << touch << ';';
+        double delay = 0;
+        for (size_t i = 0; i < steps.size(); ++i) {
+            auto s = steps[i];
+            Point bank{orb.x + double(i) * 30., orb.y - 90.};
+            object(1268, bank);
+            out << ",57," << start << ",62,1,51," << moveGroups[i] << ",63," << delay << ';';
+            object(901, {bank.x, bank.y - 30.});
+            out << ",57," << moveGroups[i] << ",62,1,51," << target << ",10," << s.seconds << ",28,"
+                << std::lround(s.dx * 30) << ",29," << std::lround(s.dy * 30) << ",30,13;";
+            delay += s.seconds;
+        }
+    }
+    return {out.str(), count};
+}
+} // namespace winterdash

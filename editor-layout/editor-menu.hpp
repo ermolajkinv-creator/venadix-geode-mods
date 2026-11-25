@@ -10,7 +10,7 @@ using layout::Rect;
 using layout::Shift;
 
 // Stable IDs also let one updated mod arrange older installed siblings.
-struct Slot { char const* id; float right, top; };
+struct Slot { char const* id; float right, top; bool left = false; };
 inline constexpr std::array slots{
     Slot{"editortools.auto-decorator/menu",42,55},
     Slot{"venadix.toolkit/editor-toolkit-menu",111,55},
@@ -22,8 +22,10 @@ inline constexpr std::array slots{
     Slot{"venadix.friend-icon/friend-icon-menu",179,101},
     Slot{"venadix.winter-type/type-menu",111,124},
     Slot{"venadix.winter-beat/beat-menu",179,124},
-    Slot{"venadix.winter-beat/studio-menu",43,124},
-    Slot{"venadix.winter-rainbow/rainbow-menu",111,147}
+    Slot{"venadix.winter-beat/studio-menu",42,111,true},
+    Slot{"venadix.winter-rainbow/rainbow-menu",111,147},
+    Slot{"venadix.winter-dash-orb/dash-menu",43,124},
+    Slot{"venadix.winter-move-player/lift-menu",179,147}
 };
 
 inline Rect bounds(CCNode* node,CCNode* editor) {
@@ -79,7 +81,7 @@ public:
                 box=box ? box->merged(r) : r;
             }
             if (!box) continue;
-            auto anchor=ui->convertToNodeSpace({win.width-slot.right,win.height-slot.top});
+            auto anchor=ui->convertToNodeSpace({slot.left ? slot.right : win.width-slot.right,win.height-slot.top});
             auto delta=anchor-menu->getPosition();
             menus.push_back(menu);
             anchors.push_back(anchor);
@@ -105,20 +107,21 @@ public:
 inline void add(EditorUI* ui,CCMenu* menu) {
     auto win=CCDirector::get()->getWinSize();
     for (auto slot:slots) if (menu->getID()==slot.id) {
-        menu->setPosition({win.width-slot.right,win.height-slot.top});
+        menu->setPosition({slot.left ? slot.right : win.width-slot.right,win.height-slot.top});
         break;
     }
     ui->addChild(menu,2);
     constexpr char id[]="venadix/editor-shortcut-layout";
     constexpr char schema[]="venadix/layout-has-type-slot";
     if (auto previous=ui->getChildByID(id)) {
-        if(previous->getUserObject("venadix/layout-has-rainbow-slot")) return;
+        if(previous->getUserObject("venadix/layout-has-motion-slots")) return;
         previous->removeFromParentAndCleanup(true);
     }
     auto watcher=new LayoutWatcher;
     if (!watcher->init()) { delete watcher; return; }
     watcher->autorelease();
     watcher->setID(id);
+    watcher->setUserObject("venadix/layout-has-motion-slots",CCBool::create(true));
     watcher->setUserObject("venadix/layout-has-studio-slot",CCBool::create(true));
     watcher->setUserObject("venadix/layout-has-rainbow-slot",CCBool::create(true));
     watcher->setUserObject(schema,CCBool::create(true));

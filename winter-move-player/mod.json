@@ -1,0 +1,12 @@
+{
+  "geode": "6.0.0",
+  "gd": {
+    "win": "2.2091",
+    "android": "2.2091"
+  },
+  "id": "venadix.winter-move-player",
+  "name": "WinterMovePlayer",
+  "version": "v1.0.0",
+  "developer": "WinterSnowGMD",
+  "description": "Turn a selected object into a smooth touch-activated player lift."
+}

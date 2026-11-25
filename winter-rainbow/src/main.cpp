@@ -1,4 +1,5 @@
 #include "area.hpp"
+#include "object-colours.hpp"
 #include "../../editor-layout/editor-menu.hpp"
 #include "../../editor-layout/selection-edit.hpp"
 #include <Geode/modify/EditorUI.hpp>
@@ -85,6 +86,8 @@ std::string insert(LevelEditorLayer *ed, CCArray *targets, Axis axis, Palette pa
     writer.anchor(center, centerGroup);
     auto channels = usedChannels(batch);
     std::map<unsigned, int> paletteChannels;
+    auto paint = std::make_shared<ColourEdit>();
+    paint->sweep = sweep;
     float y = std::max(0.f, bounds.bottom - 75.f);
     // Start the colour/tint bank at level start. Spread rows in Y for editing.
     for (size_t i = 0; i < bands.size(); ++i) {
@@ -109,13 +112,21 @@ std::string insert(LevelEditorLayer *ed, CCArray *targets, Axis axis, Palette pa
             channel = channels.next();
             if (!channel)
                 return "Not enough free colour channels for this palette.";
+            paint->palette.emplace(channel, rgb);
             writer.colour({0, rowY}, channel, rgb);
+        }
+        for (auto obj : CCArrayExt<GameObject *>(row)) {
+            PaintedObject entry{obj, channel, {}, {}};
+            if (obj->m_baseColor) entry.main.emplace(*obj->m_baseColor);
+            if (obj->m_detailColor) entry.detail.emplace(*obj->m_detailColor);
+            paint->objects.push_back(std::move(entry));
         }
         writer.tint({1, rowY + 12}, group, centerGroup, channel, axis, length, sweep);
     }
     if (sweep)
         writer.move({std::max(2.f, bounds.left - 90.f), y}, centerGroup, axis,
                     int(std::lround(span + 2 * radius)));
+    batch.changes->updateProperties = [paint](auto editor, bool apply) { paint->change(editor, apply); };
     auto plan = writer.finish();
     return batch.commit(plan.records, plan.count);
 }
@@ -211,6 +222,8 @@ class RainbowPopup final : public Popup {
             message(error);
             return;
         }
+        ed->m_editorUI->deselectAll();
+        ed->updateObjectColors(targets.data());
         Notification::create("WinterRainbow applied", NotificationIcon::Success)->show();
         onClose(nullptr);
     }
@@ -227,7 +240,7 @@ public:
         std::unordered_set<GameObject *> seen;
         if (picked)
             for (auto o : CCArrayExt<GameObject *>(picked)) {
-                if (!o || o->isTrigger() || !seen.insert(o).second)
+                if (!o || o->isTrigger() || (!o->m_baseColor && !o->m_detailColor) || !seen.insert(o).second)
                     continue;
                 auto pos = o->getPosition();
                 if (!std::isfinite(pos.x) || !std::isfinite(pos.y))

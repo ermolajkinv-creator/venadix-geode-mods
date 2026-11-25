@@ -58,9 +58,13 @@ namespace {
         Package{"venadix.winter-type", "WinterType", "Google Fonts lettering with editable gradients",
                 {1,0,0}, {6,0,0}, "ce4eafedf27e898d34ae79939067898072cf7d5b15a07c03e92df2580af50748", true, {132,211,254}},
         Package{"venadix.winter-beat", "WinterBeat", "Beat, Motion, Light, Brush and Wave editor tools",
-                {1,1,0}, {6,0,0}, "eaebdaacf2f1f34827af112ac50bf0b9c223a0480e1d7c274afbf53f7a066154", true, {120,220,255}},
+                {1,1,1}, {6,0,0}, "acc287fbddb02bb84cb9bce1be6dfc1eee61eefc3fd6d6bb1b8b91b984e7f3ad", true, {120,220,255}},
         Package{"venadix.winter-rainbow", "WinterRainbow", "Rainbow and custom gradients with native Area Tint triggers",
-                {1,0,0}, {6,0,0}, "219ce6bf02809f62162b917e3e60c248b6c19d4a0a25e3d2a562fa99685bcb02", true, {104,201,254}}
+                {1,0,1}, {6,0,0}, "d45b00ee6b64f1b75227c515609ff04fb2da3961b49480bc43c857a081f3cfdf", true, {104,201,254}},
+        Package{"venadix.winter-dash-orb", "WinterDashOrb", "Editable dash orb paths with Keyframes or Moves",
+                {1,0,0}, {6,0,0}, "a94da819549562179a6772f81c8c516f533f842147e3d8ce67500c97b0dd0315", true, {132,223,218}},
+        Package{"venadix.winter-move-player", "WinterMovePlayer", "Touch-activated lifts with smooth native Moves",
+                {1,0,0}, {6,0,0}, "a5e0ec93e4eecc008fddf74e1f3e95b7ed8cd638131e1b1fb95dd01034014b5c", true, {132,223,218}}
     };
     constexpr size_t count = packages.size();
     constexpr size_t rows = count;

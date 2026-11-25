@@ -31,12 +31,14 @@ struct Membership {
 };
 struct GroupChanges {
     std::vector<Membership> assignments;
+    std::function<void(LevelEditorLayer*, bool)> updateProperties;
     void change(LevelEditorLayer* ed, bool add) const {
         std::unordered_set<GameObject*> live;
         for (auto o : CCArrayExt<GameObject*>(ed->getAllObjects()))
             live.insert(o);
         for (auto const& item : assignments)
             item.change(ed, add, live);
+        if (updateProperties) updateProperties(ed, add);
     }
 };
 // The native undo stack may move an entry or make a new one for redo.
@@ -206,13 +208,15 @@ struct EditBatch {
             for (auto o : CCArrayExt<GameObject*>(item.targets.data())) {
                 ed->addObjectToGroup(o, item.group);
                 if (!inGroup(o, item.group)) {
-                    changes->change(ed, false);
+                    for (auto const& assigned : changes->assignments)
+                        assigned.change(ed, false, live);
                     rollback();
                     return "Could not group all objects.";
                 }
             }
         }
-        if (!changes->assignments.empty())
+        if (changes->updateProperties) changes->updateProperties(ed, true);
+        if (!changes->assignments.empty() || changes->updateProperties)
             EditJournal::get(ed, true)->attach(undo, changes);
         ed->addToUndoList(undo, false);
         ed->m_editorUI->updateButtons();
