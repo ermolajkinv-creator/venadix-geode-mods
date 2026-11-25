@@ -1,5 +1,6 @@
 #include "../../editor-layout/movement-popup.hpp"
 #include "path.hpp"
+#include "player.hpp"
 #include <Geode/modify/EditorUI.hpp>
 
 using namespace geode::prelude;
@@ -105,11 +106,14 @@ class RoutePopup final : public wintertools::MovementPopup {
         }
         auto orb = static_cast<GameObject*>(picked->firstObject());
         auto pos = orb->getPosition() + batch.fileShift;
-        auto target = batch.groupFor(picked.data()), start = batch.freeGroup();
-        if (!target || !start) {
+        bool fresh = orb->m_groupCount < 10;
+        int target = fresh ? batch.freeGroup() : batch.groupFor(picked.data());
+        int start = batch.freeGroup(), launch = batch.freeGroup();
+        if (!target || !start || !launch) {
             message("No free group for this orb.");
             return;
         }
+        if (fresh) batch.changes->assignments.push_back({target, picked.data()});
         std::vector<int> timers;
         if (mode == Mode::Moves) {
             for (size_t i = 0; i < steps.size(); ++i) {
@@ -125,12 +129,12 @@ class RoutePopup final : public wintertools::MovementPopup {
         if (mode == Mode::Keyframes && ed->m_keyframeGroups)
             while (ed->m_keyframeGroups->objectForKey(animation))
                 ++animation;
-        auto path = generate({pos.x, pos.y}, steps, mode, batch.layer, target, start, animation, timers,
-                             ed->m_levelSettings->m_platformerMode);
+        auto path =
+            generate({pos.x, pos.y}, steps, mode, batch.layer, target, start, animation, timers, launch);
         auto error = batch.commit(path.records, path.count);
         if (error.empty() && mode == Mode::Keyframes)
             ed->m_keyframeGroup = std::max(ed->m_keyframeGroup, animation + 1);
-        complete(error, "Dash orb path added");
+        complete(error, "Hold the dash orb to ride the path");
     }
 
   public:

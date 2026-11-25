@@ -6,7 +6,7 @@
   },
   "id": "venadix.winter-dash-orb",
   "name": "WinterDashOrb",
-  "version": "v1.0.0",
+  "version": "v1.1.0",
   "developer": "WinterSnowGMD",
-  "description": "Build editable keyframe paths or timed Move triggers for a dash orb."
+  "description": "Hold a dash orb to carry the player along its editable Keyframe or Move path."
 }

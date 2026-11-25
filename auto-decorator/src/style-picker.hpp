@@ -16,7 +16,7 @@ inline CCLabelTTF* caption(std::string const& text, float size, ccColor3B ink) {
     return label;
 }
 
-using Apply = std::function<void(std::optional<prompt::Recipe>)>;
+using Apply = std::function<void(std::string, std::optional<prompt::Recipe>)>;
 class PromptPopup final : public Popup {
     Apply apply;
     TextInput* input=nullptr;
@@ -44,17 +44,18 @@ class PromptPopup final : public Popup {
         }
     }
     void generate(CCObject*) {
-        auto recipe=prompt::parse(input->getString());
+        auto text=input->getString();
+        auto recipe=prompt::parse(text);
         if(!recipe) {
             status->setString("Try a colour, gradient, crystals, stars or grid.");
             return;
         }
         auto cb=std::move(apply);
         onClose(nullptr);
-        cb(recipe);
+        cb(std::move(text), recipe);
     }
 public:
-    static void open(Apply apply) {
+    static void open(Apply apply, std::string const& draft, bool selected) {
         auto p=new PromptPopup;
         if(!p->init(312,170)) {delete p;return;}
         p->autorelease(); p->apply=std::move(apply);
@@ -66,7 +67,9 @@ public:
         p->palette=CCDrawNode::create(); p->m_mainLayer->addChild(p->palette);
         p->input->setCallback([p](auto const& s){p->preview(s);});
         p->status->setPosition({156,57}); p->m_mainLayer->addChild(p->status);
-        auto button=CCMenuItemSpriteExtra::create(ButtonSprite::create("Decorate selection",120,0,.52f,true),p,menu_selector(PromptPopup::generate));
+        p->input->setString(draft);
+        p->preview(draft);
+        auto button=CCMenuItemSpriteExtra::create(ButtonSprite::create(selected ? "Decorate selection" : "Save for selection",120,0,.52f,true),p,menu_selector(PromptPopup::generate));
         button->setPosition({156,27}); p->m_buttonMenu->addChild(button);
         p->show();
     }
@@ -78,13 +81,15 @@ public:
         std::array<ButtonSprite*, pages.size()> tabs{};
         CCNode* underline = nullptr;
         Apply applyPrompt;
+        std::string promptText;
+        bool hasSelection = false;
 
         void onPrompt(CCObject*) {
-            PromptPopup::open([self = Ref<Picker>(this)](auto recipe) {
+            PromptPopup::open([self = Ref<Picker>(this)](auto text, auto recipe) {
                 auto apply = std::move(self->applyPrompt);
                 self->onClose(nullptr);
-                apply(recipe);
-            });
+                apply(std::move(text), recipe);
+            }, promptText, hasSelection);
         }
 
         void showTab(Tab tab) {
@@ -139,6 +144,7 @@ public:
             auto name = std::string(themes[index].name);
             Mod::get()->setSettingValue<std::string>("style",name);
             toolbarLabel->setString(name.c_str());
+            applyPrompt({}, std::nullopt);
             onClose(nullptr);
         }
 
@@ -176,11 +182,13 @@ public:
             cards[id] = button;
         }
 
-        bool setup(ButtonSprite* label, Apply prompt) {
+        bool setup(ButtonSprite* label, std::string draft, bool selected, Apply prompt) {
             if (!Popup::init(346,266,"GJ_square05.png")) return false;
             toolbarLabel = label;
             applyPrompt = std::move(prompt);
-            if (applyPrompt) {
+            promptText = std::move(draft);
+            hasSelection = selected;
+            {
                 auto sprite = ButtonSprite::create("Prompt", 59, 0, .50f, true);
                 auto button = CCMenuItemSpriteExtra::create(sprite, this, menu_selector(Picker::onPrompt));
                 button->setID("decor-prompt");
@@ -222,9 +230,9 @@ public:
         }
 
     public:
-        static void open(ButtonSprite* label, Apply prompt) {
+        static void open(ButtonSprite* label, std::string draft, bool selected, Apply prompt) {
             auto* popup = new Picker;
-            if (popup->setup(label, std::move(prompt))) { popup->autorelease(); popup->show(); }
+            if (popup->setup(label, std::move(draft), selected, std::move(prompt))) { popup->autorelease(); popup->show(); }
             else delete popup;
         }
     };

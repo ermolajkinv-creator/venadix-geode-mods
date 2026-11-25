@@ -20,9 +20,10 @@ struct Path {
 };
 
 inline Path generate(Point orb, std::vector<Step> const& steps, Mode mode, int layer, int target, int start,
-                     int animation, std::vector<int> const& moveGroups, bool touch) {
+                     int animation, std::vector<int> const& moveGroups, int launchGroup) {
     if (steps.empty() || steps.size() > 32 || !std::isfinite(orb.x) || !std::isfinite(orb.y) || target <= 0 ||
-        start <= 0 || target == start || (mode == Mode::Moves && moveGroups.size() != steps.size()))
+        start <= 0 || target == start || launchGroup <= 0 || launchGroup == start || launchGroup == target ||
+        (mode == Mode::Moves && moveGroups.size() != steps.size()))
         return {};
     for (auto s : steps)
         if (!std::isfinite(s.dx) || !std::isfinite(s.dy) || !std::isfinite(s.seconds) ||
@@ -36,7 +37,11 @@ inline Path generate(Point orb, std::vector<Step> const& steps, Mode mode, int l
         out << "1," << id << ",2," << at.x << ",3," << at.y << ",20," << layer << ",36,1";
         ++count;
     };
-    Point launch = touch ? orb : Point{std::max(0., orb.x - 90.), orb.y - 45.};
+    Point launch{orb.x, orb.y - 45.};
+    // A non-claiming Trigger Orb can share a tap with the native dash ring.
+    // This also leaves the orb animation playable in an unmodded copy of GD.
+    object(1594, orb);
+    out << ",57," << target << ",51," << launchGroup << ",56,1,504,1,135,1;";
     if (mode == Mode::Keyframes) {
         Point p = orb;
         for (size_t i = 0; i <= steps.size(); ++i) {
@@ -54,11 +59,11 @@ inline Path generate(Point orb, std::vector<Step> const& steps, Mode mode, int l
         }
         // 76 selects the animation by its first keyframe's ordinary group.
         object(3033, launch);
-        out << ",76," << start << ",51," << target << ",520,1,521,1,545,1,522,1,523,1,546,1,11," << touch
-            << ';';
+        out << ",76," << start << ",51," << target << ",520,1,521,1,545,1,522,1,523,1,546,1,62,1,57,"
+            << launchGroup << ';';
     } else {
         object(1268, launch);
-        out << ",51," << start << ",63,0,11," << touch << ';';
+        out << ",51," << start << ",63,0,62,1,57," << launchGroup << ';';
         double delay = 0;
         for (size_t i = 0; i < steps.size(); ++i) {
             auto s = steps[i];

@@ -1,0 +1,111 @@
+#pragma once
+#include "player-path.hpp"
+#include <Geode/modify/LevelEditorLayer.hpp>
+#include <Geode/modify/PlayerObject.hpp>
+
+namespace winterdash {
+using namespace geode::prelude;
+class $modify(RideEditor, LevelEditorLayer) {
+    void onPlaytest() {
+        RouteIndex::clear(this);
+        LevelEditorLayer::onPlaytest();
+    }
+    void onStopPlaytest() {
+        LevelEditorLayer::onStopPlaytest();
+        RouteIndex::clear(this);
+    }
+};
+struct PlayerRide : Ride {
+    WeakRef<DashRingObject> anchor;
+    Point anchorStart{};
+    bool anchorMoved = false;
+};
+struct SavedRide final : public CCObject {
+    PlayerRide value;
+};
+class $modify(RoutedPlayer, PlayerObject) {
+    struct Fields {
+        PlayerRide ride;
+    };
+    static constexpr char checkpointKey[] = "venadix.winter-dash-orb/ride";
+    void startDashing(DashRingObject* orb) {
+        PlayerObject::startDashing(orb);
+        m_fields->ride = {};
+        if (!orb || !m_isDashing || !m_gameLayer || !orb->m_groupCount)
+            return;
+        bool linked = false;
+        auto track = RouteIndex::get(m_gameLayer)->find(orb, linked);
+        if (!track || track->duration <= 0)
+            return;
+        auto& ride = m_fields->ride;
+        ride.track = std::move(track);
+        ride.start = m_gameLayer->m_gameState.m_levelTime;
+        ride.origin = {m_position.x, m_position.y};
+        // The new graph launches on the same click. Once its native animation
+        // moves, sample the engine's actual position (including curve edits).
+        if (linked && std::abs(orb->m_positionX - orb->m_startPosition.x) < .1 &&
+            std::abs(orb->m_positionY - orb->m_startPosition.y) < .1) {
+            ride.anchor = orb;
+            ride.anchorStart = {orb->m_positionX, orb->m_positionY};
+        }
+    }
+    void update(float dt) {
+        PlayerObject::update(dt);
+        auto& ride = m_fields->ride;
+        if (!ride.track)
+            return;
+        if (!m_gameLayer || m_isDead || !m_isDashing) {
+            ride = {};
+            return;
+        }
+        auto now = m_gameLayer->m_gameState.m_levelTime;
+        auto p = ride.position(
+            now, [](float t, int easing, float rate) { return GameToolbox::getEasedValue(t, easing, rate); });
+        if (!p) {
+            ride = {};
+            return;
+        }
+        bool finished = now - ride.start >= ride.track->duration;
+        if (auto orb = ride.anchor.lock(); orb && !finished) {
+            double dx = orb->m_positionX - ride.anchorStart.x, dy = orb->m_positionY - ride.anchorStart.y;
+            ride.anchorMoved |= std::abs(dx) + std::abs(dy) > 0.0001;
+            if (ride.anchorMoved)
+                *p = {ride.origin.x + dx, ride.origin.y + dy};
+        }
+        CCPoint next{float(p->x), float(p->y)};
+        // Both collision physics and rendering must see the same sample.
+        setPosition(next);
+        m_position = next;
+        if (finished) {
+            ride = {};
+            stopDashing();
+        }
+    }
+    void stopDashing() {
+        m_fields->ride = {};
+        PlayerObject::stopDashing();
+    }
+    void resetObject() {
+        m_fields->ride = {};
+        PlayerObject::resetObject();
+    }
+    void saveToCheckpoint(PlayerCheckpoint* point) {
+        PlayerObject::saveToCheckpoint(point);
+        if (!point)
+            return;
+        if (!m_fields->ride.track) {
+            point->setUserObject(checkpointKey, nullptr);
+            return;
+        }
+        auto saved = new SavedRide;
+        saved->value = m_fields->ride;
+        point->setUserObject(checkpointKey, saved);
+        saved->release();
+    }
+    void loadFromCheckpoint(PlayerCheckpoint* point) {
+        PlayerObject::loadFromCheckpoint(point);
+        auto saved = point ? static_cast<SavedRide*>(point->getUserObject(checkpointKey)) : nullptr;
+        m_fields->ride = (m_isDashing && saved) ? saved->value : PlayerRide{};
+    }
+};
+} // namespace winterdash

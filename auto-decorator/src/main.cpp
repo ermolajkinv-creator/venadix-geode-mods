@@ -3556,6 +3556,10 @@ namespace {
 }
 
 class $modify(AutoDecoratorEditor, EditorUI) {
+    struct Fields {
+        std::string promptText;
+        std::optional<styles::prompt::Recipe> nextPrompt;
+    };
     bool init(LevelEditorLayer* editor) {
         if (!EditorUI::init(editor)) {
             return false;
@@ -3596,16 +3600,30 @@ class $modify(AutoDecoratorEditor, EditorUI) {
         auto* button = static_cast<CCMenuItemSpriteExtra*>(sender);
         auto* label = static_cast<ButtonSprite*>(button->getNormalImage());
         auto* selection = getSelectedObjects();
-        styles::Apply prompt;
-        if (selection && selection->count()) {
-            prompt = [self = Ref<AutoDecoratorEditor>(this)](auto recipe) {
-                if (LevelEditorLayer::get() == self->m_editorLayer) self->decorateSelection(recipe);
-            };
-        }
-        styles::Picker::open(label, std::move(prompt));
+        styles::Picker::open(label, m_fields->promptText, selection && selection->count(),
+            [self = Ref<AutoDecoratorEditor>(this)](std::string text, auto recipe) {
+                if (LevelEditorLayer::get() != self->m_editorLayer) return;
+                self->m_fields->nextPrompt = recipe;
+                if (!recipe) return;
+                self->m_fields->promptText = std::move(text);
+                auto selected = self->getSelectedObjects();
+                if (selected && selected->count()) self->onDecorate(nullptr);
+                else Notification::create("Prompt saved. Select objects, then tap Decor.", NotificationIcon::Info)->show();
+            });
     }
 
     void onDecorate(CCObject*) {
+        if (m_fields->nextPrompt) {
+            if (m_isPaused || !m_editorLayer || m_editorLayer->m_playbackMode != PlaybackMode::Not ||
+                m_editorLayer->getUserObject(busyID)) return;
+            auto selection = getSelectedObjects();
+            if (!selection || !selection->count()) {
+                Notification::create("Select objects for your prompt first.", NotificationIcon::Info)->show();
+                return;
+            }
+            decorateSelection(std::exchange(m_fields->nextPrompt, std::nullopt));
+            return;
+        }
         decorateSelection(std::nullopt);
     }
 
