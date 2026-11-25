@@ -58,7 +58,9 @@ namespace {
         Package{"venadix.winter-type", "WinterType", "Google Fonts lettering with editable gradients",
                 {1,0,0}, {6,0,0}, "ce4eafedf27e898d34ae79939067898072cf7d5b15a07c03e92df2580af50748", true, {132,211,254}},
         Package{"venadix.winter-beat", "WinterBeat", "Beat, Motion, Light, Brush and Wave editor tools",
-                {1,1,0}, {6,0,0}, "eaebdaacf2f1f34827af112ac50bf0b9c223a0480e1d7c274afbf53f7a066154", true, {120,220,255}}
+                {1,1,0}, {6,0,0}, "eaebdaacf2f1f34827af112ac50bf0b9c223a0480e1d7c274afbf53f7a066154", true, {120,220,255}},
+        Package{"venadix.winter-rainbow", "WinterRainbow", "Rainbow and custom gradients with native Area Tint triggers",
+                {1,0,0}, {6,0,0}, "219ce6bf02809f62162b917e3e60c248b6c19d4a0a25e3d2a562fa99685bcb02", true, {104,201,254}}
     };
     constexpr size_t count = packages.size();
     constexpr size_t rows = count;

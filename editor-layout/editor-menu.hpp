@@ -22,7 +22,8 @@ inline constexpr std::array slots{
     Slot{"venadix.friend-icon/friend-icon-menu",179,101},
     Slot{"venadix.winter-type/type-menu",111,124},
     Slot{"venadix.winter-beat/beat-menu",179,124},
-    Slot{"venadix.winter-beat/studio-menu",43,124}
+    Slot{"venadix.winter-beat/studio-menu",43,124},
+    Slot{"venadix.winter-rainbow/rainbow-menu",111,147}
 };
 
 inline Rect bounds(CCNode* node,CCNode* editor) {
@@ -111,7 +112,7 @@ inline void add(EditorUI* ui,CCMenu* menu) {
     constexpr char id[]="venadix/editor-shortcut-layout";
     constexpr char schema[]="venadix/layout-has-type-slot";
     if (auto previous=ui->getChildByID(id)) {
-        if(previous->getUserObject("venadix/layout-has-studio-slot")) return;
+        if(previous->getUserObject("venadix/layout-has-rainbow-slot")) return;
         previous->removeFromParentAndCleanup(true);
     }
     auto watcher=new LayoutWatcher;
@@ -119,6 +120,7 @@ inline void add(EditorUI* ui,CCMenu* menu) {
     watcher->autorelease();
     watcher->setID(id);
     watcher->setUserObject("venadix/layout-has-studio-slot",CCBool::create(true));
+    watcher->setUserObject("venadix/layout-has-rainbow-slot",CCBool::create(true));
     watcher->setUserObject(schema,CCBool::create(true));
     watcher->setUserObject("venadix/layout-has-beat-slot",CCBool::create(true));
     ui->addChild(watcher);

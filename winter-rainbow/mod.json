@@ -1,0 +1,9 @@
+{
+  "geode": "6.0.0",
+  "gd": {"win": "2.2091", "android": "2.2091"},
+  "id": "venadix.winter-rainbow",
+  "name": "WinterRainbow",
+  "version": "v1.0.0",
+  "developer": "WinterSnowGMD",
+  "description": "Preview a rainbow or a custom two-colour gradient on your selection and insert editable Area Tint triggers."
+}
