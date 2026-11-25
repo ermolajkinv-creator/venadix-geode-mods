@@ -19,43 +19,78 @@ std::vector<Record> parse(std::string const& level) {
     }
     return objects;
 }
-// Follow a mix of curved, straight and stationary legs through export and playback.
-void checkCurvedKeys() {
+// Rebuild playback from the serialized native frames, independently of the preview's input.
+void checkDistanceTiming() {
     namespace motion = wintertools::motion;
-    std::vector<Step> route{{2, 0, 1, true}, {0, 2, .5, true}, {2, 0, 1}, {0, 0, 1, true}};
-    auto records = parse(generate({0, 0}, route, Mode::Keyframes, 1, 3, 4, 5, {}, 6).records);
-    Track ride;
+    std::vector<Step> route{{1, 0, 7, true}, {0, 3, 7, true}, {0, 0, .5}, {2, 0, 5}, {4, 0, 5}};
+    auto records = parse(generate({0, 0}, route, Mode::Keyframes, 1, 3, 4, 5, {}, 6, 10).records);
+    std::vector<Leg> legs;
+    std::vector<motion::KeyTiming> native;
     for (size_t i = 0; i < route.size(); ++i) {
         auto a = records[1 + i], b = records[2 + i];
-        bool curved = a.contains(378);
-        assert(curved == route[i].curved && (!curved || a.at(378) == 1));
-        assert(ride.add(
-            {ride.duration, a.at(10), {b.at(2) - a.at(2), b.at(3) - a.at(3)}, int(a.at(30)), 2, curved}));
+        Point d{b.at(2) - a.at(2), b.at(3) - a.at(3)};
+        assert(bool(a[378]) == route[i].curved && a[30] == 0);
+        legs.push_back({0, a.at(10), d, 0, 2, bool(a[378])});
+        native.push_back(
+            {std::hypot(d.x, d.y), a.at(10), static_cast<motion::KeyTime>(int(a.at(379))), bool(a[375])});
     }
-    assert(!records[1 + route.size()].contains(378));
+    assert(records.size() == route.size() + 3);
+    assert(native[0].mode == motion::KeyTime::Dist && !native[0].referenceOnly && native[0].seconds == 4);
+    assert(native[1].referenceOnly && native[1].mode == motion::KeyTime::Dist);
+    assert(!native[2].referenceOnly && native[2].seconds == .5 && native[2].mode == motion::KeyTime::Time);
+    assert(!native[3].referenceOnly && native[3].seconds == 6 && native[4].referenceOnly);
+    assert(!records[1 + route.size()].contains(375) && !records[1 + route.size()].contains(378));
+
+    auto track = Track::fromKeys(legs, native);
+    auto timed = route;
+    motion::resolveKeyTimes(motion::distanceKeys(route, 10),
+                            [&](size_t i, motion::KeyRun, double seconds) { timed[i].seconds = seconds; });
+    assert(track && track->duration == 10.5);
+    std::vector<double> expected{1, 3, .5, 2, 4};
+    for (size_t i = 0; i < expected.size(); ++i) {
+        assert(track->legs[i].duration == expected[i] && timed[i].seconds == expected[i]);
+    }
     auto ease = [](float t, int, float) { return .5 - .5 * std::cos(t * std::numbers::pi); };
-    assert(motion::sample(route, .5, false).y < 0);
-    assert(motion::sample(route, .5, true).y == 0);
-    assert(motion::sample(route, 2., false).y == 2);
-    for (double elapsed : {0., .25, .5, .8, 1., 1.125, 1.5, 2., 2.5, 3., 3.5, 4.}) {
-        auto p = motion::sample(route, elapsed, false);
-        auto q = ride.displacement(elapsed, ease);
-        assert(std::abs(p.x * 30 - q.x) < .00001 && std::abs(p.y * 30 - q.y) < .00001);
+    for (double elapsed : {0., .25, .5, 1., 2., 4., 4.25, 4.5, 6.5, 9., 10.5, 12.}) {
+        auto p = motion::sample(timed, elapsed, false), q = track->displacement(elapsed, ease);
+        assert(std::abs(p.x * 30 - q.x) < 1e-6 && std::abs(p.y * 30 - q.y) < 1e-6);
     }
-    auto end = motion::sample(route, 3., false);
-    assert(end.x == 4 && end.y == 2);
-    auto single = motion::sample({{2, 0, 1, true}}, .5, false);
-    assert(std::abs(single.x - 1) < 1e-8 && single.y == 0);
-    auto moved = parse(generate({0, 0}, route, Mode::Moves, 1, 3, 4, 5, {10, 11, 12, 13}, 6).records);
-    assert(!moved.empty());
-    for (auto const& object : moved)
-        assert(!object.contains(378));
+    assert(motion::sample(timed, .5, false).y < 0);
+    assert(motion::sample(timed, .5, true).y == 0);
     double minY = 0;
     motion::visitPath(route, false, [&](Point p) { minY = std::min(minY, p.y); });
     assert(minY < 0);
+    auto single = motion::sample({{2, 0, 1, true}}, .5, false);
+    assert(std::abs(single.x - 1) < 1e-8 && single.y == 0);
+    auto hold = motion::sample(timed, 4.25, false);
+    assert(hold.x == 1 && hold.y == 3);
+    assert(motion::sample(timed, 9., false).x == 5.5);
+    // Native edits to a reference position redistribute its main frame's fixed time.
+    native[0].distance = 90;
+    native[1].distance = 30;
+    auto edited = Track::fromKeys(legs, native);
+    assert(edited->duration == 10.5 && edited->legs[0].duration == 3 && edited->legs[1].duration == 1);
+    // A main frame's easing applies once across the references.
+    legs[0].easing = 13;
+    auto eased = Track::fromKeys(legs, native);
+    auto early = eased->displacement(1, ease);
+    auto linear = edited->displacement(4 * ease(.25f, 13, 2), ease);
+    assert(std::abs(early.x - linear.x) < 1e-6 && std::abs(early.y - linear.y) < 1e-6);
+    native[0].mode = motion::KeyTime::Even;
+    auto even = Track::fromKeys(legs, native);
+    assert(even->legs[0].duration == 2 && even->legs[1].duration == 2);
+    // A legacy Time frame keeps its own seconds, and an all-stationary route keeps its holds.
+    auto old = Track::fromKeys({legs[0]}, {{30, 7, motion::KeyTime::Time, false}});
+    assert(old->duration == 7 && old->legs[0].easing == 13);
+    auto stationary = motion::distanceKeys({{0, 0, 2, true}, {0, 0, .75}}, 10);
+    assert(stationary[0].seconds == 2 && stationary[1].seconds == .75 && !stationary[1].referenceOnly);
+    auto moved = parse(generate({0, 0}, route, Mode::Moves, 1, 3, 4, 5, {10, 11, 12, 13, 14}, 6).records);
+    assert(!moved.empty());
+    for (auto const& r : moved)
+        assert(!r.contains(379) && !r.contains(378) && !r.contains(375));
 }
 int main() {
-    checkCurvedKeys();
+    checkDistanceTiming();
     Point orb{240, 150};
     std::vector<Step> steps{{-2, 1, .5}, {0, 0, .35}, {1, -3, 2}};
     auto key = generate(orb, steps, Mode::Keyframes, 4, 10, 11, 7, {}, 19);
@@ -75,7 +110,7 @@ int main() {
         auto frame = r[1 + i], timer = m[2 + 2 * i], move = m[3 + 2 * i];
         auto s = steps[i];
         assert(frame.at(1) == 3032 && frame.at(374) == i && frame.at(373) == 7);
-        assert(frame.at(2) == p.x && frame.at(3) == p.y && frame.at(10) == s.seconds);
+        assert(frame.at(2) == p.x && frame.at(3) == p.y && frame.at(10) > 0);
         assert(timer.at(57) == m[1].at(51) && timer.at(62) == 1 && timer.at(63) == track->duration);
         assert(move.at(57) == timer.at(51) && move.at(51) == 10 && move.at(62) == 1 && move.at(1) == 901);
         assert(move.at(10) == s.seconds && move.at(30) == 13 && move.at(28) == 30 * s.dx &&

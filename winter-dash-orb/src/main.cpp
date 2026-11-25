@@ -40,8 +40,8 @@ class RoutePopup final : public wintertools::RouteEditor {
         if (mode == Mode::Keyframes && ed->m_keyframeGroups)
             while (ed->m_keyframeGroups->objectForKey(animation))
                 ++animation;
-        auto path =
-            generate({pos.x, pos.y}, steps, mode, batch.layer, target, start, animation, timers, launch);
+        auto path = generate({pos.x, pos.y}, steps, mode, batch.layer, target, start, animation, timers,
+                             launch, travelSeconds);
         auto error = batch.commit(path.records, path.count);
         if (error.empty() && mode == Mode::Keyframes)
             ed->m_keyframeGroup = std::max(ed->m_keyframeGroup, animation + 1);

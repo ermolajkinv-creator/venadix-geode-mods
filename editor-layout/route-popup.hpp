@@ -7,6 +7,7 @@ class RouteEditor : public MovementPopup {
   protected:
     std::vector<motion::Step> steps;
     bool keyframes = false;
+    double travelSeconds = 1.;
 
   private:
     static constexpr float width = 245, height = 116;
@@ -21,6 +22,8 @@ class RouteEditor : public MovementPopup {
     CCNode* cursor = nullptr;
     TextInput *xField, *yField, *seconds;
     Slider* slider;
+    CCLabelBMFont* durationLabel;
+    std::vector<motion::Step> preview;
     ButtonSprite *keyLabel, *playLabel, *modeLabel;
     ButtonSprite* curveLabel = nullptr;
 
@@ -68,12 +71,20 @@ class RouteEditor : public MovementPopup {
         ink->drawDot(selected, 4.f, {1, .77f, .29f, 1});
         cursor->setPosition(selected);
     }
+    bool editsTravelTime() const { return keyframes && (steps[key].dx != 0 || steps[key].dy != 0); }
+    double& editedSeconds() { return editsTravelTime() ? travelSeconds : steps[key].seconds; }
+    void syncDuration(bool writeField) {
+        double duration = editedSeconds();
+        durationLabel->setString(keyframes ? (editsTravelTime() ? "Dist" : "Pause") : "Duration");
+        if (writeField)
+            seconds->setString(fmt::format("{:g}", duration));
+        slider->setValue(float(std::log(duration / minSeconds) / std::log(60. / minSeconds)));
+    }
     void refresh(bool frame = true) {
         auto s = steps[key];
         xField->setString(fmt::format("{:g}", s.dx));
         yField->setString(fmt::format("{:g}", s.dy));
-        seconds->setString(fmt::format("{:g}", s.seconds));
-        slider->setValue(float(std::log(s.seconds / minSeconds) / std::log(60. / minSeconds)));
+        syncDuration(true);
         keyLabel->setString(fmt::format("Key {}/{}", key + 1, steps.size()).c_str());
         if (curveLabel) {
             curveLabel->getParent()->setVisible(keyframes);
@@ -93,7 +104,11 @@ class RouteEditor : public MovementPopup {
             message(fmt::format("Use {} to 60 seconds.", minSeconds));
             return false;
         }
-        steps[key] = {*x, *y, *t, steps[key].curved};
+        bool wasTravel = editsTravelTime();
+        editedSeconds() = *t;
+        steps[key].dx = *x;
+        steps[key].dy = *y;
+        syncDuration(wasTravel != editsTravelTime());
         return true;
     }
     void stop() {
@@ -103,7 +118,14 @@ class RouteEditor : public MovementPopup {
             playLabel->setString("Play");
         }
     }
-    void hint() { message("Drag a key. Tap the grid to place it."); }
+    void hint() {
+        if (editsTravelTime())
+            message("Dist: seconds for the whole moving path.");
+        else if (keyframes)
+            message("Pause: seconds to hold this position.");
+        else
+            message("Drag a key. Tap the grid to place it.");
+    }
     void cycle(CCObject*) {
         stop();
         if (!read())
@@ -185,7 +207,13 @@ class RouteEditor : public MovementPopup {
         refresh();
         time = 0;
         total = 0;
-        for (auto s : steps)
+        preview = steps;
+        if (keyframes) {
+            auto timing = motion::distanceKeys(steps, travelSeconds);
+            motion::resolveKeyTimes(
+                timing, [&](size_t i, motion::KeyRun, double duration) { preview[i].seconds = duration; });
+        }
+        for (auto s : preview)
             total += s.seconds;
         cursor->setPosition(origin);
         playing = true;
@@ -195,7 +223,7 @@ class RouteEditor : public MovementPopup {
     }
     void update(float dt) override {
         time = std::min(total, time + dt);
-        cursor->setPosition(screen(motion::sample(steps, time, !keyframes)));
+        cursor->setPosition(screen(motion::sample(preview, time, !keyframes)));
         if (time >= total) {
             stop();
             hint();
@@ -311,7 +339,7 @@ class RouteEditor : public MovementPopup {
         xField = input("X blocks", "", 305, 191);
         yField = input("Y blocks", "", 305, 146);
         seconds = input("Seconds", "", 305, 101);
-        label("Duration", 44, 84, .34f);
+        durationLabel = label("Duration", 44, 84, .34f);
         slider = Slider::create(this, menu_selector(RouteEditor::slide), .65f);
         slider->setLiveDragging(true);
         slider->setPosition({163, 84});
@@ -330,8 +358,6 @@ class RouteEditor : public MovementPopup {
             field->setCallback([this](std::string const&) {
                 stop();
                 if (read()) {
-                    slider->setValue(
-                        float(std::log(steps[key].seconds / minSeconds) / std::log(60. / minSeconds)));
                     fit();
                     drawRoute();
                     hint();

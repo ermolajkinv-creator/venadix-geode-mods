@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(VenadixInstaller VERSION 3.9.1 LANGUAGES CXX)
+project(VenadixInstaller VERSION 3.9.2 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)

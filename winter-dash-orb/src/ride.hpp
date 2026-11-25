@@ -15,6 +15,12 @@ struct Leg {
 // Move triggers may overlap or have gaps after editing. Their displacements add.
 // Keep the authored track immutable so a practice checkpoint can share it.
 struct Track {
+    struct RunEasing {
+        double start, seconds;
+        int type;
+        float rate;
+    };
+    std::vector<RunEasing> keyEasings;
     std::vector<Leg> legs;
     double duration = 0;
     bool add(Leg leg) {
@@ -26,14 +32,45 @@ struct Track {
         duration = std::max(duration, leg.start + leg.duration);
         return true;
     }
+    // Native keyframe animations may span several reference-only points. Compute
+    // the timing once at activation so a practice checkpoint retains the schedule.
+    static std::shared_ptr<Track const> fromKeys(std::vector<Leg> const& source,
+                                                 std::vector<wintertools::motion::KeyTiming> const& timing) {
+        if (source.empty() || timing.size() != source.size())
+            return {};
+        auto track = std::make_shared<Track>();
+        bool valid = true;
+        wintertools::motion::resolveKeyTimes(
+            timing, [&](size_t i, wintertools::motion::KeyRun run, double seconds) {
+                auto leg = source[i];
+                leg.start = track->duration;
+                leg.duration = seconds;
+                if (run.end > run.first + 1) {
+                    if (i == run.first && leg.easing != 0 && run.seconds > 0)
+                        track->keyEasings.push_back({leg.start, run.seconds, leg.easing, leg.rate});
+                    leg.easing = 0;
+                }
+                if (!track->add(leg))
+                    valid = false;
+            });
+        return valid ? track : nullptr;
+    }
     template <class Ease> Point displacement(double time, Ease ease) const {
+        for (auto const& run : keyEasings) {
+            if (time > run.start && time < run.start + run.seconds) {
+                auto progress = float((time - run.start) / run.seconds);
+                time =
+                    run.start + run.seconds * std::clamp(double(ease(progress, run.type, run.rate)), 0., 1.);
+                break;
+            }
+        }
         Point p{};
         for (size_t i = 0; i < legs.size(); ++i) {
             auto const& leg = legs[i];
             if (time < leg.start)
                 continue;
             double t = leg.duration ? std::clamp((time - leg.start) / leg.duration, 0., 1.) : 1.;
-            if (t > 0 && t < 1)
+            if (leg.easing != 0 && t > 0 && t < 1)
                 t = ease(float(t), leg.easing, leg.rate);
             Point d = {leg.delta.x * t, leg.delta.y * t};
             if (leg.curved && t != 0 && t != 1) {

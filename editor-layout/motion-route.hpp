@@ -97,7 +97,8 @@ template <class Visit> void visitPath(std::vector<Step> const& steps, bool nativ
     Point start{};
     visit(start);
     for (size_t i = 0; i < steps.size(); ++i) {
-        auto leg = nativeMoves ? Segment{{steps[i].dx, steps[i].dy}, {}, {}, false} : segment(steps, i, false);
+        auto leg =
+            nativeMoves ? Segment{{steps[i].dx, steps[i].dy}, {}, {}, false} : segment(steps, i, false);
         int pieces = leg.curved ? 24 : 1;
         for (int j = 1; j <= pieces; ++j) {
             auto d = leg.offset(double(j) / pieces);
@@ -107,14 +108,83 @@ template <class Visit> void visitPath(std::vector<Step> const& steps, bool nativ
         start.y += leg.delta.y;
     }
 }
+// GD key 379 controls the timing from a main frame through the following
+// reference-only frames (375). Each record describes its outgoing interval.
+enum class KeyTime { Time = 0, Even = 1, Dist = 2 };
+struct KeyTiming {
+    double distance, seconds;
+    KeyTime mode;
+    bool referenceOnly;
+};
+inline std::vector<KeyTiming> distanceKeys(std::vector<Step> const& steps, double travelSeconds) {
+    std::vector<KeyTiming> keys;
+    double totalLength = 0;
+    for (auto s : steps) {
+        auto length = std::hypot(s.dx, s.dy);
+        keys.push_back({length, s.seconds, length > 0 ? KeyTime::Dist : KeyTime::Time, false});
+        totalLength += length;
+    }
+    for (size_t first = 0; first < keys.size();) {
+        if (keys[first].distance == 0) {
+            ++first;
+            continue;
+        }
+        // A pause or change of curve setting needs an independently editable main frame.
+        size_t end = first;
+        double groupSeconds = 0;
+        do {
+            auto& k = keys[end];
+            k.seconds = travelSeconds * (k.distance / totalLength);
+            k.referenceOnly = end != first;
+            groupSeconds += k.seconds;
+            ++end;
+        } while (end < keys.size() && keys[end].distance > 0 && steps[end].curved == steps[first].curved);
+        keys[first].seconds = groupSeconds;
+        first = end;
+    }
+    return keys;
+}
+
+struct KeyRun {
+    size_t first, end;
+    double seconds;
+};
+// In Time mode each reference retains its own duration. Even and Dist share
+// the main frame's duration. Easing on the main frame covers the entire run.
+template <class Visit> void resolveKeyTimes(std::vector<KeyTiming> const& keys, Visit visit) {
+    for (size_t first = 0; first < keys.size();) {
+        size_t end = first + 1;
+        while (end < keys.size() && keys[end].referenceOnly)
+            ++end;
+        double totalLength = 0, sourceSeconds = 0;
+        for (size_t i = first; i < end; ++i) {
+            totalLength += keys[i].distance;
+            sourceSeconds += keys[i].seconds;
+        }
+        auto mode = keys[first].mode;
+        KeyRun run{first, end, mode == KeyTime::Time ? sourceSeconds : keys[first].seconds};
+        for (size_t i = first; i < end; ++i) {
+            double duration = keys[i].seconds;
+            if (mode != KeyTime::Time) {
+                double share = mode == KeyTime::Dist && totalLength > 0 ? keys[i].distance / totalLength
+                                                                        : 1. / (end - first);
+                duration = run.seconds * share;
+            }
+            visit(i, run, duration);
+        }
+        first = end;
+    }
+}
 inline Point sample(std::vector<Step> const& steps, double time, bool nativeMoves) {
     Point p{};
     for (size_t i = 0; i < steps.size(); ++i) {
         auto leg = segment(steps, i, nativeMoves);
         auto seconds = steps[i].seconds;
         if (time <= seconds) {
-            double t = std::clamp(time / seconds, 0., 1.);
-            auto d = leg.offset((1. - std::cos(t * std::numbers::pi)) * .5);
+            double t = seconds > 0 ? std::clamp(time / seconds, 0., 1.) : 1.;
+            if (nativeMoves)
+                t = (1. - std::cos(t * std::numbers::pi)) * .5;
+            auto d = leg.offset(t);
             return {p.x + d.x, p.y + d.y};
         }
         p.x += leg.delta.x;

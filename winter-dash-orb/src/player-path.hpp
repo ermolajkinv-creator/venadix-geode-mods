@@ -31,19 +31,22 @@ class RouteIndex final : public CCObject {
             if (found == animations.end() || found->second.size() < 2)
                 continue;
             auto const& frames = found->second;
-            auto track = std::make_shared<Track>();
+            std::vector<Leg> legs;
+            std::vector<wintertools::motion::KeyTiming> timing;
             for (size_t i = 1; i < frames.size(); ++i) {
                 auto a = frames[i - 1], b = frames[i];
                 auto d = b->getPosition() - a->getPosition();
-                if (!track->add({track->duration,
-                                 a->m_duration * root->m_timeMod,
-                                 {d.x * root->m_positionXMod, d.y * root->m_positionYMod},
-                                 int(a->m_easingType),
-                                 a->m_easingRate,
-                                 a->m_curve}))
+                Point delta{d.x * root->m_positionXMod, d.y * root->m_positionYMod};
+                double seconds = double(a->m_duration) * root->m_timeMod;
+                if (!std::isfinite(seconds) || seconds < 0 || !std::isfinite(delta.x) ||
+                    !std::isfinite(delta.y))
                     return {};
+                legs.push_back({0, seconds, delta, int(a->m_easingType), a->m_easingRate, a->m_curve});
+                timing.push_back({std::hypot(d.x, d.y), seconds,
+                                  static_cast<wintertools::motion::KeyTime>(a->m_timeMode),
+                                  a->m_referenceOnly});
             }
-            return track;
+            return Track::fromKeys(legs, timing);
         }
         return {};
     }

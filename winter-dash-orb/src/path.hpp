@@ -17,7 +17,8 @@ struct Path {
 };
 
 inline Path generate(Point orb, std::vector<Step> const& steps, Mode mode, int layer, int target, int start,
-                     int animation, std::vector<int> const& moveGroups, int launchGroup) {
+                     int animation, std::vector<int> const& moveGroups, int launchGroup,
+                     double travelSeconds = 1.) {
     if (steps.empty() || steps.size() > wintertools::motion::maxKeys || !std::isfinite(orb.x) ||
         !std::isfinite(orb.y) || target <= 0 || start <= 0 || target == start || launchGroup <= 0 ||
         launchGroup == start || launchGroup == target ||
@@ -40,6 +41,9 @@ inline Path generate(Point orb, std::vector<Step> const& steps, Mode mode, int l
     object(1594, orb);
     out << ",57," << target << ",51," << launchGroup << ",56,1,504,1,135,1;";
     if (mode == Mode::Keyframes) {
+        if (!std::isfinite(travelSeconds) || travelSeconds < .05 || travelSeconds > 60)
+            return {};
+        auto keys = wintertools::motion::distanceKeys(steps, travelSeconds);
         Point p = orb;
         for (size_t i = 0; i <= steps.size(); ++i) {
             object(3032, p);
@@ -48,7 +52,11 @@ inline Path generate(Point orb, std::vector<Step> const& steps, Mode mode, int l
                 out << ",57," << start;
             if (i < steps.size()) {
                 auto s = steps[i];
-                out << ",10," << s.seconds << ",30,13";
+                auto const& timing = keys[i];
+                out << ",10," << std::setprecision(9) << timing.seconds << std::setprecision(4) << ",379,"
+                    << static_cast<int>(timing.mode);
+                if (timing.referenceOnly)
+                    out << ",375,1";
                 if (s.curved)
                     out << ",378,1";
                 p.x += s.dx * 30;
