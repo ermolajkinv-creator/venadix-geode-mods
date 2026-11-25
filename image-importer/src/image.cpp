@@ -257,6 +257,9 @@ Image resized(Image const& image, int longestSide) {
 Plan plan(Image const& image, int longestSide, Palette palette, std::size_t objectLimit) {
     return fit(image,std::clamp(longestSide,1,maxSide),palette,objectLimit,false);
 }
+Plan nativePlan(Image const& image) {
+    return fit(image,std::max(image.width,image.height),Palette::Original,0,true);
+}
 Plan sourcePlan(Image const& source, std::size_t objectLimit) {
     return fit(source,sourceSide,Palette::Original,objectLimit,true);
 }

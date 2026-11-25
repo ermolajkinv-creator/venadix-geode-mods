@@ -1,0 +1,21 @@
+include(FetchContent)
+set(FT_DISABLE_ZLIB ON CACHE BOOL "" FORCE)
+set(FT_DISABLE_BZIP2 ON CACHE BOOL "" FORCE)
+set(FT_DISABLE_PNG ON CACHE BOOL "" FORCE)
+set(FT_DISABLE_HARFBUZZ ON CACHE BOOL "" FORCE)
+set(FT_DISABLE_BROTLI ON CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS OFF)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+FetchContent_Declare(freetype URL https://codeload.github.com/freetype/freetype/tar.gz/refs/tags/VER-2-14-1
+    URL_HASH SHA256=44bd69d1f0750603410cfd4f26f1c5523c5a3a087a2dfa8639b757dc7c6677be)
+FetchContent_MakeAvailable(freetype)
+FetchContent_Declare(winter_harfbuzz URL https://codeload.github.com/harfbuzz/harfbuzz/tar.gz/refs/tags/11.2.1
+    URL_HASH SHA256=057d5754c3ac0c499bbf4d729d52acf134c7bb4ba8868ba22e84ae96bc272816
+    SOURCE_SUBDIR unused)
+FetchContent_MakeAvailable(winter_harfbuzz)
+add_library(winter-shaper STATIC "${winter_harfbuzz_SOURCE_DIR}/src/harfbuzz.cc")
+target_include_directories(winter-shaper PUBLIC "${winter_harfbuzz_SOURCE_DIR}/src")
+target_compile_definitions(winter-shaper PRIVATE HB_NO_SUBSET HB_NO_DRAW HB_NO_PAINT HB_NO_MMAP)
+if(MSVC)
+    target_compile_options(winter-shaper PRIVATE /bigobj)
+endif()

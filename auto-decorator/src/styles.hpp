@@ -5,7 +5,7 @@
 #include <string_view>
 
 namespace styles {
-    enum class Style { Neon, Dark, Glacier, Magma, Stars, Synthwave, Copper, Classic, Inferno, Solar, Bloom, Prism, Mint, Lime, Depressed, Harbor, Canyon, Foundry, Dusk, Noir, ZodiacCobalt, ZodiacNeon, ZodiacRuins, ZodiacEmber, Winter, NightDesk, AuroraRibbon, AmberGlass };
+    enum class Style { Neon, Dark, Glacier, Magma, Stars, Synthwave, Copper, Classic, Inferno, Solar, Bloom, Prism, Mint, Lime, Depressed, Harbor, Canyon, Foundry, Dusk, Noir, ZodiacCobalt, ZodiacNeon, ZodiacRuins, ZodiacEmber, Winter, NightDesk, AuroraRibbon, AmberGlass, PolarGradient };
 
     struct Theme {
         Style style;
@@ -14,7 +14,7 @@ namespace styles {
         float rim, depth;
         std::string_view frame, face, glow, accent, secondary;
 
-        constexpr bool studio() const { return style >= Style::NightDesk && style <= Style::AmberGlass; }
+        constexpr bool studio() const { return style >= Style::NightDesk && style <= Style::PolarGradient; }
 
         constexpr bool realistic() const { return style >= Style::Depressed && style <= Style::Noir; }
 
@@ -101,7 +101,9 @@ namespace styles {
         Theme{Style::AuroraRibbon, "Aurora Ribbon", 1210, 1217, .03f, .12f,
               "-144a0.66a-0.60a1a1","-124a0.80a-0.88a1a1","161a0.60a-0.06a1a1","-82a0.53a-0.05a1a1","-154a0.73a-0.12a1a1"},
         Theme{Style::AmberGlass, "Amber Glass", 1220, 1227, .03f, .14f,
-              "17a0.79a-0.47a1a1","11a0.78a-0.89a1a1","43a0.71a-0.05a1a1","35a0.40a-0.03a1a1","8a0.73a-0.34a1a1"}
+              "17a0.79a-0.47a1a1","11a0.78a-0.89a1a1","43a0.71a-0.05a1a1","35a0.40a-0.03a1a1","8a0.73a-0.34a1a1"},
+        Theme{Style::PolarGradient, "Polar Gradient", 1230, 1237, .025f, .12f,
+              "-141a0.55a-0.55a1a1","-130a0.84a-0.79a1a1","170a0.59a-0.11a1a1","174a0.21a0a1a1","-131a0.59a-0.28a1a1"}
     };
 
     inline constexpr Theme const& resolve(std::string_view name) {

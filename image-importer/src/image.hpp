@@ -39,4 +39,6 @@ Loaded load(std::filesystem::path const& path);
 Plan plan(Image const& image, int longestSide, Palette palette = Palette::Original,
           std::size_t objectLimit = 0);
 Plan sourcePlan(Image const& source, std::size_t objectLimit);
+// Preserve the full raster grid for lettering that is already sized for the editor.
+Plan nativePlan(Image const& image);
 }

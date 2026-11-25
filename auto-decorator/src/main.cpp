@@ -1503,7 +1503,7 @@ namespace {
                 // Keep the bright edge (or the bright corner of 504) on the original contour.
                 if(id==1011 || id==glowID) p=p+offsetPosition({0,0},0,(h-oldH)*.5f,turn);
                 if(id==cornerGlowID) p=p+offsetPosition({0,0},(oldW-w)*.5f,(h-oldH)*.5f,turn);
-                if(outer && (!zodiacRim || layer!=2)) tint=relief::material(theme.style).body;
+                if(outer && (!zodiacRim || layer!=2)) tint=theme.style==Style::PolarGradient?theme.face:relief::material(theme.style).body;
             }
             if(retireOnly) {retire();return;}
             CCSize scale{w/native.width,h/native.height};
@@ -2444,7 +2444,75 @@ namespace {
         }
     }
 
-    void landscape(DetailBrush brush,Slope g,bool ramp,bool spike,classic::Edges const& perimeter,CCSize triangle,LightSprites const& light,bool strongGlow) {
+    struct GradientPaint {
+        styles::prompt::Recipe recipe;
+        std::array<std::string,32> bands;
+        float low=std::numeric_limits<float>::infinity(), high=-std::numeric_limits<float>::infinity();
+        void include(CCPoint origin,Slope g,bool ramp,bool spike) {
+            auto corner=[&](float x,float y) {
+                auto p=origin+g.offset(g.width*x,g.height*y);
+                float coord=recipe.vertical?p.y:p.x;
+                low=std::min(low,coord); high=std::max(high,coord);
+            };
+            corner(-.5f,-.5f);corner(.5f,-.5f);
+            if(spike) corner(0,.5f);
+            else {corner(.5f,.5f);if(!ramp) corner(-.5f,.5f);}
+        }
+        std::string accent, edge;
+        explicit GradientPaint(styles::prompt::Recipe r) : recipe(r) {
+            using namespace styles::prompt;
+            auto hsv=[](RGB c) {
+                int hi=std::max({c.r,c.g,c.b}), lo=std::min({c.r,c.g,c.b}), span=hi-lo;
+                double hue=span ? (hi==c.r ? double(c.g-c.b)/span :
+                    hi==c.g ? 2.+double(c.b-c.r)/span : 4.+double(c.r-c.g)/span)*60. : 0.;
+                if(hue>180.) hue-=360.;
+                return fmt::format("{:.2f}a{:.4f}a{:.4f}a1a1",hue,hi?double(span)/hi:0.,hi/255.-1.);
+            };
+            for(size_t i=0;i<bands.size();++i)
+                bands[i]=hsv(mix(r.from,r.to,r.gradient?float(i)/(bands.size()-1):0.f));
+            accent=hsv(mix(r.to,{255,255,255},.65f));
+            edge=hsv(mix(r.from,{8,14,28},.46f));
+        }
+        void draw(LandscapeCanvas& c) const {
+            auto const& r=recipe;
+            int n=r.gradient?int(bands.size()):1;
+            // Sample in level coordinates so adjoining selected pieces share one gradient.
+            auto origin=c.brush.source->getPosition();
+            float start=r.vertical?origin.y+c.bottom:origin.x+c.left;
+            float length=r.vertical?c.height:c.width;
+            float first=high>low?low:start,span=high>low?high-low:length;
+            if(length<=0.f) return;
+            for(int i=0;i<n;++i) {
+                float a=i==0?0.f:std::max(0.f,(first+span*i/n-start)/length);
+                float b=i+1==n?1.f:std::min(1.f,(first+span*(i+1)/n-start)/length);
+                if(b<=a) continue;
+                if(r.vertical) c.box(0,a,1,b,bands[i],0);
+                else c.box(a,0,b,1,bands[i],0);
+            }
+            auto seed=relief::sample(std::llround(c.brush.saved.x),std::llround(c.brush.saved.y),83);
+            if(r.grid) for(int i=1;i<=r.density+1;++i) {
+                float a=float(i)/(r.density+2);
+                c.stroke(a,0,a,1,.014f,edge,2); c.stroke(0,a,1,a,.014f,edge,2);
+            }
+            for(int i=0;i<r.density;++i) {
+                auto value=relief::sample(seed%32767,i,117);
+                float x=.17f+.65f*(value%127)/126.f, y=.18f+.62f*((value/127)%107)/106.f;
+                if(r.stars) {
+                    c.stroke(x-.07f,y,x+.07f,y,.017f,accent,4);
+                    c.stroke(x,y-.10f,x,y+.10f,.017f,accent,4);
+                }
+                if(r.crystals) {
+                    float cx=r.stars?1.f-x:x;
+                    c.poly({{cx-.07f,y},{cx,y-.14f},{cx+.08f,y},{cx,y+.18f}},edge,2);
+                    c.poly({{cx-.07f,y},{cx,y-.14f},{cx,y+.18f}},accent,3);
+                }
+            }
+            c.stroke(0,.96f,1,.96f,.022f,accent,4);
+            if(r.glow!=0) c.wash(0,.76f,1,.99f,bands.back(),1,true);
+        }
+    };
+
+    void landscape(DetailBrush brush,Slope g,bool ramp,bool spike,classic::Edges const& perimeter,CCSize triangle,LightSprites const& light,bool strongGlow, GradientPaint const& gradient) {
         if (std::min(g.width,g.height)<.05f) return;
         auto const& t=brush.theme;
         brush.baseOrder=t.frameOrder;
@@ -2464,6 +2532,7 @@ namespace {
             y0=std::min(y0,p.y); y1=std::max(y1,p.y);
         }
         LandscapeCanvas whole{brush,triangle,light.halo,light.strip,outline,x0,y0,x1-x0,y1-y0};
+        if(t.style==Style::PolarGradient) { gradient.draw(whole); return; }
         if (t.studio()) {
             whole.box(0,0,1,1,t.face,0);
             if (t.style == Style::NightDesk) {
@@ -2692,11 +2761,12 @@ namespace {
         Ref<LevelEditorLayer> editor;
         Ref<CCArray> selection;
         Ref<CCArray> levelObjects;
-        Theme const& theme;
+        GradientPaint gradient;
+        Theme theme;
         bool const classic = theme.style == Style::Classic;
         bool const dark = theme.style == Style::Dark;
-        bool const heavyGlow=Mod::get()->getSettingValue<bool>("glow-deco");
-        bool const triggerDeco=theme.style==Style::NightDesk || Mod::get()->getSettingValue<bool>("trigger-deco");
+        bool const heavyGlow=theme.style==Style::PolarGradient && gradient.recipe.glow>=0 ? gradient.recipe.glow==2 : Mod::get()->getSettingValue<bool>("glow-deco");
+        bool const triggerDeco=theme.style==Style::NightDesk || gradient.recipe.pulse.value_or(Mod::get()->getSettingValue<bool>("trigger-deco"));
         LightSprites lightSprites;
         int const frameOrder = theme.frameOrder;
         int const glowOrder = frameOrder + 3;
@@ -2887,7 +2957,7 @@ namespace {
                 old.retireOnly=true;
                 finishSurface(old,true);
             }
-            finishSurface(brush,heavyGlow);
+            if(theme.style!=Style::PolarGradient || gradient.recipe.glow!=0) finishSurface(brush,heavyGlow);
             if(!triggerDeco || groups.ids.size()>=10)return;
             auto it=zones.find(zoneAt(source,pos.x));if(it==zones.end())return;
             groups.ids.push_back(it->second.group);
@@ -2904,8 +2974,9 @@ namespace {
             }
             // A bright core also upgrades lamps from the old, permanently dim pair.
             brush.dot(p,.17f*unit,theme.glow,6);
-            brush.sprite(haloID,lightSprites.halo,p,.68f*unit,.68f*unit,0,relief::material(theme.style).body,7);
-            brush.sprite(flareID,lightSprites.flare,p,.38f*unit,.38f*unit,0,relief::material(theme.style).plane,8);
+            if(theme.style==Style::PolarGradient && gradient.recipe.glow==0) return;
+            brush.sprite(haloID,lightSprites.halo,p,.68f*unit,.68f*unit,0,theme.style==Style::PolarGradient?theme.face:relief::material(theme.style).body,7);
+            brush.sprite(flareID,lightSprites.flare,p,.38f*unit,.38f*unit,0,theme.style==Style::PolarGradient?theme.secondary:relief::material(theme.style).plane,8);
         }
 
         void indexObject(GameObject* object) {
@@ -2974,6 +3045,11 @@ namespace {
             if (ridges::isPit(block->m_objectID)) pitBackings.select(block,theme);
             if(triggerDeco)planLamp(block);
             bool const slope = block->m_objectType == GameObjectType::Slope;
+            if(theme.style==Style::PolarGradient && (slope || isSpike(block) || isBlockSource(block))) {
+                bool spike=isSpike(block);
+                auto g=sourceGeometry(block,objectTrim(block),slope,spike);
+                if(!isThinRail(g)) gradient.include(block->getPosition(),g,slope,spike);
+            }
             if (theme.zodiac() && isSpike(block)) {
                 auto g=spikeGeometry(block);
                 auto a=block->getPosition()+g.offset(-g.width*.5f,-g.height*.5f);
@@ -3037,7 +3113,7 @@ namespace {
                 Membership groups(block);
                 auto ids=groups.serialize();
                 DetailBrush brush{motif,block,position,theme,facets,panelWidth,circleWidth,frameOrder,ids,groups.signature()};
-                landscape(brush,geometry,slope,spike,perimeter,triangleSize,lightSprites,heavyGlow);
+                landscape(brush,geometry,slope,spike,perimeter,triangleSize,lightSprites,heavyGlow,gradient);
                 return batches.append(motif);
             }
             finishes.hasPanel = hasPanels;
@@ -3251,9 +3327,14 @@ namespace {
         }
 
     public:
-        DecorationRun(LevelEditorLayer* layer, CCArray* selected)
+        DecorationRun(LevelEditorLayer* layer, CCArray* selected, std::optional<styles::prompt::Recipe> recipe)
           : editor(layer), selection(CCArray::create()), levelObjects(CCArray::create()),
-            theme(styles::resolve(Mod::get()->getSettingValue<std::string>("style"))) {
+            gradient(recipe.value_or(styles::prompt::Recipe{})),
+            theme(styles::resolve(recipe ? "Polar Gradient" : Mod::get()->getSettingValue<std::string>("style"))) {
+            if(theme.style==Style::PolarGradient) {
+                theme.face=gradient.bands.front(); theme.frame=gradient.edge; theme.glow=gradient.bands.back();
+                theme.secondary=gradient.bands[gradient.bands.size()/2]; theme.accent=gradient.accent;
+            }
             // CCArray::createWithArray copies the elements. GameObjects must keep their
             // original identity and some object classes do not support copying at all.
             auto* world = layer->getAllObjects();
@@ -3415,9 +3496,9 @@ namespace {
         }
 
     public:
-        static void start(LevelEditorLayer* editor, CCArray* selection) {
+        static void start(LevelEditorLayer* editor, CCArray* selection,std::optional<styles::prompt::Recipe> recipe) {
             if (editor->getUserObject(busyID)) return;
-            auto run = std::make_unique<DecorationRun>(editor,selection);
+            auto run = std::make_unique<DecorationRun>(editor,selection,recipe);
             if (run->advance()) return;
             auto* popup = new DecorationProgress;
             if (!popup->setup(std::move(run))) {
@@ -3459,12 +3540,12 @@ class $modify(AutoDecoratorEditor, EditorUI) {
     void onStylePicker(CCObject* sender) {
         if (m_isPaused || !m_editorLayer || m_editorLayer->m_playbackMode != PlaybackMode::Not) return;
         auto selection=getSelectedObjects();
-        styles::Picker::open([self=Ref<AutoDecoratorEditor>(this)] {
-            if(LevelEditorLayer::get()==self->m_editorLayer) self->onDecorate(nullptr);
+        styles::Picker::open([self=Ref<AutoDecoratorEditor>(this)](std::optional<styles::prompt::Recipe> recipe) {
+            if(LevelEditorLayer::get()==self->m_editorLayer) self->decorateSelection(recipe);
         },selection && selection->count());
     }
 
-    void onDecorate(CCObject*) {
+    void decorateSelection(std::optional<styles::prompt::Recipe> recipe) {
         auto* editor = m_editorLayer;
         if (!editor || m_isPaused || editor->m_playbackMode != PlaybackMode::Not) {
             return;
@@ -3472,10 +3553,10 @@ class $modify(AutoDecoratorEditor, EditorUI) {
 
         auto* selected = getSelectedObjects();
         if (!selected || selected->count() == 0) {
-            venadix::structures::Picker::open(editor);
+            if(!recipe) venadix::structures::Picker::open(editor);
             return;
         }
 
-        DecorationProgress::start(editor,selected);
+        DecorationProgress::start(editor,selected,recipe);
     }
 };

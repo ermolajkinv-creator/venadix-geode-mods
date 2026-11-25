@@ -59,6 +59,14 @@ jobs:
         run: |
           g++ -std=c++23 -O2 -Iimage-importer/src image-importer/src/image.cpp friend-icon/tests/icon.cpp -o "$RUNNER_TEMP/friend-icon-test"
           "$RUNNER_TEMP/friend-icon-test"
+      - name: Test decoration prompts and WinterType lettering
+        run: |
+          g++ -std=c++23 -O2 auto-decorator/tests/prompt.cpp -o "$RUNNER_TEMP/decor-prompt-test"
+          "$RUNNER_TEMP/decor-prompt-test"
+          sudo apt-get update -qq
+          sudo apt-get install -y libfreetype-dev libharfbuzz-dev
+          g++ -std=c++23 -O2 winter-type/tests/render.cpp winter-type/src/render.cpp image-importer/src/image.cpp $(pkg-config --cflags --libs freetype2 harfbuzz) -o "$RUNNER_TEMP/winter-type-test"
+          "$RUNNER_TEMP/winter-type-test" winter-type/resources/RussoOne.ttf
       - name: Test large Auto Decorator batches
         run: |
           g++ -std=c++23 -O2 auto-decorator/tests/batches.cpp -o "$RUNNER_TEMP/deco-batch-test"

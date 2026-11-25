@@ -29,8 +29,8 @@ namespace {
     };
 
     const std::array packages{
-        Package{"editortools.auto-decorator", "Winter Auto Decorator", "28 styles, live previews and reactive light panels",
-                {1,29,0}, {6,0,0}, "a38bf5daab614d96de5444f5067fe6d1d3bcf9e504924a7cdc6bd63bd9e8f3bb",
+        Package{"editortools.auto-decorator", "Winter Auto Decorator", "29 styles, gradients and offline decor prompts",
+                {1,30,0}, {6,0,0}, "ddd4e13de30fc857fa877904d8d37e49a38974da5820d255737655a2759eb757",
                 false, {151, 240, 104}},
         Package{"venadix.collab-rooms", "Winter Collab Rooms", "Share objects, backgrounds and colours with eight editors",
                 {1,7,1}, {6,0,0}, "194b6e59ec6c08a07f55d5c50587820b5d2900ced1461f737b1ba28ea28b2982",
@@ -54,7 +54,9 @@ namespace {
         Package{"venadix.jukebox-helper", "Winter Jukebox Helper", "Video audio from Termux into Jukebox",
                 {1,2,1}, {6,0,0}, "f5b18aa48fa3fc39495a17234c095e3c23a99fcaaeb35c27e54f15636a084128", true, {247,161,119}},
         Package{"venadix.mashup-maker", "Winter Mashup Maker", "Mix two tracks and preview the result",
-                {1,2,1}, {6,0,0}, "1adfd8c19caeea40528ed4b48e2ddbd2ab272c7f44341c480535adad76ffdf6d", true, {191,156,248}}
+                {1,2,1}, {6,0,0}, "1adfd8c19caeea40528ed4b48e2ddbd2ab272c7f44341c480535adad76ffdf6d", true, {191,156,248}},
+        Package{"venadix.winter-type", "WinterType", "Google Fonts lettering with editable gradients",
+                {1,0,0}, {6,0,0}, "ce4eafedf27e898d34ae79939067898072cf7d5b15a07c03e92df2580af50748", true, {132,211,254}}
     };
     constexpr size_t count = packages.size();
     constexpr size_t rows = count;
@@ -213,7 +215,11 @@ namespace {
         CCLabelBMFont* footer = nullptr;
         CCMenuItemSpriteExtra* bulkButton = nullptr;
         CCMenuItemSpriteExtra* restartButton = nullptr;
-        size_t bulkRow = 0, changedRows = 0;
+        size_t bulkRow = 0, changedRows = 0, page = 0;
+        static constexpr size_t perPage=10;
+        std::array<CCNode*,rows> cards{};
+        std::array<std::array<CCLabelBMFont*,3>,rows> captions{};
+        CCLabelBMFont* pageLabel=nullptr;
         bool jukeboxPending = false;
         static constexpr float width = 342.f, height = 304.f;
 
@@ -228,18 +234,22 @@ namespace {
         }
 
         void refresh() {
+            pageLabel->setString(fmt::format("{} / {}",page+1,(rows+perPage-1)/perPage).c_str());
             auto inventory = scan();
             bool pending = false;
             for (size_t i = 0; i < rows; ++i) {
                 auto state = groupAction(i, inventory);
                 bool getJukebox = usesJukebox(i) && state.available() && needsJukebox();
-                buttons[i]->setVisible(state.available());
-                buttons[i]->setEnabled(state.available());
+                bool visible=i/perPage==page;
+                cards[i]->setVisible(visible);
+                for(auto* caption:captions[i]) caption->setVisible(visible);
+                buttons[i]->setVisible(visible && state.available());
+                buttons[i]->setEnabled(visible && state.available());
                 if (state.available()) {
                     static_cast<ButtonSprite*>(buttons[i]->getNormalImage())->setString(getJukebox ? "Get Jukebox" : state.text);
                 }
                 bool const needsRestart = std::string_view(state.text) == "Restart game";
-                statuses[i]->setVisible(!state.available());
+                statuses[i]->setVisible(visible && !state.available());
                 statuses[i]->setString(needsRestart ? "Restart needed" : state.text);
                 statuses[i]->limitLabelWidth(91.f, .40f, .24f);
                 pending |= needsRestart;
@@ -253,8 +263,9 @@ namespace {
             setTitle("My Mods", "goldFont.fnt", .75f, 20.f);
             for (size_t i = 0; i < rows; ++i) {
                 auto const& p = packages[i];
-                float y = height - 41.f - i * 22.f;
+                float y = height - 41.f - (i%perPage) * 22.f;
                 auto* card = CCLayerColor::create({20, 27, 39, 216}, width - 32.f, 22.f);
+                cards[i]=card;
                 card->ignoreAnchorPointForPosition(false);
                 card->setAnchorPoint({0,0});
                 card->setPosition({16.f, y - 11.f});
@@ -266,10 +277,12 @@ namespace {
                     icon->setScale(18.f/icon->getContentWidth());
                     icon->setPosition({12.f,11.f});card->addChild(icon);
                 }
-                label(p.title, 44.f, y + 6.f, .43f, {255,255,255})->limitLabelWidth(182.f,.43f,.28f);
+                captions[i][0]=label(p.title, 44.f, y + 6.f, .43f, {255,255,255});
+                captions[i][0]->limitLabelWidth(182.f,.43f,.28f);
                 auto detail = fmt::format("{}   |   Geode {}+", p.version.toNonVString(), p.loader.toNonVString());
-                label(detail.c_str(), 44.f, y - 2.f, .29f, p.color);
-                label(p.description, 44.f, y - 8.f, .28f, {194,204,215})->limitLabelWidth(178.f, .31f, .22f);
+                captions[i][1]=label(detail.c_str(), 44.f, y - 2.f, .29f, p.color);
+                captions[i][2]=label(p.description, 44.f, y - 8.f, .28f, {194,204,215});
+                captions[i][2]->limitLabelWidth(178.f, .31f, .22f);
                 buttons[i] = CCMenuItemSpriteExtra::create(ButtonSprite::create("Install", 76, 0, .55f, true),
                     this, menu_selector(CatalogPopup::onInstall));
                 buttons[i]->setTag(static_cast<int>(i));
@@ -279,6 +292,13 @@ namespace {
                 m_buttonMenu->addChild(buttons[i]);
                 statuses[i] = label("", 277.f, y, .40f, {194,204,215});
                 statuses[i]->setAnchorPoint({.5f,.5f});
+            }
+            pageLabel=label("",width*.5f,43.f,.36f,{213,230,250});
+            pageLabel->setAnchorPoint({.5f,.5f});
+            for(int sign:{-1,1}) {
+                auto arrow=CCMenuItemSpriteExtra::create(ButtonSprite::create(sign<0?"<":">",.36f),this,menu_selector(CatalogPopup::onPage));
+                arrow->setTag(sign);arrow->setPosition({width*.5f+sign*43.f,43.f});
+                m_buttonMenu->addChild(arrow);
             }
             footer = label("", 113.f, 21.f, .33f, {238,238,238});
             auto* all = CCMenuItemSpriteExtra::create(ButtonSprite::create("Install all", 94, 0, .55f, true),
@@ -295,6 +315,13 @@ namespace {
             m_buttonMenu->addChild(restart);
             refresh();
             return true;
+        }
+
+        void onPage(CCObject* sender) {
+            if(!bulkButton->isEnabled()) return;
+            int pages=int((rows+perPage-1)/perPage);
+            page=(int(page)+pages+static_cast<CCNode*>(sender)->getTag())%pages;
+            refresh();
         }
 
         void onInstall(CCObject* sender) {

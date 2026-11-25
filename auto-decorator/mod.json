@@ -6,7 +6,7 @@
   },
   "id": "editortools.auto-decorator",
   "name": "Winter Auto Decorator",
-  "version": "v1.29.0",
+  "version": "v1.30.0",
   "developer": "WinterSnowGMD",
   "description": "Decorates blocks, slopes, spikes, spike strips, orbs, saws and portals with permanent glow, detailed inlays and optional pulses.",
   "settings": {
@@ -42,7 +42,8 @@
         "Winter",
         "Night Desk",
         "Aurora Ribbon",
-        "Amber Glass"
+        "Amber Glass",
+        "Polar Gradient"
       ],
       "description": "Select the preset applied by the Decor button."
     },
