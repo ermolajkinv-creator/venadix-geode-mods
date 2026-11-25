@@ -17,9 +17,10 @@ def check(path):
         assert archive.testzip() is None
         assert json.loads(archive.read('pack.json')) == json.loads(Path(__file__).with_name('pack.json').read_text())
         assert png_size(archive.read('pack.png')) == (256, 256)
+        for name in archive.namelist():
+            assert not Path(name).name.lower().startswith(('game_bg_', 'groundsquare_')), name
         for scale, tag in [(1, ''), (2, '-hd'), (4, '-uhd')]:
-            for name, w, h in [('game_bg_01_001',512,512), ('groundSquare_01_001',128,128), ('GJ_gradientBG',30,320)]:
-                assert png_size(archive.read(name+tag+'.png')) == (scale*w, scale*h)
+            assert png_size(archive.read('GJ_gradientBG'+tag+'.png')) == (30*scale, 320*scale)
             sheet = plistlib.loads(archive.read('GJ_GameSheet03'+tag+'.plist'))
             width, height = png_size(archive.read(sheet['metadata']['textureFileName']))
             assert set(sheet['frames']) == {'GJ_'+name+'Btn_001.png' for name in ('play','garage','creator','options','stats','ach')}

@@ -128,24 +128,13 @@ def sheet_sky():
     return image
 
 
-def ground():
-    s=4
-    im=Image.new('RGB',(128*s,128*s))
-    d=ImageDraw.Draw(im)
-    for y in range(im.height):
-        d.line((0,y,im.width,y),fill=mix((97,171,202),(35,68,108),y/im.height))
-    def draw(points,c,width=0):
-        pts=[(int(x*s),int(y*s)) for x,y in points]
-        if width:d.line(pts,fill=c,width=max(1,int(width*s)))
-        else:d.polygon(pts,fill=c)
-    for x in range(-32,129,32):
-        draw([(x,8),(x+18,12),(x+11,48),(x+5,39)],(87,152,184))
-        draw([(x+18,12),(x+26,8),(x+11,48)],(74,134,168))
-        draw([(x+11,48),(x+7,64),(x+16,83)],(119,181,204),.7)
-        draw([(x+7,64),(x-1,67)],(113,170,195),.6)
-        draw([(x,0),(x+32,0),(x+32,6),(x+24,5),(x+20,9),(x+9,7),(x+4,10),(x,6)],(193,229,240))
-        draw([(x,1.2),(x+32,1.2)],SNOW,1.7)
-    return im
+def menu_gradient(width, height):
+    image = Image.new('RGB', (width, height))
+    draw = ImageDraw.Draw(image)
+    for y in range(height):
+        color = mix((150,218,239), (34,68,107), y/(height-1))
+        draw.line((0,y,width-1,y), fill=color)
+    return image
 
 
 # Each icon uses the original logical canvas. Transparent corners preserve hit targets.
@@ -226,22 +215,13 @@ def png(im):
 
 def build(out,preview=None):
     sky=sheet_sky()
-    floor=ground()
     icons=[button(w,h,sym) for _,w,h,sym in BUTTONS]
     cover=sky.crop((70*4,105*4,465*4,500*4)).resize((256,256),RESAMPLE).convert('RGBA')
     badge=icons[0].resize((126,126),RESAMPLE)
     cover.alpha_composite(badge,(66,76))
     entries={'pack.json':(ROOT/'pack.json').read_bytes(),'pack.png':png(cover)}
     for scale,tag in [(1,''),(2,'-hd'),(4,'-uhd')]:
-        for name,src,side in [('game_bg_01_001',sky,512),('groundSquare_01_001',floor,128)]:
-            entries[name+tag+'.png']=png(src.resize((scale*side,scale*side),RESAMPLE))
-        # GD stretches this narrow standalone gradient to fit secondary menus.
-        grad=Image.new('RGB',(30*scale,320*scale))
-        gd=ImageDraw.Draw(grad)
-        for y in range(grad.height):
-            c=mix((150,218,239),(34,68,107),y/(grad.height-1))
-            gd.line((0,y,grad.width,y), fill=c)
-        entries['GJ_gradientBG'+tag+'.png']=png(grad)
+        entries['GJ_gradientBG'+tag+'.png']=png(menu_gradient(30*scale,320*scale))
         atlas=Image.new('RGBA',(384*scale,182*scale))
         frames={}
         positions=[(2,2),(114,2),(187,2),(260,2),(2,116),(56,116)]
@@ -261,11 +241,10 @@ def build(out,preview=None):
             info=zipfile.ZipInfo(name,(2026,1,1,0,0,0))
             pack.writestr(info,data,compress_type=zipfile.ZIP_DEFLATED)
     if preview:
-        scene=sky.crop((0,212,2048,1652)).resize((896,630),RESAMPLE).convert('RGBA')
-        for i,(x,y,w) in enumerate([(365,191,166),(210,220,112),(574,220,112)]):
-            scene.alpha_composite(icons[i].resize((w,w),RESAMPLE),(x,y))
-        fg=floor.resize((184,184),RESAMPLE)
-        for x in range(0,896,184):scene.paste(fg,(x,590))
+        scene = menu_gradient(600, 340).convert('RGBA')
+        for (x,y,side), icon in zip([(238,54,124),(92,75,88),(424,75,88),
+                                    (192,225,52),(274,225,52),(356,225,52)], icons):
+            scene.alpha_composite(icon.resize((side,side),RESAMPLE),(x,y))
         scene.convert('RGB').save(preview)
 
 if __name__=='__main__':
