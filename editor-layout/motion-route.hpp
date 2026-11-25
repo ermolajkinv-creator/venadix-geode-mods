@@ -11,6 +11,7 @@ struct Point {
 struct Step {
     double dx, dy, seconds;
     bool curved = false;
+    bool operator==(Step const&) const = default;
 };
 inline constexpr size_t maxKeys = 32;
 inline bool valid(Step s, double minimum) {

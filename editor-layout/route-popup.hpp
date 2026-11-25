@@ -1,18 +1,17 @@
 #pragma once
-#include "motion-route.hpp"
-#include "movement-popup.hpp"
+#include "route-tools-popup.hpp"
 
 namespace wintertools {
 class RouteEditor : public MovementPopup {
   protected:
-    std::vector<motion::Step> steps;
-    bool keyframes = false;
-    double travelSeconds = 1.;
+    motion::Draft route;
 
   private:
-    static constexpr float width = 245, height = 116;
-    size_t key = 0;
-    double minSeconds = .05, time = 0, total = 0;
+    static constexpr float width = 245, height = 108;
+    motion::History history;
+    RouteOptions options;
+    motion::Timeline timeline;
+    double minSeconds = .05, time = 0;
     int finger = -1;
     bool playing = false, dash = false;
     float zoom = 1;
@@ -21,9 +20,9 @@ class RouteEditor : public MovementPopup {
     CCDrawNode* ink = nullptr;
     CCNode* cursor = nullptr;
     TextInput *xField, *yField, *seconds;
-    Slider* slider;
-    CCLabelBMFont* durationLabel;
-    std::vector<motion::Step> preview;
+    Slider *slider, *seekSlider;
+    CCLabelBMFont *durationLabel, *clockLabel;
+    int lastTick = -1;
     ButtonSprite *keyLabel, *playLabel, *modeLabel;
     ButtonSprite* curveLabel = nullptr;
 
@@ -31,7 +30,7 @@ class RouteEditor : public MovementPopup {
     CCPoint screen(motion::Point p) const { return origin + CCPoint{float(p.x) * zoom, float(p.y) * zoom}; }
     void fit() {
         double left = 0, right = 0, bottom = 0, top = 0;
-        motion::visitPath(steps, !keyframes, [&](motion::Point p) {
+        motion::visitPath(route.steps, !route.keyframes, [&](motion::Point p) {
             left = std::min(p.x, left);
             right = std::max(p.x, right);
             bottom = std::min(p.y, bottom);
@@ -55,46 +54,69 @@ class RouteEditor : public MovementPopup {
             if (y > 0)
                 ink->drawSegment({0, y}, {width, y}, .35f, lines);
         motion::Point p{};
-        motion::visitPath(steps, !keyframes, [&](motion::Point end) {
+        motion::visitPath(route.steps, !route.keyframes, [&](motion::Point end) {
             if (end.x != p.x || end.y != p.y)
                 ink->drawSegment(screen(p), screen(end), .85f, {.40f, .79f, .92f, .9f});
             p = end;
         });
         p = {};
         ink->drawDot(origin, 3.5f, {.56f, 1, .68f, 1});
-        for (auto s : steps) {
+        for (auto s : route.steps) {
             p.x += s.dx;
             p.y += s.dy;
             ink->drawDot(screen(p), 2.6f, {.72f, .89f, 1, 1});
         }
-        auto selected = screen(motion::endpoint(steps, key + 1));
+        auto selected = screen(motion::endpoint(route.steps, route.key + 1));
         ink->drawDot(selected, 4.f, {1, .77f, .29f, 1});
         cursor->setPosition(selected);
     }
-    bool editsTravelTime() const { return keyframes && (steps[key].dx != 0 || steps[key].dy != 0); }
-    double& editedSeconds() { return editsTravelTime() ? travelSeconds : steps[key].seconds; }
+    bool editsTravelTime() const {
+        return route.keyframes && (route.steps[route.key].dx != 0 || route.steps[route.key].dy != 0);
+    }
+    double& editedSeconds() {
+        return editsTravelTime() ? route.travelSeconds : route.steps[route.key].seconds;
+    }
     void syncDuration(bool writeField) {
         double duration = editedSeconds();
-        durationLabel->setString(keyframes ? (editsTravelTime() ? "Dist" : "Pause") : "Duration");
+        durationLabel->setString(route.keyframes ? (editsTravelTime() ? "Dist" : "Pause") : "Duration");
         if (writeField)
             seconds->setString(fmt::format("{:g}", duration));
         slider->setValue(float(std::log(duration / minSeconds) / std::log(60. / minSeconds)));
     }
+    void showTime(bool moveCursor) {
+        if (moveCursor)
+            cursor->setPosition(screen(motion::sample(timeline.steps, time, !route.keyframes)));
+        seekSlider->setValue(timeline.total > 0 ? float(time / timeline.total) : 0.f);
+        int tick = int(std::round(time * 100));
+        if (tick != lastTick) {
+            clockLabel->setString(fmt::format("{:.2f} / {:.2f} s", time, timeline.total).c_str());
+            clockLabel->limitLabelWidth(95, .32f, .21f);
+            lastTick = tick;
+        }
+    }
+    void resetPreview() {
+        timeline.rebuild(route);
+        time = 0;
+        lastTick = -1;
+        showTime(false);
+    }
     void refresh(bool frame = true) {
-        auto s = steps[key];
+        auto s = route.steps[route.key];
         xField->setString(fmt::format("{:g}", s.dx));
         yField->setString(fmt::format("{:g}", s.dy));
         syncDuration(true);
-        keyLabel->setString(fmt::format("Key {}/{}", key + 1, steps.size()).c_str());
+        modeLabel->setString(dash ? (route.keyframes ? "Keyframes" : "Moves") : "Flip Y");
+        keyLabel->setString(fmt::format("Key {}/{}", route.key + 1, route.steps.size()).c_str());
         if (curveLabel) {
-            curveLabel->getParent()->setVisible(keyframes);
+            curveLabel->getParent()->setVisible(route.keyframes);
             curveLabel->setString(s.curved ? "Curved: On" : "Curved: Off");
         }
         if (frame)
             fit();
         drawRoute();
+        resetPreview();
     }
-    bool read() {
+    bool read(void const* merge = nullptr) {
         auto x = number(xField), y = number(yField), t = number(seconds);
         if (!x || !y || std::abs(*x) > 100 || std::abs(*y) > 100) {
             message("Use -100 to 100 blocks per axis.");
@@ -104,10 +126,21 @@ class RouteEditor : public MovementPopup {
             message(fmt::format("Use {} to 60 seconds.", minSeconds));
             return false;
         }
+        auto before = route;
         bool wasTravel = editsTravelTime();
-        editedSeconds() = *t;
-        steps[key].dx = *x;
-        steps[key].dy = *y;
+        auto& active = route.steps[route.key];
+        // Rounded display text can stand for a much more precise split point.
+        auto assign = [](double& target, double value, TextInput* field) {
+            if (field->getString() != fmt::format("{:g}", target))
+                target = value;
+        };
+        assign(editedSeconds(), *t, seconds);
+        assign(active.dx, *x, xField);
+        assign(active.dy, *y, yField);
+        if (before != route) {
+            history.record(std::move(before), route, merge);
+            resetPreview();
+        }
         syncDuration(wasTravel != editsTravelTime());
         return true;
     }
@@ -121,29 +154,34 @@ class RouteEditor : public MovementPopup {
     void hint() {
         if (editsTravelTime())
             message("Dist: seconds for the whole moving path.");
-        else if (keyframes)
+        else if (route.keyframes)
             message("Pause: seconds to hold this position.");
         else
             message("Drag a key. Tap the grid to place it.");
     }
-    void cycle(CCObject*) {
+    void selectKey(bool forward) {
         stop();
         if (!read())
             return;
-        key = (key + 1) % steps.size();
+        history.finishInput();
+        route.key = (route.key + (forward ? 1 : route.steps.size() - 1)) % route.steps.size();
         refresh();
         hint();
     }
+    void cycle(CCObject*) { selectKey(true); }
+    void previous(CCObject*) { selectKey(false); }
     void append(CCObject*) {
         stop();
         if (!read())
             return;
-        if (steps.size() == motion::maxKeys) {
+        if (route.steps.size() == motion::maxKeys) {
             message("Maximum 32 keys.");
             return;
         }
-        steps.push_back(steps.back());
-        key = steps.size() - 1;
+        auto before = route;
+        route.steps.push_back(route.steps.back());
+        route.key = route.steps.size() - 1;
+        history.record(std::move(before), route);
         refresh();
         hint();
     }
@@ -151,11 +189,14 @@ class RouteEditor : public MovementPopup {
         stop();
         if (!read())
             return;
-        if (!motion::eraseKey(steps, key)) {
-            message(steps.size() == 1 ? "Keep at least one key." : "The joined move exceeds 100 blocks.");
+        auto before = route;
+        if (!motion::eraseKey(route.steps, route.key)) {
+            message(route.steps.size() == 1 ? "Keep at least one key."
+                                            : "The joined move exceeds 100 blocks.");
             return;
         }
-        key = std::min(key, steps.size() - 1);
+        route.key = std::min(route.key, route.steps.size() - 1);
+        history.record(std::move(before), route);
         refresh();
         hint();
     }
@@ -163,24 +204,27 @@ class RouteEditor : public MovementPopup {
         stop();
         if (!read())
             return;
+        auto before = route;
         if (dash) {
-            keyframes = !keyframes;
-            modeLabel->setString(keyframes ? "Keyframes" : "Moves");
+            route.keyframes = !route.keyframes;
         } else {
-            steps[key].dy *= -1;
+            route.steps[route.key].dy *= -1;
         }
+        history.record(std::move(before), route);
         refresh();
         hint();
     }
     void toggleCurve(CCObject*) {
-        if (!keyframes)
+        if (!route.keyframes)
             return;
         stop();
         if (!read())
             return;
-        steps[key].curved = !steps[key].curved;
+        auto before = route;
+        route.steps[route.key].curved = !route.steps[route.key].curved;
+        history.record(std::move(before), route);
         refresh();
-        if (steps[key].curved && steps.size() == 1)
+        if (route.steps[route.key].curved && route.steps.size() == 1)
             message("Add a key off the line to bend the path.");
         else
             hint();
@@ -189,42 +233,74 @@ class RouteEditor : public MovementPopup {
         stop();
         double t = minSeconds * std::pow(60. / minSeconds, slider->getValue());
         seconds->setString(fmt::format("{:g}", std::clamp(std::round(t * 100) / 100., minSeconds, 60.)));
-        if (read()) {
+        if (read(slider)) {
             fit();
             drawRoute();
             hint();
         }
     }
+    void tools(CCObject*) {
+        stop();
+        if (!read())
+            return;
+        history.finishInput();
+        for (auto field : {xField, yField, seconds})
+            field->unfocus();
+        RouteToolsPopup::open(route, history, options, dash, [self = Ref(this), before = route]() {
+            if (self->route != before)
+                self->refresh();
+            self->hint();
+        });
+    }
+    void undo(CCObject*) {
+        stop();
+        if (history.undo(route)) {
+            refresh();
+            message("Undone. Open Tools for Redo.");
+        } else {
+            refresh();
+            message("Nothing to undo.");
+        }
+    }
+    void rewind(CCObject*) {
+        stop();
+        time = 0;
+        showTime(true);
+        hint();
+    }
+    void seek(CCObject*) {
+        double fraction = seekSlider->getValue();
+        stop();
+        if (!read()) {
+            showTime(false);
+            return;
+        }
+        time = std::clamp(fraction, 0., 1.) * timeline.total;
+        showTime(true);
+        hint();
+    }
     void play(CCObject*) {
         if (playing) {
             stop();
-            drawRoute();
-            hint();
+            message("Preview paused.");
             return;
         }
         if (!read())
             return;
-        refresh();
-        time = 0;
-        total = 0;
-        preview = steps;
-        if (keyframes) {
-            auto timing = motion::distanceKeys(steps, travelSeconds);
-            motion::resolveKeyTimes(
-                timing, [&](size_t i, motion::KeyRun, double duration) { preview[i].seconds = duration; });
-        }
-        for (auto s : preview)
-            total += s.seconds;
-        cursor->setPosition(origin);
+        history.finishInput();
+        if (time >= timeline.total)
+            time = 0;
+        showTime(true);
         playing = true;
-        playLabel->setString("Stop");
+        playLabel->setString("Pause");
         scheduleUpdate();
-        message(fmt::format("Preview: {:g} s", total));
+        message(
+            fmt::format("Preview at {:g}x{}", options.speeds[options.speed], options.loop ? " (loop)" : ""));
     }
     void update(float dt) override {
-        time = std::min(total, time + dt);
-        cursor->setPosition(screen(motion::sample(preview, time, !keyframes)));
-        if (time >= total) {
+        time = timeline.advance(time, double(dt) * options.speeds[options.speed], options.loop);
+        showTime(true);
+        if (!options.loop && time >= timeline.total) {
             stop();
             hint();
         }
@@ -237,9 +313,12 @@ class RouteEditor : public MovementPopup {
     void moveFinger(CCPoint local) {
         auto p = local + grab;
         auto axis = [&](float value, float centre, float max) {
-            return std::round((std::clamp(value, 4.f, max - 4) - centre) / zoom * 10.) / 10.;
+            double grid = options.grid[options.snap];
+            return std::round((std::clamp(value, 4.f, max - 4) - centre) / (zoom * grid)) * grid;
         };
-        motion::moveKey(steps, key, {axis(p.x, origin.x, width), axis(p.y, origin.y, height)});
+        auto before = route;
+        motion::moveKey(route.steps, route.key, {axis(p.x, origin.x, width), axis(p.y, origin.y, height)});
+        history.record(std::move(before), route, canvas);
         refresh(false);
     }
     bool ccTouchBegan(CCTouch* t, CCEvent* e) override {
@@ -255,15 +334,16 @@ class RouteEditor : public MovementPopup {
         yField->unfocus();
         seconds->unfocus();
         fit();
+        history.finishInput();
         finger = t->getID();
         // Prefer the active key when handles overlap (a pause).
-        auto active = screen(motion::endpoint(steps, key + 1));
+        auto active = screen(motion::endpoint(route.steps, route.key + 1));
         float distance = active.getDistance(p);
-        size_t nearest = key;
+        size_t nearest = route.key;
         motion::Point end{};
-        for (size_t i = 0; i < steps.size(); ++i) {
-            end.x += steps[i].dx;
-            end.y += steps[i].dy;
+        for (size_t i = 0; i < route.steps.size(); ++i) {
+            end.x += route.steps[i].dx;
+            end.y += route.steps[i].dy;
             float d = screen(end).getDistance(p);
             if (d < distance) {
                 distance = d;
@@ -271,8 +351,8 @@ class RouteEditor : public MovementPopup {
             }
         }
         if (distance <= 12) {
-            key = nearest;
-            grab = screen(motion::endpoint(steps, key + 1)) - p;
+            route.key = nearest;
+            grab = screen(motion::endpoint(route.steps, route.key + 1)) - p;
             refresh(false);
         } else {
             grab = CCPoint{};
@@ -290,6 +370,7 @@ class RouteEditor : public MovementPopup {
     void ccTouchEnded(CCTouch* t, CCEvent* e) override {
         if (t->getID() == finger) {
             finger = -1;
+            history.finishInput();
             refresh();
         } else
             Popup::ccTouchEnded(t, e);
@@ -297,6 +378,7 @@ class RouteEditor : public MovementPopup {
     void ccTouchCancelled(CCTouch* t, CCEvent* e) override {
         if (t->getID() == finger) {
             finger = -1;
+            history.finishInput();
             refresh();
         } else
             Popup::ccTouchCancelled(t, e);
@@ -308,17 +390,18 @@ class RouteEditor : public MovementPopup {
 
   protected:
     bool initRoute(LevelEditorLayer* ed, GameObject* object, bool isDash) {
-        if (!Popup::init(356, 253, "GJ_square05.png"))
+        if (!Popup::init(356, 266, "GJ_square05.png"))
             return false;
         editor = ed;
         picked->addObject(object);
-        dash = keyframes = isDash;
+        dash = route.keyframes = isDash;
         minSeconds = dash ? .05 : .1;
-        steps = {dash ? motion::Step{2, 1, 1} : motion::Step{0, 3, 1.5}};
+        route.steps = {dash ? motion::Step{2, 1, 1} : motion::Step{0, 3, 1.5}};
         setTitle(dash ? "WinterDashOrb" : "WinterMovePlayer");
+        button("Tools", 83, 310, 245, menu_selector(RouteEditor::tools));
         auto surface = CCLayerColor::create({23, 33, 49, 255}, width, height);
         auto clip = CCClippingNode::create(CCLayerColor::create({255, 255, 255, 255}, width, height));
-        clip->setPosition({12, 104});
+        clip->setPosition({12, 123});
         m_mainLayer->addChild(clip);
         canvas = surface;
         clip->addChild(canvas);
@@ -336,28 +419,37 @@ class RouteEditor : public MovementPopup {
             cursor = dot;
         }
         canvas->addChild(cursor, 1);
-        xField = input("X blocks", "", 305, 191);
-        yField = input("Y blocks", "", 305, 146);
-        seconds = input("Seconds", "", 305, 101);
-        durationLabel = label("Duration", 44, 84, .34f);
+        xField = input("X blocks", "", 305, 203);
+        yField = input("Y blocks", "", 305, 162);
+        seconds = input("Seconds", "", 305, 121);
+        durationLabel = label("Duration", 44, 103, .34f);
         slider = Slider::create(this, menu_selector(RouteEditor::slide), .65f);
         slider->setLiveDragging(true);
-        slider->setPosition({163, 84});
+        slider->setPosition({163, 103});
         m_mainLayer->addChild(slider, 4);
-        keyLabel = button("Key", 86, 49, 59, menu_selector(RouteEditor::cycle));
-        button("+ Key", 63, 129, 59, menu_selector(RouteEditor::append));
-        button("- Key", 63, 196, 59, menu_selector(RouteEditor::remove));
+        label("Seek", 43, 78, .34f);
+        seekSlider = Slider::create(this, menu_selector(RouteEditor::seek), .76f);
+        seekSlider->setLiveDragging(true);
+        seekSlider->setPosition({155, 78});
+        m_mainLayer->addChild(seekSlider, 4);
+        clockLabel = label("", 295, 78, .32f);
+        button("<", 30, 22, 55, menu_selector(RouteEditor::previous));
+        keyLabel = button("Key", 82, 77, 55, menu_selector(RouteEditor::cycle));
+        button("+ Key", 58, 145, 55, menu_selector(RouteEditor::append));
+        button("- Key", 58, 203, 55, menu_selector(RouteEditor::remove));
         modeLabel =
-            button(dash ? "Keyframes" : "Flip Y", 102, 296, 59, menu_selector(RouteEditor::changeMode));
-        status = label("", 178, 37, .34f);
+            button(dash ? "Keyframes" : "Flip Y", 102, 294, 55, menu_selector(RouteEditor::changeMode));
+        status = label("", 178, 34, .34f);
         if (dash)
-            curveLabel = button("Curved: Off", 108, 65, 16, menu_selector(RouteEditor::toggleCurve));
-        playLabel = button("Play", 95, dash ? 178 : 125, 16, menu_selector(RouteEditor::play));
-        button("Apply", 95, dash ? 287 : 231, 16, menu_selector(RouteEditor::apply));
+            curveLabel = button("Curved: Off", 92, 49, 15, menu_selector(RouteEditor::toggleCurve));
+        button("Start", 61, dash ? 123 : 53, 15, menu_selector(RouteEditor::rewind));
+        playLabel = button("Play", 69, dash ? 184 : 133, 15, menu_selector(RouteEditor::play));
+        button("Undo", 58, dash ? 244 : 213, 15, menu_selector(RouteEditor::undo));
+        button("Apply", 74, 315, 15, menu_selector(RouteEditor::apply));
         for (auto field : {xField, yField, seconds}) {
-            field->setCallback([this](std::string const&) {
+            field->setCallback([this, field](std::string const&) {
                 stop();
-                if (read()) {
+                if (read(field)) {
                     fit();
                     drawRoute();
                     hint();

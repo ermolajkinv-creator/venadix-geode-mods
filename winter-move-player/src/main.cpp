@@ -29,8 +29,8 @@ class LiftPopup final : public wintertools::RouteEditor {
             return;
         }
         std::vector<int> legs;
-        if (steps.size() > 1) {
-            for (size_t i = 0; i < steps.size(); ++i) {
+        if (route.steps.size() > 1) {
+            for (size_t i = 0; i < route.steps.size(); ++i) {
                 int id = batch.freeGroup();
                 if (!id) {
                     message("No free group for all lift keys.");
@@ -39,7 +39,7 @@ class LiftPopup final : public wintertools::RouteEditor {
                 legs.push_back(id);
             }
         }
-        auto lift = generate(x + batch.fileShift.x, top + batch.fileShift.y, width, steps,
+        auto lift = generate(x + batch.fileShift.x, top + batch.fileShift.y, width, route.steps,
                              !ed->m_levelSettings->m_platformerMode, batch.layer, group, legs);
         if (!lift.count) {
             message("Move at least one key by one level unit.");

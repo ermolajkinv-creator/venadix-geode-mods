@@ -7,7 +7,7 @@ using namespace geode::prelude;
 namespace winterdash {
 class RoutePopup final : public wintertools::RouteEditor {
     void insert() override {
-        auto mode = keyframes ? Mode::Keyframes : Mode::Moves;
+        auto mode = route.keyframes ? Mode::Keyframes : Mode::Moves;
         auto ed = editor.lock();
         venadix::selection_edit::EditBatch batch(ed.data());
         if (auto error = batch.prepare(picked.data()); !error.empty()) {
@@ -27,7 +27,7 @@ class RoutePopup final : public wintertools::RouteEditor {
             batch.changes->assignments.push_back({target, picked.data()});
         std::vector<int> timers;
         if (mode == Mode::Moves) {
-            for (size_t i = 0; i < steps.size(); ++i) {
+            for (size_t i = 0; i < route.steps.size(); ++i) {
                 auto id = batch.freeGroup();
                 if (!id) {
                     message("No free group for all steps.");
@@ -40,8 +40,8 @@ class RoutePopup final : public wintertools::RouteEditor {
         if (mode == Mode::Keyframes && ed->m_keyframeGroups)
             while (ed->m_keyframeGroups->objectForKey(animation))
                 ++animation;
-        auto path = generate({pos.x, pos.y}, steps, mode, batch.layer, target, start, animation, timers,
-                             launch, travelSeconds);
+        auto path = generate({pos.x, pos.y}, route.steps, mode, batch.layer, target, start, animation, timers,
+                             launch, route.travelSeconds);
         auto error = batch.commit(path.records, path.count);
         if (error.empty() && mode == Mode::Keyframes)
             ed->m_keyframeGroup = std::max(ed->m_keyframeGroup, animation + 1);
