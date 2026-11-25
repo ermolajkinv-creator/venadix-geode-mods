@@ -3,7 +3,7 @@
   "gd": {"win": "2.2091", "android": "2.2091"},
   "id": "venadix.friend-icon",
   "name": "Winter Friend Icon",
-  "version": "v1.3.0",
+  "version": "v1.3.1",
   "developer": "WinterSnowGMD",
   "description": "Look up a Geometry Dash username and insert their player icon as editable level decoration."
 }

@@ -29,32 +29,32 @@ namespace {
     };
 
     const std::array packages{
-        Package{"editortools.auto-decorator", "Winter Auto Decorator", "25 styles with glowing edges and detailed inlays",
-                {1,28,0}, {6,0,0}, "353260106e9dc41d7c770ec29ad3d3f688e3a7cc88828875807cbf4eee1e0b83",
+        Package{"editortools.auto-decorator", "Winter Auto Decorator", "28 styles, live previews and reactive light panels",
+                {1,29,0}, {6,0,0}, "a38bf5daab614d96de5444f5067fe6d1d3bcf9e504924a7cdc6bd63bd9e8f3bb",
                 false, {151, 240, 104}},
         Package{"venadix.collab-rooms", "Winter Collab Rooms", "Share objects, backgrounds and colours with eight editors",
-                {1,7,0}, {6,0,0}, "bf6ebd99ae78f753ac7116d6452ac9ada6399a07ee7741eed4df689eec8351c5",
+                {1,7,1}, {6,0,0}, "194b6e59ec6c08a07f55d5c50587820b5d2900ced1461f737b1ba28ea28b2982",
                 true, {96, 207, 244}},
         Package{"venadix.toolkit", "Winter Toolkit", "Move preview, structures and selection tools",
-                {1,4,0}, {6,0,0}, "4af3aec5e3876496b6f73659c65db8624f0b2d7ce4cd5552ccf66d2e43e45b8d",
+                {1,4,1}, {6,0,0}, "cbd51a1006fa0619f70fb9600bd90575d0d3ac02e10f6918e619ceecf001c6e6",
                 true, {245, 185, 100}},
         Package{"venadix.ruler", "Winter Ruler", "Selection size, center distance and gaps",
-                {1,2,0}, {6,0,0}, "fb8459c9bcdce9ec54782ca5e8f8ffbb388f4492ebf01a85434c87148a68a8de",
+                {1,2,1}, {6,0,0}, "c3cd7cb3aec7e8ce2154e52da5eead8e9944050cc53ab1f465992b7e04f6af15",
                 true, {124, 230, 207}},
         Package{"venadix.clubstep-monster-maker", "Winter Clubstep Monster Maker", "Monster clusters with Auto Decorator",
-                {1,8,0}, {6,0,0}, "4905c517e99301b2b390dacccc825fc31aaa58a3ae3815660776604d16726ef0", false, {187,149,255}},
+                {1,8,1}, {6,0,0}, "61cfcf5326712d3412dc27067d4be6eb016b3f10eea15bfca98ded21efd234bf", false, {187,149,255}},
         Package{"venadix.image-importer", "Winter Image Importer", "Import images and videos with timed Toggles",
-                {1,5,0}, {6,0,0}, "39adf6da3482f30c716bf46cd28c5d4fab207a78a33ba43fb4d5aa63e18c0d3a", true, {111,205,246}},
+                {1,5,1}, {6,0,0}, "edb8ed3e4aa0be6038e9b95ea91a85d5d4fd8c27495da6e841336dbb0c85d3a4", true, {111,205,246}},
         Package{"venadix.nine-circles", "Winter Nine Circles", "Outline and glow with editable edge opacity",
-                {1,10,0}, {6,0,0}, "e76adf90e7e5328beb15dc33ccbf319a16c6d0cacf3cc73ef13a1f61726a04b7", true, {255,174,66}},
-        Package{"venadix.background-maker", "Winter Background Maker", "Timed player X lock and seven backgrounds",
-                {1,7,0}, {6,0,0}, "ad517c3ace2311f85c6f1f0ef6d4797c93e6d08726d35ac1efed9099ba1e8793", true, {139,211,225}},
+                {1,10,1}, {6,0,0}, "53a1d54016df9cda74e8cdd5502c3b79514af286670fc65cf4b124577273aba9", true, {255,174,66}},
+        Package{"venadix.background-maker", "Winter Background Maker", "Photo backgrounds and seven illustrated scenes",
+                {1,8,0}, {6,0,0}, "28b28e3a27d716bab7c4e4bf8c38aa60da2365d152d7b2b755ffa44f63b1e442", true, {139,211,225}},
         Package{"venadix.friend-icon", "Winter Friend Icon", "Insert a detailed one-block player icon",
-                {1,3,0}, {6,0,0}, "0e40eea94f8b51f5d00d27f45be48cbca1d7ffbdc1bdc5c6ba7a8d8feb28dcb6", true, {170,216,155}},
+                {1,3,1}, {6,0,0}, "0dcef66b4d706ad5b873b5a9c79ffc9f0d171b446084107dc69b185b4203ef43", true, {170,216,155}},
         Package{"venadix.jukebox-helper", "Winter Jukebox Helper", "Video audio from Termux into Jukebox",
-                {1,2,0}, {6,0,0}, "a50080939ffe3f1185babb674da65dad98f6795159179392fadaaf6d46634200", true, {247,161,119}},
+                {1,2,1}, {6,0,0}, "f5b18aa48fa3fc39495a17234c095e3c23a99fcaaeb35c27e54f15636a084128", true, {247,161,119}},
         Package{"venadix.mashup-maker", "Winter Mashup Maker", "Mix two tracks and preview the result",
-                {1,2,0}, {6,0,0}, "b613d9f958bb887be4d1f4d4dd315bc347aca897049b563e9a68e7d888324b14", true, {191,156,248}}
+                {1,2,1}, {6,0,0}, "1adfd8c19caeea40528ed4b48e2ddbd2ab272c7f44341c480535adad76ffdf6d", true, {191,156,248}}
     };
     constexpr size_t count = packages.size();
     constexpr size_t rows = count;
@@ -261,10 +261,15 @@ namespace {
                 m_mainLayer->addChild(card, 1);
                 auto* edge = CCLayerColor::create({p.color.r,p.color.g,p.color.b,255}, 2.f, 22.f);
                 card->addChild(edge);
-                label(p.title, 26.f, y + 6.f, .43f, {255,255,255})->limitLabelWidth(200.f,.43f,.28f);
+                auto path=Mod::get()->expandSpriteName(std::string(p.id)+".png");
+                if(auto icon=CCSprite::create(path.c_str())) {
+                    icon->setScale(18.f/icon->getContentWidth());
+                    icon->setPosition({12.f,11.f});card->addChild(icon);
+                }
+                label(p.title, 44.f, y + 6.f, .43f, {255,255,255})->limitLabelWidth(182.f,.43f,.28f);
                 auto detail = fmt::format("{}   |   Geode {}+", p.version.toNonVString(), p.loader.toNonVString());
-                label(detail.c_str(), 26.f, y - 2.f, .29f, p.color);
-                label(p.description, 26.f, y - 8.f, .28f, {194,204,215})->limitLabelWidth(196.f, .31f, .22f);
+                label(detail.c_str(), 44.f, y - 2.f, .29f, p.color);
+                label(p.description, 44.f, y - 8.f, .28f, {194,204,215})->limitLabelWidth(178.f, .31f, .22f);
                 buttons[i] = CCMenuItemSpriteExtra::create(ButtonSprite::create("Install", 76, 0, .55f, true),
                     this, menu_selector(CatalogPopup::onInstall));
                 buttons[i]->setTag(static_cast<int>(i));

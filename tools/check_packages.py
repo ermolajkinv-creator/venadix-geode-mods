@@ -13,6 +13,9 @@ def manifest(path):
 
 
 def check_binaries(archive, meta, arm32):
+    logo = archive.read("logo.png")
+    if logo[:8] != bytes.fromhex("89504e470d0a1a0a") or logo[16:24] != bytes.fromhex("0000010000000100"):
+        raise ValueError(f"{meta['id']}: expected a 256px mod icon")
     suffixes = {"win": ["dll"], "ios": ["ios.dylib"],
                 "android": ["android64.so"] + (["android32.so"] if arm32 else [])}
     expected = {meta["id"] + "." + suffix for platform in meta["gd"] for suffix in suffixes[platform]}
@@ -92,6 +95,9 @@ def check():
             if nested != {f"{prefix}{mod_id}.bundle" for mod_id in packages}:
                 raise ValueError("Installer contains an unexpected set of packages")
             for mod_id, data in packages.items():
+                icon = installer_dir / "resources/catalog" / f"{mod_id}.png"
+                if archive.read(f"{prefix}{mod_id}.png") != icon.read_bytes():
+                    raise ValueError(f"Wrong catalog icon for {mod_id}")
                 if archive.read(f"{prefix}{mod_id}.bundle") != data:
                     raise ValueError(f"Installer contains different bytes for {mod_id}")
         print(installer_meta["id"], installer_meta["version"])

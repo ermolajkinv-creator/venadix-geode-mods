@@ -3,7 +3,7 @@
   "gd": {"win": "2.2091", "android": "2.2091"},
   "id": "venadix.image-importer",
   "name": "Winter Image Importer",
-  "version": "v1.5.0",
+  "version": "v1.5.1",
   "developer": "WinterSnowGMD",
   "description": "Import images and MP4 clips as editable decorations with timed Toggle triggers."
 }

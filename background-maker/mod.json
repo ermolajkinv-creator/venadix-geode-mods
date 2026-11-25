@@ -3,7 +3,7 @@
   "gd": {"win":"2.2091","android":"2.2091"},
   "id": "venadix.background-maker",
   "name": "Winter Background Maker",
-  "version": "v1.7.0",
+  "version": "v1.8.0",
   "developer": "WinterSnowGMD",
   "description": "Create editable 18 x 11.5 block backgrounds with matching ground colors, player X lock, seven scenes and optional Nine Circles pulses."
 }

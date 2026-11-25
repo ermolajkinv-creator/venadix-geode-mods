@@ -3,7 +3,7 @@
   "gd": { "win": "2.2091", "android": "2.2091" },
   "id": "venadix.clubstep-monster-maker",
   "name": "Winter Clubstep Monster Maker",
-  "version": "v1.8.0",
+  "version": "v1.8.1",
   "developer": "WinterSnowGMD",
   "description": "Choose from 26 new Clubstep monsters and 8 favorites from clubstep monsters 2, or generate your own.",
   "dependencies": { "editortools.auto-decorator": ">=v1.27.0" }

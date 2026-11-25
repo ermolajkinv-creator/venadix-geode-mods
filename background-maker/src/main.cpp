@@ -1,4 +1,7 @@
 #include "pulse.hpp"
+#include "picture.hpp"
+#include <Geode/utils/file.hpp>
+#include <Geode/utils/async.hpp>
 #include <bitset>
 #include <Geode/Geode.hpp>
 #include "../../editor-layout/editor-menu.hpp"
@@ -16,7 +19,7 @@ constexpr int backOrder=-870;
 constexpr auto& ids=nativeIDs;
 
 bool generated(GameObject* o) {
-    return o->getObjectZLayer()==ZLayer::B5 && o->m_zOrder>=backOrder && o->m_zOrder<=backOrder+lastDepth &&
+    return o->getObjectZLayer()==ZLayer::B5 && o->m_zOrder>=backOrder && o->m_zOrder<=backOrder+imageTileDepth &&
         std::find(ids.begin(),ids.end(),o->m_objectID)!=ids.end();
 }
 
@@ -432,11 +435,23 @@ class Placement {
     Ref<CCArray> added=CCArray::create();
     size_t initial;
     bool committed=false;
+    Ref<CCArray> oldPicture=CCArray::create();
 public:
-    Placement(LevelEditorLayer* ed,Field f,int group,int groundGroup,int time,Sizes s,int l,std::vector<Piece> pieces,PulsePlan effect)
+    Placement(LevelEditorLayer* ed,Field f,int group,int groundGroup,int time,Sizes s,int l,std::vector<Piece> pieces,PulsePlan effect,bool picture=false,bool reuse=false)
       :editor(ed),field(f),artGroup(group),sizes(s),layer(l),art(std::move(pieces)),pulse(std::move(effect)),initial(ed->getAllObjects()->count()) {
-        auto ground=groundRecords(field,layer,groundColors(art),groundGroup);
-        pulse.records.insert(pulse.records.end(),ground.begin(),ground.end());
+        if(reuse) {
+            for(auto* obj:CCArrayExt<GameObject*>(ed->getAllObjects())) {
+                if(!obj || obj->m_objectID!=ids[0] || obj->getObjectZLayer()!=ZLayer::B5 ||
+                   obj->m_editorLayer!=layer || obj->m_groupCount!=1 || obj->getGroupID(0)!=artGroup) continue;
+                if(obj->m_zOrder==backOrder+imageMatteDepth || obj->m_zOrder==backOrder+imageTileDepth)
+                    oldPicture->addObject(obj);
+            }
+            return;
+        }
+        if(!picture) {
+            auto ground=groundRecords(field,layer,groundColors(art),groundGroup);
+            pulse.records.insert(pulse.records.end(),ground.begin(),ground.end());
+        }
         auto controls=followRecords(field,artGroup,layer,time);
         pulse.records.insert(pulse.records.end(),controls.begin(),controls.end());
     }
@@ -474,6 +489,15 @@ public:
         return inserted->count()==end-first;
     }
     void commit() {
+        if(oldPicture->count()) {
+            auto undo=UndoObject::createWithArray(oldPicture,UndoCommand::DeleteMulti);
+            for(auto* obj:CCArrayExt<GameObject*>(oldPicture.data())) {
+                if(editor->m_editorUI->m_selectedObject==obj || (editor->m_editorUI->m_selectedObjects && editor->m_editorUI->m_selectedObjects->containsObject(obj)))
+                    editor->m_editorUI->deselectObject(obj);
+                editor->removeObject(obj,true);
+            }
+            editor->addToUndoList(undo,false);
+        }
         editor->addToUndoList(UndoObject::createWithArray(added,UndoCommand::Paste),false);
         committed=true;
         editor->m_editorUI->updateButtons();
@@ -492,6 +516,14 @@ public:
 
 class BackgroundPopup final : public Popup {
     WeakRef<LevelEditorLayer> editor;
+    async::TaskHolder<file::PickResult> filePicker;
+    async::TaskHolder<std::pair<std::vector<Piece>,std::string>> decode;
+    std::vector<Piece> picture;
+    CCMenuItemSpriteExtra* photoButton=nullptr;
+    bool reading=false;
+    bool keepMove=false;
+    std::array<CCMenuItemSpriteExtra*,4> sceneControls{};
+    CCLabelBMFont* timeCaption=nullptr;
     Theme theme=Theme::Alpine;
     Palette palette=palettes[0];
     uint32_t seed=23;
@@ -525,9 +557,9 @@ class BackgroundPopup final : public Popup {
     void redraw() {
         bands.clear();
         preview->removeAllChildren();
-        auto art=panelArt(theme,palette,seed,pulses);
+        auto art=picture.empty()?panelArt(theme,palette,seed,pulses):picture;
         auto ground=groundColors(art);
-        for(int i=0;i<2;++i) {
+        for(int i=0;picture.empty() && i<2;++i) {
             auto c=ground[i];
             auto strip=CCLayerColor::create(ccc4(c.r,c.g,c.b,255),panelWidth*.4f,3);
             strip->setPosition({0.f,-3.f*(1+i)});
@@ -546,16 +578,58 @@ class BackgroundPopup final : public Popup {
             if(p.phase>=0)bands.emplace_back(s,p.phase);
         }
         if(pulses)animate(0);
-        for(size_t i=0;i<tabs.size();++i)tabs[i]->setOpacity(i==size_t(theme)?255:146);
+        for(size_t i=0;i<tabs.size();++i)tabs[i]->setOpacity(picture.empty() && i==size_t(theme)?255:146);
+        photoButton->setOpacity(picture.empty()?146:255);
+        for(auto control:sceneControls) control->setVisible(picture.empty());
+        bool editTime=picture.empty() || !keepMove;
+        timeSlider->setVisible(editTime);
+        timeCaption->setVisible(editTime);
+        timeLabel->setVisible(editTime);
         for(int i=0;i<2;++i) {
             auto c=i?palette.accent:palette.sky;
             swatches[i]->setColor(ccc3(c.r,c.g,c.b));
         }
     }
+    void onPhoto(CCObject*) {
+        if(job || reading) return;
+        file::FilePickOptions options;
+        options.filters.push_back({"Images",{"*.png","*.jpg","*.jpeg"}});
+        reading=true;
+        filePicker.spawn(file::pick(file::PickMode::OpenFile,std::move(options)),[this](file::PickResult r) {
+            if(!r || !r.unwrap()) {
+                reading=false;
+                if(!r) FLAlertLayer::create("Image",r.unwrapErr(),"OK")->show();
+                return;
+            }
+            status->setString("Reading image...");
+            auto path=r.unwrap()->native();
+            using Result=std::pair<std::vector<Piece>,std::string>;
+            decode.spawn(async::runtime().spawnBlocking<Result>([path=std::move(path)] {
+                auto loaded=mosaic::load(path);
+                return Result{loaded.error.empty()?pictureArt(std::move(loaded.image)):std::vector<Piece>{},loaded.error};
+            }),[this](Result result) {
+                reading=false;
+                if(result.first.empty()) {
+                    status->setString("Choose another PNG or JPEG.");
+                    FLAlertLayer::create("Image",result.second.empty()?"Could not read this picture.":result.second,"OK")->show();
+                    return;
+                }
+                auto ed=editor.lock();
+                if(!ed) return;
+                Field field{};
+                GameObject* existing=nullptr;
+                keepMove=locate(ed.data(),field,sizes[0],existing).empty() && existing;
+                picture=std::move(result.first);
+                redraw();
+                status->setString(keepMove?"Photo  /  keeps current Move":fmt::format("Photo  /  {} shapes",picture.size()).c_str());
+            });
+        });
+    }
     void onTab(CCObject* sender) {
         if(job)return;
         auto t=static_cast<Theme>(static_cast<CCNode*>(sender)->getTag());
-        if(theme==t)return;
+        if(reading || (theme==t && picture.empty()))return;
+        picture.clear();status->setString("18 x 11.5  /  Follow P1 X");
         theme=t;loadColors();redraw();
     }
     void loadColors() {
@@ -566,7 +640,7 @@ class BackgroundPopup final : public Popup {
         palette={stored("sky",p.sky),stored("accent",p.accent)};
     }
     void onColor(CCObject* sender) {
-        if(job)return;
+        if(job || reading || !picture.empty())return;
         bool accent=static_cast<CCNode*>(sender)->getTag()==1;
         auto c=accent?palette.accent:palette.sky;
         auto* picker=ColorPickPopup::create(ccc3(c.r,c.g,c.b));
@@ -579,7 +653,7 @@ class BackgroundPopup final : public Popup {
         picker->show();
     }
     void onPulse(CCObject*) {
-        if(job)return;
+        if(job || reading || !picture.empty())return;
         pulses=!pulses;
         Mod::get()->setSavedValue("nine-circles",pulses);
         pulseButton->setString(pulses?"Nine Circles ON":"Nine Circles OFF");
@@ -592,16 +666,35 @@ class BackgroundPopup final : public Popup {
         timeLabel->setString(fmt::format("{:.2f} s",moveTime/100.).c_str());
     }
     void onShuffle(CCObject*) {
-        if(job)return;
+        if(job || reading || !picture.empty())return;
         seed=(seed+1)%1000000;redraw();
     }
     void onApply(CCObject*) {
         auto ed=editor.lock();
-        if(job || !ed || LevelEditorLayer::get()!=ed.data() || ed->m_playbackMode!=PlaybackMode::Not || ed->m_editorUI->m_isPaused)return;
+        if(job || reading || !ed || LevelEditorLayer::get()!=ed.data() || ed->m_playbackMode!=PlaybackMode::Not || ed->m_editorUI->m_isPaused)return;
         int layer=std::max<int>(0,ed->m_currentLayer);
         Field field{};
         GameObject* existing=nullptr;
         std::string error=ed->isLayerLocked(layer)?"Unlock the current editor layer first.":locate(ed.data(),field,sizes[0],existing);
+        if(error.empty() && !picture.empty()) {
+            FreeGroups groups(ed.data());
+            int group=0;
+            auto art=picture;
+            if(existing) {
+                layer=existing->m_editorLayer;
+                auto move=findPlayerMove(ed.data(),existing,savedPanelHeight(existing,sizes[0]));
+                if(move) group=move->m_targetGroupID;
+                if(!group || ed->isLayerLocked(layer)) error="Select an unlocked background with its Follow Move.";
+            } else {
+                group=groups.next();
+                auto sky=art.front();sky.depth=0;art.insert(art.begin(),sky);
+            }
+            if(!group || !error.empty()) {
+                FLAlertLayer::create("Image",error.empty()?"One free group is needed.":error,"OK")->show();return;
+            }
+            job=std::make_unique<Placement>(ed.data(),field,group,0,moveTime,sizes,layer,std::move(art),PulsePlan{},true,existing!=nullptr);
+            timeSlider->disableSlider();scheduleUpdate();status->setString("Adding photo...");return;
+        }
         if(error.empty() && existing) {
             error=repairTracking(ed.data(),existing,field,savedPanelHeight(existing,sizes[0]),moveTime);
             if(error.empty()) {
@@ -642,7 +735,7 @@ class BackgroundPopup final : public Popup {
         } else status->setString(fmt::format("Placing {} / {}   -   close to cancel",job->count(),job->total()).c_str());
     }
     void onClose(CCObject* sender) override {
-        unscheduleUpdate();job.reset();Popup::onClose(sender);
+        filePicker.cancel();decode.cancel();unscheduleUpdate();job.reset();Popup::onClose(sender);
     }
     bool setup(LevelEditorLayer* ed) {
         if(!Popup::init(304,268,"GJ_square05.png"))return false;
@@ -665,6 +758,7 @@ class BackgroundPopup final : public Popup {
         };
         for(size_t i=0;i<tabs.size();++i)
             tabs[i]=button(names[i],78,42.f+73*(i%4),222.f-24*(i/4),menu_selector(BackgroundPopup::onTab),i);
+        photoButton=button("Image...",78,261,198,menu_selector(BackgroundPopup::onPhoto));
         preview=CCNode::create();preview->setScale(.72f);preview->setPosition({74,88});m_mainLayer->addChild(preview);
         moveTime=std::clamp(Mod::get()->getSavedValue<int>("move-time-centiseconds",defaultMoveTime),0,maxMoveTime);
         auto* selection=ed->m_editorUI->getSelectedObjects();
@@ -674,8 +768,8 @@ class BackgroundPopup final : public Popup {
                 if(auto move=findPlayerMove(ed,sky,savedPanelHeight(sky,sizes[0]));move && std::isfinite(move->m_duration))
                     moveTime=int(std::lround(std::clamp(move->m_duration,0.f,maxMoveTime/100.f)*100));
         }
-        auto* caption=CCLabelBMFont::create("Move Time","goldFont.fnt");
-        caption->setScale(.47f);caption->setPosition({47,72});m_mainLayer->addChild(caption);
+        timeCaption=CCLabelBMFont::create("Move Time","goldFont.fnt");
+        timeCaption->setScale(.47f);timeCaption->setPosition({47,72});m_mainLayer->addChild(timeCaption);
         timeLabel=CCLabelBMFont::create(fmt::format("{:.2f} s",moveTime/100.).c_str(),"bigFont.fnt");
         timeLabel->setScale(.42f);timeLabel->setPosition({264,72});m_mainLayer->addChild(timeLabel);
         timeSlider=Slider::create(this,menu_selector(BackgroundPopup::onMoveTime),.70f);
@@ -685,13 +779,15 @@ class BackgroundPopup final : public Popup {
         for(int i=0;i<2;++i) {
             float x=34.f+i*56;
             auto* b=button(i?"Accent":"Sky",57,x,48,menu_selector(BackgroundPopup::onColor),i);
+            sceneControls[i]=b;
             swatches[i]=CCLayerColor::create({255,255,255,255},36,3);
             swatches[i]->setPosition({b->getContentSize().width*.5f-18,1});
             b->addChild(swatches[i],2);
         }
         auto* toggle=button(pulses?"Nine Circles ON":"Nine Circles OFF",119,177,48,menu_selector(BackgroundPopup::onPulse));
+        sceneControls[2]=toggle;
         pulseButton=static_cast<ButtonSprite*>(toggle->getNormalImage());
-        button("Shuffle",69,263,48,menu_selector(BackgroundPopup::onShuffle));
+        sceneControls[3]=button("Shuffle",69,263,48,menu_selector(BackgroundPopup::onShuffle));
         button("Apply",69,263,20,menu_selector(BackgroundPopup::onApply));
         auto* selected=ed->m_editorUI->getSelectedObjects();
         const char* hint=selected && selected->count()?"18 x 11.5  /  Follow P1 X in section":"18 x 11.5  /  Follow P1 X";

@@ -79,3 +79,7 @@ jobs:
         run: |
           g++ -std=c++23 -O2 background-maker/tests/scene.cpp -o "$RUNNER_TEMP/background-test"
           "$RUNNER_TEMP/background-test"
+      - name: Test photo background dimensions and orientation
+        run: |
+          g++ -std=c++23 -O2 background-maker/tests/picture.cpp image-importer/src/image.cpp -o "$RUNNER_TEMP/picture-test"
+          "$RUNNER_TEMP/picture-test"

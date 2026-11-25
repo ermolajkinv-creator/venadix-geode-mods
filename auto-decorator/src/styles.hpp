@@ -5,7 +5,7 @@
 #include <string_view>
 
 namespace styles {
-    enum class Style { Neon, Dark, Glacier, Magma, Stars, Synthwave, Copper, Classic, Inferno, Solar, Bloom, Prism, Mint, Lime, Depressed, Harbor, Canyon, Foundry, Dusk, Noir, ZodiacCobalt, ZodiacNeon, ZodiacRuins, ZodiacEmber, Winter };
+    enum class Style { Neon, Dark, Glacier, Magma, Stars, Synthwave, Copper, Classic, Inferno, Solar, Bloom, Prism, Mint, Lime, Depressed, Harbor, Canyon, Foundry, Dusk, Noir, ZodiacCobalt, ZodiacNeon, ZodiacRuins, ZodiacEmber, Winter, NightDesk, AuroraRibbon, AmberGlass };
 
     struct Theme {
         Style style;
@@ -13,6 +13,8 @@ namespace styles {
         int frameOrder, detailOrder;
         float rim, depth;
         std::string_view frame, face, glow, accent, secondary;
+
+        constexpr bool studio() const { return style >= Style::NightDesk && style <= Style::AmberGlass; }
 
         constexpr bool realistic() const { return style >= Style::Depressed && style <= Style::Noir; }
 
@@ -23,6 +25,7 @@ namespace styles {
         constexpr int spikeOrder() const { return realistic() ? frameOrder : 420 + 5 * static_cast<int>(style); }
         constexpr int accentOrder() const { return 500 + 4 * static_cast<int>(style); }
         constexpr int effectOrder() const {
+            if (studio()) return 1300 + 10 * (int(style) - int(Style::NightDesk));
             if (style == Style::Winter) return 890;
             if (zodiac()) return 840 + 10 * (int(style)-int(Style::ZodiacCobalt));
             return 600 + 10 * int(style);
@@ -92,7 +95,13 @@ namespace styles {
               "9a0.95a-0.42a1a1", "0a0.69a-0.95a1a1", "14a0.99a-0.01a1a1", "24a0.065a-0.015a1a1", "4a0.98a-0.61a1a1"},
         Theme{Style::Winter, "Winter", 282, 288, .045f, .16f,
               "-151a0.53a-0.22a1a1", "-144a0.72a-0.80a1a1", "-164a0.55a-0.04a1a1",
-              "-157a0.13a0a1a1", "-147a0.67a-0.37a1a1"}
+              "-157a0.13a0a1a1", "-147a0.67a-0.37a1a1"},
+        Theme{Style::NightDesk, "Night Desk", 1200, 1207, .02f, .05f,
+              "-121a0.21a-0.79a1a1","0a0a-0.98a1a1","169a0.62a-0.10a1a1","-67a0.78a-0.03a1a1","32a0.83a-0.08a1a1"},
+        Theme{Style::AuroraRibbon, "Aurora Ribbon", 1210, 1217, .03f, .12f,
+              "-144a0.66a-0.60a1a1","-124a0.80a-0.88a1a1","161a0.60a-0.06a1a1","-82a0.53a-0.05a1a1","-154a0.73a-0.12a1a1"},
+        Theme{Style::AmberGlass, "Amber Glass", 1220, 1227, .03f, .14f,
+              "17a0.79a-0.47a1a1","11a0.78a-0.89a1a1","43a0.71a-0.05a1a1","35a0.40a-0.03a1a1","8a0.73a-0.34a1a1"}
     };
 
     inline constexpr Theme const& resolve(std::string_view name) {

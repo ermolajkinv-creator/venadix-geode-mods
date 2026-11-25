@@ -3,7 +3,7 @@
   "gd": {"win": "2.2091", "android": "2.2091"},
   "id": "venadix.mashup-maker",
   "name": "Winter Mashup Maker",
-  "version": "v1.2.0",
+  "version": "v1.2.1",
   "developer": "WinterSnowGMD",
   "description": "Mix two songs, offset the second track, preview a section and add the mix to Jukebox.",
   "dependencies": {"fleym.nongd": ">=v3.9.0"}

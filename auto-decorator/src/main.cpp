@@ -2464,6 +2464,26 @@ namespace {
             y0=std::min(y0,p.y); y1=std::max(y1,p.y);
         }
         LandscapeCanvas whole{brush,triangle,light.halo,light.strip,outline,x0,y0,x1-x0,y1-y0};
+        if (t.studio()) {
+            whole.box(0,0,1,1,t.face,0);
+            if (t.style == Style::NightDesk) {
+                for (int row=0; row<3; ++row) for (int col=0; col<4; ++col)
+                    whole.dot(.14f+.24f*col,.22f+.27f*row,.075f,t.frame,1);
+            } else if (t.style == Style::AuroraRibbon) {
+                for (int strip=0; strip<3; ++strip) {
+                    float y=.16f+.17f*strip;
+                    auto ink=strip==0?t.secondary:strip==1?t.glow:t.accent;
+                    whole.stroke(0,y,.42f,y+.21f,.052f,ink,2);
+                    whole.stroke(.42f,y+.21f,1,y,.052f,ink,2);
+                }
+            } else {
+                whole.poly({{0,0},{.42f,.16f},{.24f,.87f}},t.secondary,1);
+                whole.poly({{.42f,.16f},{1,.75f},{.72f,1}},t.frame,1);
+                whole.stroke(.24f,.87f,.42f,.16f,.025f,t.glow,2);
+                whole.stroke(.42f,.16f,1,.75f,.025f,t.accent,2);
+            }
+            return;
+        }
         if (t.zodiac()) {
             zodiacTerrain(whole,g,ramp,spike,perimeter,light,strongGlow);
             return;
@@ -2676,7 +2696,7 @@ namespace {
         bool const classic = theme.style == Style::Classic;
         bool const dark = theme.style == Style::Dark;
         bool const heavyGlow=Mod::get()->getSettingValue<bool>("glow-deco");
-        bool const triggerDeco=Mod::get()->getSettingValue<bool>("trigger-deco");
+        bool const triggerDeco=theme.style==Style::NightDesk || Mod::get()->getSettingValue<bool>("trigger-deco");
         LightSprites lightSprites;
         int const frameOrder = theme.frameOrder;
         int const glowOrder = frameOrder + 3;
@@ -2776,9 +2796,11 @@ namespace {
             float arrival=std::max(1.f,zone.firstX);
             std::string record;
             if (existingPulses.insert(zone.group).second) {
+                constexpr std::array<std::array<int,3>,4> lamps{{{71,235,215},{244,108,203},{255,180,66},{128,151,255}}};
+                auto rgb = theme.style==Style::NightDesk ? lamps[(sector%4+4)%4] : std::array<int,3>{255,250,243};
                 fmt::format_to(std::back_inserter(record),
-                    "1,1006,2,{:.4f},3,{:.4f},36,1,20,{},24,{},25,{},61,{},7,255,8,250,9,243,45,0.04,46,0.12,47,0.45,48,0,51,{},52,1;",
-                    arrival,y,l,int(ZLayer::T3),theme.pulseOrder(),m,zone.group);
+                    "1,1006,2,{:.4f},3,{:.4f},36,1,20,{},24,{},25,{},61,{},7,{},8,{},9,{},45,0.04,46,0.12,47,0.45,48,0,51,{},52,1;",
+                    arrival,y,l,int(ZLayer::T3),theme.pulseOrder(),m,rgb[0],rgb[1],rgb[2],zone.group);
             }
             // A group RGB pulse changes color, not visibility. Give each light an
             // explicit off -> on -> fade envelope, also when repairing older levels.
@@ -2872,6 +2894,14 @@ namespace {
             std::sort(groups.ids.begin(),groups.ids.end());
             ids=groups.serialize();brush.groupList=ids;brush.groupKey=groups.signature();
             auto p=passageLamp(g,ramp,spike,trim);
+            if(theme.style==Style::NightDesk && !rail && !ramp && !spike && trim.kind==TrimKind::None) {
+                for(int row=0;row<3;++row) for(int col=0;col<4;++col) {
+                    if ((row+col+int(std::floor(pos.x/30.f)))%3!=0) continue;
+                    auto point=g.offset((-.36f+.24f*col)*g.width,(-.28f+.27f*row)*g.height);
+                    brush.dot(point,.073f*unit,(row%2)?theme.accent:theme.glow,6);
+                    brush.sprite(haloID,lightSprites.halo,point,.23f*unit,.23f*unit,0,theme.secondary,7);
+                }
+            }
             // A bright core also upgrades lamps from the old, permanently dim pair.
             brush.dot(p,.17f*unit,theme.glow,6);
             brush.sprite(haloID,lightSprites.halo,p,.68f*unit,.68f*unit,0,relief::material(theme.style).body,7);
@@ -2909,7 +2939,7 @@ namespace {
                 facets.index(object,Membership(object).signature(),true);
                 return;
             }
-            if (theme.realistic() || theme.zodiac()) {
+            if (theme.realistic() || theme.zodiac() || theme.studio()) {
                 if (onDecorationLayer && object->m_zOrder>=frameOrder && object->m_zOrder<=frameOrder+7 &&
                     (object->m_objectID==panelID || object->m_objectID==circleID || object->m_objectID==slopePanelID || object->m_objectID==haloID || object->m_objectID==glowID || (theme.zodiac() && object->m_objectID==1292)))
                     facets.index(object,Membership(object).signature());
@@ -3003,7 +3033,7 @@ namespace {
             std::string motif;
             appendEffects(motif,block,position,geometry,slope,spike,trim,rail,hasPanels);
             if(rail || trim.kind!=TrimKind::None)return batches.append(motif);
-            if (theme.realistic() || theme.zodiac()) {
+            if (theme.realistic() || theme.zodiac() || theme.studio()) {
                 Membership groups(block);
                 auto ids=groups.serialize();
                 DetailBrush brush{motif,block,position,theme,facets,panelWidth,circleWidth,frameOrder,ids,groups.signature()};
@@ -3409,25 +3439,12 @@ class $modify(AutoDecoratorEditor, EditorUI) {
             return false;
         }
 
-        auto sprite = ButtonSprite::create("Decor");
-        sprite->setScale(0.55f);
-        auto button = CCMenuItemSpriteExtra::create(
-            sprite, this, menu_selector(AutoDecoratorEditor::onDecorate)
-        );
+        auto button=CCMenuItemSpriteExtra::create(styles::pill("Decor",49,19,true),
+            this,menu_selector(AutoDecoratorEditor::onStylePicker));
         button->setID("auto-decorator-button");
-
-        auto menu = CCMenu::create();
+        auto menu=CCMenu::create();
         menu->setID(menuID);
         menu->addChild(button);
-        auto style = Mod::get()->getSettingValue<std::string>("style");
-        auto* styleSprite = ButtonSprite::create(style.c_str(), 99, 0, 0.65f, true);
-        styleSprite->setScale(0.53f);
-        auto* styleButton = CCMenuItemSpriteExtra::create(
-            styleSprite, this, menu_selector(AutoDecoratorEditor::onStylePicker)
-        );
-        styleButton->setID("auto-decorator-style");
-        styleButton->setPosition({0.f, -21.f});
-        menu->addChild(styleButton);
         venadix::editor_menu::add(this,menu);
         return true;
     }
@@ -3441,8 +3458,10 @@ class $modify(AutoDecoratorEditor, EditorUI) {
 
     void onStylePicker(CCObject* sender) {
         if (m_isPaused || !m_editorLayer || m_editorLayer->m_playbackMode != PlaybackMode::Not) return;
-        auto* button = static_cast<CCMenuItemSpriteExtra*>(sender);
-        styles::Picker::open(static_cast<ButtonSprite*>(button->getNormalImage()));
+        auto selection=getSelectedObjects();
+        styles::Picker::open([self=Ref<AutoDecoratorEditor>(this)] {
+            if(LevelEditorLayer::get()==self->m_editorLayer) self->onDecorate(nullptr);
+        },selection && selection->count());
     }
 
     void onDecorate(CCObject*) {

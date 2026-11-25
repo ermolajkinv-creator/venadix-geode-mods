@@ -25,7 +25,7 @@ namespace relief {
     inline Stone material(styles::Style style) {
         using enum styles::Style;
         switch (style) {
-            case ZodiacCobalt: case ZodiacNeon: case ZodiacRuins: case ZodiacEmber: case Foundry: case Dusk: case Noir: return {styles::themes[int(style)].face,styles::themes[int(style)].secondary,styles::themes[int(style)].glow,.55f};
+            case NightDesk: case AuroraRibbon: case AmberGlass: case ZodiacCobalt: case ZodiacNeon: case ZodiacRuins: case ZodiacEmber: case Foundry: case Dusk: case Noir: return {styles::themes[int(style)].face,styles::themes[int(style)].secondary,styles::themes[int(style)].glow,.55f};
             case Depressed: return {"-145a0.38a-0.78a1a1","-147a0.28a-0.56a1a1","-152a0.14a-0.36a1a1",.55f};
             case Harbor:   return {"-163a0.49a-0.78a1a1","-180a0.35a-0.49a1a1","34a0.53a-0.31a1a1",.60f};
             case Canyon:   return {"13a0.61a-0.64a1a1","19a0.59a-0.29a1a1","32a0.48a-0.17a1a1",.72f};

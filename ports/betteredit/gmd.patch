@@ -1,0 +1,211 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index b7495d9..78d5953 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -30,3 +30,7 @@ endif()
+ add_subdirectory($ENV{GEODE_SDK} ${CMAKE_CURRENT_BINARY_DIR}/geode)
+ 
+ setup_geode_mod(${PROJECT_NAME})
++
++if(ANDROID)
++    target_link_libraries(${PROJECT_NAME} z)
++endif()
+diff --git a/about.md b/about.md
+index ff3fddb..1c729e6 100644
+--- a/about.md
++++ b/about.md
+@@ -1,3 +1,5 @@
++Unofficial Android 64 port for GD 2.2091 and Geode 6.0.0. Original mod by HJfod.
++
+ # GMD API
+ 
+ An API for working with level files.
+diff --git a/include/GMD.hpp b/include/GMD.hpp
+index 68f3f60..a20909b 100644
+--- a/include/GMD.hpp
++++ b/include/GMD.hpp
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include <optional>
++#include <filesystem>
+ #include <Geode/Result.hpp>
+ #include <Geode/utils/general.hpp>
+ #include <Geode/utils/cocos.hpp>
+diff --git a/mod.json b/mod.json
+index 0fb6f71..0dfcc8e 100644
+--- a/mod.json
++++ b/mod.json
+@@ -1,12 +1,9 @@
+ {
+-	"geode": "5.0.0-beta.1",
++	"geode": "6.0.0",
+ 	"gd": {
+-		"win": "2.2081",
+-		"android": "2.2081",
+-		"mac": "2.2081",
+-		"ios": "2.2081"
++		"android": "2.2091"
+ 	},
+-	"version": "1.5.0",
++	"version": "1.5.1",
+ 	"id": "hjfod.gmd-api",
+ 	"name": "GMD API",
+ 	"developer": "HJfod",
+diff --git a/src/GMD.cpp b/src/GMD.cpp
+index 0fa3e5d..f2e5935 100644
+--- a/src/GMD.cpp
++++ b/src/GMD.cpp
+@@ -1,4 +1,10 @@
++#include <charconv>
++#include <asp/fs/std.hpp>
++#include <Geode/Geode.hpp>
++#include <Geode/cocos/robtop/xml/DS_Dictionary.h>
++#include <Geode/cocos/support/zip_support/ZipUtils.h>
+ #include "Shared.hpp"
++#include <zlib.h>
+ #include <GMD.hpp>
+ #include <Geode/utils/file.hpp>
+ #include <Geode/utils/base64.hpp>
+@@ -18,14 +24,12 @@ static std::string extensionWithoutDot(std::filesystem::path const& path) {
+ }
+ static bool verifySongFileName(std::string const& name) {
+     // Make sure that the song name is .mp3 and the name is parseable as a number
+-    if (name.ends_with(".mp3")) {
+-        try {
+-            (void)std::stoi(name.substr(0, name.size() - 4));
+-            return true;
+-        }
+-        catch(...) {}
+-    }
+-    return false;
++    if (!name.ends_with(".mp3") || name.size() == 4) return false;
++    auto digits = std::string_view(name).substr(0, name.size()-4);
++    int id;
++    auto [end, ec] = std::from_chars(digits.data(), digits.data()+digits.size(), id);
++    return digits.front() >= '0' && digits.front() <= '9' &&
++           ec == std::errc{} && end == digits.data()+digits.size();
+ }
+ 
+ ImportGmdFile::ImportGmdFile(
+@@ -67,11 +71,11 @@ geode::Result<std::string> ImportGmdFile::getLevelData() const {
+     }
+     switch (m_type.value()) {
+         case GmdFileType::Gmd: {
+-            return file::readString(m_path).mapErr([this](std::string err) { return fmt::format("Unable to read {}: {}", m_path, err); });
++            return file::readString(asp::fs::Path::fromStdPath(m_path)).mapErr([this](std::string err) { return fmt::format("Unable to read {}: {}", m_path, err); });
+         } break;
+     
+         case GmdFileType::Lvl: {
+-            GEODE_UNWRAP_INTO(auto data, file::readBinary(m_path));
++            GEODE_UNWRAP_INTO(auto data, file::readBinary(asp::fs::Path::fromStdPath(m_path)));
+             unsigned char* unzippedData;
+             auto count = ZipUtils::ccInflateMemory(
+                 data.data(),
+@@ -92,7 +96,7 @@ geode::Result<std::string> ImportGmdFile::getLevelData() const {
+         case GmdFileType::Gmd2: {
+             try {
+                 GEODE_UNWRAP_INTO(
+-                    auto unzip, file::Unzip::create(m_path)
++                    auto unzip, file::Unzip::create(asp::fs::Path::fromStdPath(m_path))
+                         .mapErr([](std::string err) { return fmt::format("Unable to read file: {}", err); })
+                 );
+ 
+@@ -140,10 +144,14 @@ geode::Result<std::string> ImportGmdFile::getLevelData() const {
+                         // @geode-ignore(unknown-resource)
+                         oldSongPath.replace_filename(oldSongPath.stem().string() + "_.mp3");
+                     }
+-                    if (std::filesystem::exists(oldSongPath)) {
++                    if (oldSongPath != songTargetPath) {
+                         std::filesystem::rename(songTargetPath, oldSongPath);
+                     }
+-                    (void)file::writeBinary(songTargetPath, songData);
++                    auto write = file::writeBinary(asp::fs::Path::fromStdPath(songTargetPath), songData);
++                    if (!write) {
++                        if (oldSongPath != songTargetPath) std::filesystem::rename(oldSongPath, songTargetPath);
++                        return Err("Unable to save song: {}", write.unwrapErr());
++                    }
+                 }
+ 
+                 GEODE_UNWRAP_INTO(
+@@ -237,23 +245,14 @@ geode::Result<ByteVector> ExportGmdFile::intoBytes() const {
+ 
+         case GmdFileType::Lvl: {
+             GEODE_UNWRAP_INTO(auto data, this->getLevelData());
+-            unsigned char* zippedData = nullptr;
+-            auto count = ZipUtils::ccDeflateMemory(
+-                reinterpret_cast<unsigned char*>(data.data()),
+-                data.size(),
+-                &zippedData
+-            );
+-            if (!count) {
++            uLongf size = compressBound(data.size());
++            ByteVector bytes(size);
++            if (compress2(bytes.data(), &size, reinterpret_cast<const Bytef*>(data.data()),
++                          data.size(), Z_DEFAULT_COMPRESSION) != Z_OK) {
+                 return Err("Unable to compress level data");
+             }
+-            auto bytes = ByteVector(
+-                reinterpret_cast<uint8_t*>(zippedData), 
+-                reinterpret_cast<uint8_t*>(zippedData + count)
+-            );
+-            if (zippedData) {
+-                delete[] zippedData;
+-            }
+-            return Ok(bytes);
++            bytes.resize(size);
++            return Ok(std::move(bytes));
+         } break;
+ 
+         case GmdFileType::Gmd2: {
+@@ -265,7 +264,7 @@ geode::Result<ByteVector> ExportGmdFile::intoBytes() const {
+                 auto path = std::filesystem::path(std::string(m_level->getAudioFileName()));
+                 json["song-file"] = path.filename().string();
+                 json["song-is-custom"] = m_level->m_songID;
+-                GEODE_UNWRAP(zip.addFrom(path));
++                GEODE_UNWRAP(zip.addFrom(asp::fs::Path::fromStdPath(path)));
+             }
+             GEODE_UNWRAP(zip.add("level.meta", json.dump()));
+             GEODE_UNWRAP(zip.add("level.data", data));
+@@ -281,7 +280,7 @@ geode::Result<ByteVector> ExportGmdFile::intoBytes() const {
+ 
+ geode::Result<> ExportGmdFile::intoFile(std::filesystem::path const& path) const {
+     GEODE_UNWRAP_INTO(auto data, this->intoBytes());
+-    GEODE_UNWRAP(file::writeBinary(path, data));
++    GEODE_UNWRAP(file::writeBinary(asp::fs::Path::fromStdPath(path), data));
+     return Ok();
+ }
+ 
+diff --git a/src/Lists.cpp b/src/Lists.cpp
+index 4f3b01e..fb98919 100644
+--- a/src/Lists.cpp
++++ b/src/Lists.cpp
+@@ -1,5 +1,10 @@
++#include <asp/fs/std.hpp>
++#include <Geode/Geode.hpp>
++#include <Geode/cocos/robtop/xml/DS_Dictionary.h>
++#include <Geode/cocos/support/zip_support/ZipUtils.h>
+ #include "Geode/binding/GJLevelList.hpp"
+ #include "Shared.hpp"
++#include <zlib.h>
+ #include <GMD.hpp>
+ #include <Geode/utils/file.hpp>
+ #include <Geode/binding/MusicDownloadManager.hpp>
+@@ -30,7 +35,7 @@ ImportGmdList& ImportGmdList::setType(GmdListFileType type) {
+ }
+ 
+ Result<Ref<GJLevelList>> ImportGmdList::intoList() {
+-    GEODE_UNWRAP_INTO(auto data, file::readString(m_impl->path)
++    GEODE_UNWRAP_INTO(auto data, file::readString(asp::fs::Path::fromStdPath(m_impl->path))
+         .mapErr([this](std::string err) { return fmt::format("Unable to read {}: {}", m_impl->path, err); })
+     );
+     handlePlistDataForParsing(data);
+@@ -78,7 +83,7 @@ geode::Result<geode::ByteVector> ExportGmdList::intoBytes() const {
+ }
+ geode::Result<> ExportGmdList::intoFile(std::filesystem::path const& path) const {
+     GEODE_UNWRAP_INTO(auto data, this->intoBytes());
+-    GEODE_UNWRAP(file::writeBinary(path, data));
++    GEODE_UNWRAP(file::writeBinary(asp::fs::Path::fromStdPath(path), data));
+     return Ok();
+ }
+ 
