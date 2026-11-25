@@ -9,6 +9,7 @@ struct Leg {
     Point delta;
     int easing;
     float rate;
+    bool curved = false;
 };
 
 // Move triggers may overlap or have gaps after editing. Their displacements add.
@@ -27,14 +28,21 @@ struct Track {
     }
     template <class Ease> Point displacement(double time, Ease ease) const {
         Point p{};
-        for (auto const& leg : legs) {
+        for (size_t i = 0; i < legs.size(); ++i) {
+            auto const& leg = legs[i];
             if (time < leg.start)
                 continue;
             double t = leg.duration ? std::clamp((time - leg.start) / leg.duration, 0., 1.) : 1.;
             if (t > 0 && t < 1)
                 t = ease(float(t), leg.easing, leg.rate);
-            p.x += leg.delta.x * t;
-            p.y += leg.delta.y * t;
+            Point d = {leg.delta.x * t, leg.delta.y * t};
+            if (leg.curved && t != 0 && t != 1) {
+                auto prev = i ? legs[i - 1].delta : leg.delta;
+                auto next = i + 1 < legs.size() ? legs[i + 1].delta : leg.delta;
+                d = wintertools::motion::segment(prev, leg.delta, next, true).offset(t);
+            }
+            p.x += d.x;
+            p.y += d.y;
         }
         return p;
     }

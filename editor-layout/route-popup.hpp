@@ -22,21 +22,21 @@ class RouteEditor : public MovementPopup {
     TextInput *xField, *yField, *seconds;
     Slider* slider;
     ButtonSprite *keyLabel, *playLabel, *modeLabel;
+    ButtonSprite* curveLabel = nullptr;
 
     virtual void insert() = 0;
     CCPoint screen(motion::Point p) const { return origin + CCPoint{float(p.x) * zoom, float(p.y) * zoom}; }
     void fit() {
-        double x = 0, y = 0, left = 0, right = 0, bottom = 0, top = 0;
-        for (auto s : steps) {
-            x += s.dx;
-            y += s.dy;
-            left = std::min(x, left);
-            right = std::max(x, right);
-            bottom = std::min(y, bottom);
-            top = std::max(y, top);
-        }
+        double left = 0, right = 0, bottom = 0, top = 0;
+        motion::visitPath(steps, !keyframes, [&](motion::Point p) {
+            left = std::min(p.x, left);
+            right = std::max(p.x, right);
+            bottom = std::min(p.y, bottom);
+            top = std::max(p.y, top);
+        });
         zoom = float(std::min({19., (width - 28) / (right - left + 1), (height - 24) / (top - bottom + 1)}));
-        origin = CCPoint{width / 2 - float(left + right) * zoom / 2, height / 2 - float(bottom + top) * zoom / 2};
+        origin =
+            CCPoint{width / 2 - float(left + right) * zoom / 2, height / 2 - float(bottom + top) * zoom / 2};
     }
     void drawRoute() {
         ink->clear();
@@ -52,12 +52,11 @@ class RouteEditor : public MovementPopup {
             if (y > 0)
                 ink->drawSegment({0, y}, {width, y}, .35f, lines);
         motion::Point p{};
-        for (auto s : steps) {
-            motion::Point end{p.x + s.dx, p.y + s.dy};
-            if (p.x != end.x || p.y != end.y)
+        motion::visitPath(steps, !keyframes, [&](motion::Point end) {
+            if (end.x != p.x || end.y != p.y)
                 ink->drawSegment(screen(p), screen(end), .85f, {.40f, .79f, .92f, .9f});
             p = end;
-        }
+        });
         p = {};
         ink->drawDot(origin, 3.5f, {.56f, 1, .68f, 1});
         for (auto s : steps) {
@@ -76,6 +75,10 @@ class RouteEditor : public MovementPopup {
         seconds->setString(fmt::format("{:g}", s.seconds));
         slider->setValue(float(std::log(s.seconds / minSeconds) / std::log(60. / minSeconds)));
         keyLabel->setString(fmt::format("Key {}/{}", key + 1, steps.size()).c_str());
+        if (curveLabel) {
+            curveLabel->getParent()->setVisible(keyframes);
+            curveLabel->setString(s.curved ? "Curved: On" : "Curved: Off");
+        }
         if (frame)
             fit();
         drawRoute();
@@ -90,7 +93,7 @@ class RouteEditor : public MovementPopup {
             message(fmt::format("Use {} to 60 seconds.", minSeconds));
             return false;
         }
-        steps[key] = {*x, *y, *t};
+        steps[key] = {*x, *y, *t, steps[key].curved};
         return true;
     }
     void stop() {
@@ -146,6 +149,19 @@ class RouteEditor : public MovementPopup {
         }
         refresh();
         hint();
+    }
+    void toggleCurve(CCObject*) {
+        if (!keyframes)
+            return;
+        stop();
+        if (!read())
+            return;
+        steps[key].curved = !steps[key].curved;
+        refresh();
+        if (steps[key].curved && steps.size() == 1)
+            message("Add a key off the line to bend the path.");
+        else
+            hint();
     }
     void slide(CCObject*) {
         stop();
@@ -306,8 +322,10 @@ class RouteEditor : public MovementPopup {
         modeLabel =
             button(dash ? "Keyframes" : "Flip Y", 102, 296, 59, menu_selector(RouteEditor::changeMode));
         status = label("", 178, 37, .34f);
-        playLabel = button("Play", 95, 125, 16, menu_selector(RouteEditor::play));
-        button("Apply", 95, 231, 16, menu_selector(RouteEditor::apply));
+        if (dash)
+            curveLabel = button("Curved: Off", 108, 65, 16, menu_selector(RouteEditor::toggleCurve));
+        playLabel = button("Play", 95, dash ? 178 : 125, 16, menu_selector(RouteEditor::play));
+        button("Apply", 95, dash ? 287 : 231, 16, menu_selector(RouteEditor::apply));
         for (auto field : {xField, yField, seconds}) {
             field->setCallback([this](std::string const&) {
                 stop();

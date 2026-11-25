@@ -19,7 +19,43 @@ std::vector<Record> parse(std::string const& level) {
     }
     return objects;
 }
+// Follow a mix of curved, straight and stationary legs through export and playback.
+void checkCurvedKeys() {
+    namespace motion = wintertools::motion;
+    std::vector<Step> route{{2, 0, 1, true}, {0, 2, .5, true}, {2, 0, 1}, {0, 0, 1, true}};
+    auto records = parse(generate({0, 0}, route, Mode::Keyframes, 1, 3, 4, 5, {}, 6).records);
+    Track ride;
+    for (size_t i = 0; i < route.size(); ++i) {
+        auto a = records[1 + i], b = records[2 + i];
+        bool curved = a.contains(378);
+        assert(curved == route[i].curved && (!curved || a.at(378) == 1));
+        assert(ride.add(
+            {ride.duration, a.at(10), {b.at(2) - a.at(2), b.at(3) - a.at(3)}, int(a.at(30)), 2, curved}));
+    }
+    assert(!records[1 + route.size()].contains(378));
+    auto ease = [](float t, int, float) { return .5 - .5 * std::cos(t * std::numbers::pi); };
+    assert(motion::sample(route, .5, false).y < 0);
+    assert(motion::sample(route, .5, true).y == 0);
+    assert(motion::sample(route, 2., false).y == 2);
+    for (double elapsed : {0., .25, .5, .8, 1., 1.125, 1.5, 2., 2.5, 3., 3.5, 4.}) {
+        auto p = motion::sample(route, elapsed, false);
+        auto q = ride.displacement(elapsed, ease);
+        assert(std::abs(p.x * 30 - q.x) < .00001 && std::abs(p.y * 30 - q.y) < .00001);
+    }
+    auto end = motion::sample(route, 3., false);
+    assert(end.x == 4 && end.y == 2);
+    auto single = motion::sample({{2, 0, 1, true}}, .5, false);
+    assert(std::abs(single.x - 1) < 1e-8 && single.y == 0);
+    auto moved = parse(generate({0, 0}, route, Mode::Moves, 1, 3, 4, 5, {10, 11, 12, 13}, 6).records);
+    assert(!moved.empty());
+    for (auto const& object : moved)
+        assert(!object.contains(378));
+    double minY = 0;
+    motion::visitPath(route, false, [&](Point p) { minY = std::min(minY, p.y); });
+    assert(minY < 0);
+}
 int main() {
+    checkCurvedKeys();
     Point orb{240, 150};
     std::vector<Step> steps{{-2, 1, .5}, {0, 0, .35}, {1, -3, 2}};
     auto key = generate(orb, steps, Mode::Keyframes, 4, 10, 11, 7, {}, 19);

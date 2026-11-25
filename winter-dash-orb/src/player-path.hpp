@@ -39,7 +39,8 @@ class RouteIndex final : public CCObject {
                                  a->m_duration * root->m_timeMod,
                                  {d.x * root->m_positionXMod, d.y * root->m_positionYMod},
                                  int(a->m_easingType),
-                                 a->m_easingRate}))
+                                 a->m_easingRate,
+                                 a->m_curve}))
                     return {};
             }
             return track;

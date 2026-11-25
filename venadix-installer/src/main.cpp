@@ -61,8 +61,8 @@ namespace {
                 {1,1,1}, {6,0,0}, "acc287fbddb02bb84cb9bce1be6dfc1eee61eefc3fd6d6bb1b8b91b984e7f3ad", true, {120,220,255}},
         Package{"venadix.winter-rainbow", "WinterRainbow", "Rainbow and custom gradients with native Area Tint triggers",
                 {1,0,1}, {6,0,0}, "d45b00ee6b64f1b75227c515609ff04fb2da3961b49480bc43c857a081f3cfdf", true, {104,201,254}},
-        Package{"venadix.winter-dash-orb", "WinterDashOrb", "Draw and preview the player's dash route",
-                {1,2,0}, {6,0,0}, "f537bc83c36947f8981aa00b45d07c3b4fc413a16cf6071ca70af6ef70eeff60", true, {132,223,218}},
+        Package{"venadix.winter-dash-orb", "WinterDashOrb", "Draw straight and curved dash paths",
+                {1,3,0}, {6,0,0}, "c00be69ceb816955f37f69862a8f547da98c2064e0849c54e7d7d946c1f455f9", true, {132,223,218}},
         Package{"venadix.winter-move-player", "WinterMovePlayer", "Draw and preview a multi-key player lift",
                 {1,1,0}, {6,0,0}, "a14bb9569d0155f9a7aa26ec6715310f782f7bd8b66b4cc5adf3fd1f7a782a0b", true, {132,223,218}}
     };

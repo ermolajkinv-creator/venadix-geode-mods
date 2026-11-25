@@ -49,6 +49,8 @@ inline Path generate(Point orb, std::vector<Step> const& steps, Mode mode, int l
             if (i < steps.size()) {
                 auto s = steps[i];
                 out << ",10," << s.seconds << ",30,13";
+                if (s.curved)
+                    out << ",378,1";
                 p.x += s.dx * 30;
                 p.y += s.dy * 30;
             }
