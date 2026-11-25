@@ -48,3 +48,23 @@ jobs:
             cp "$bundle" "$RUNNER_TEMP/packages/$(basename "$bundle" .bundle).geode"
           done
           gh release upload "$tag" packages/venadix.installer.geode packages/Winter-Glow.zip "$RUNNER_TEMP"/packages/*.geode --clobber
+      - name: Add the BetterEdit Android port and its source archive
+        if: ${{ !inputs.texture_pack_only }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: ports/betteredit
+        run: |
+          set -euo pipefail
+          tag=$(jq -r .version ../../venadix-installer/mod.json)
+          game=$(jq -r .gd.android ../../venadix-installer/mod.json)
+          loader=$(jq -r .geode ../../venadix-installer/mod.json)
+          for file in packages/*.geode; do
+            unzip -tq "$file"
+            if ! unzip -p "$file" mod.json | jq -e --arg gd "$game" --arg geode "$loader" '.gd.android == $gd and .geode == $geode' >/dev/null; then
+              exit 0
+            fi
+          done
+          python3 prepare.py
+          archive="$RUNNER_TEMP/BetterEdit-${game}-Android64-source.zip"
+          zip -qr "$archive" CMakeLists.txt README.md prepare.py *.patch sources -x '*/.git/*' '*/.git/'
+          gh release upload "$tag" packages/*.geode "$archive" --clobber
