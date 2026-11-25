@@ -30,31 +30,31 @@ namespace {
 
     const std::array packages{
         Package{"editortools.auto-decorator", "Auto Decorator", "24 styles with glowing edges and detailed inlays",
-                {1,27,0}, {6,0,0}, "a08d79f21c1ce5be1ef9cb04a464d236cf7a95139b956b0c33542d2bcd09162e",
+                {1,27,0}, {6,0,0}, "e12e92881791adae4e7425f253ffe95d04d5b1b8ed296e2e17b9f7c9c72eb94a",
                 false, {151, 240, 104}},
         Package{"venadix.collab-rooms", "Editor Collab Rooms", "Share objects, backgrounds and colours with eight editors",
-                {1,6,0}, {6,0,0}, "91e0157a29921d812af2ef3377a8a61713f6ff8e1fd855b6a4f08d8aff302de4",
+                {1,6,0}, {6,0,0}, "205f306f3c42e260ebf2c4ccbd461b209bc5c744a3b3095944d408843a59db64",
                 true, {96, 207, 244}},
         Package{"venadix.toolkit", "Venadix Toolkit", "Move preview, structures and selection tools",
-                {1,3,0}, {6,0,0}, "6279dd88a79077bbbf0230d1d1e2b2097069f8331392f99663af2f39a02df6d8",
+                {1,3,0}, {6,0,0}, "5a139d8623518fc7d18a93f495275eca8c671f2ce2fbe504eb32d25d1362ac08",
                 true, {245, 185, 100}},
         Package{"venadix.ruler", "Venadix Ruler", "Selection size, center distance and gaps",
-                {1,1,0}, {6,0,0}, "0e9d19f5b3106bade449a7005da6b912dbf862189b0a6ddd87b2edbb01991930",
+                {1,1,0}, {6,0,0}, "1aaaba3847b7eff2bc611f66450060afd081ed06976e230dac8750bf8b3d3850",
                 true, {124, 230, 207}},
         Package{"venadix.clubstep-monster-maker", "Clubstep Monster Maker", "Monster clusters with Auto Decorator",
-                {1,7,0}, {6,0,0}, "7f270d7b83b0ecea5845ff72926407e21b53556228db72014afac0365d77000e", false, {187,149,255}},
+                {1,7,0}, {6,0,0}, "5d4df29538f7e4e5e2edf58228e18588225590157c136861acb71025e8cd4f75", false, {187,149,255}},
         Package{"venadix.image-importer", "Image Importer", "Import images and videos with timed Toggles",
-                {1,4,0}, {6,0,0}, "4c5372b52a937e25f73d2bcfb864f67f453122ea6dc23821a8af26b464db99a7", true, {111,205,246}},
+                {1,4,0}, {6,0,0}, "4f5c2e491aef9ebe06a25469db9d73735369bc93b206236782e0241b2d0d910c", true, {111,205,246}},
         Package{"venadix.nine-circles", "Nine Circles", "Outline and glow with editable edge opacity",
-                {1,9,0}, {6,0,0}, "d1b9362802e97c583f9a0f3b30e84e86060a8558a3c907d05b0b9045715893dd", true, {255,174,66}},
+                {1,9,0}, {6,0,0}, "a2f13a2902a6c3182669c6b9b9059954608d72b405e8e4383b3689500efc1cee", true, {255,174,66}},
         Package{"venadix.background-maker", "Background Maker", "Timed player X lock and six backgrounds",
-                {1,6,0}, {6,0,0}, "e6878f22bffe61f38691666b369e6869e822d69d25ce94536e6c2c7e4579c28a", true, {139,211,225}},
+                {1,6,0}, {6,0,0}, "45ba3d362c739c364ef4831043bcbac4bf773ef579a56ac3aacfde595d719287", true, {139,211,225}},
         Package{"venadix.friend-icon", "Friend Icon", "Insert a detailed one-block player icon",
-                {1,2,0}, {6,0,0}, "1492cc4eb66cf0233247519e4853c4d2a50d515b75e78a4438b6c1e8f8b4f858", true, {170,216,155}},
+                {1,2,0}, {6,0,0}, "37ab620c84acfe4d7f45440ad95a0c87e35b8c336143f925e6030d24ada74a9c", true, {170,216,155}},
         Package{"venadix.jukebox-helper", "Jukebox Helper", "Video audio from Termux into Jukebox",
-                {1,1,0}, {6,0,0}, "425cd486ebb3dd1b819245d27b9ed0160ec9b16f28924d52f9f143ac93b9d292", true, {247,161,119}},
+                {1,1,0}, {6,0,0}, "5fe332a0c8dc057abab87d6d68061b41f821f03cead12a5c5cb6e86fde19b1ae", true, {247,161,119}},
         Package{"venadix.mashup-maker", "Mashup Maker", "Mix two tracks and preview the result",
-                {1,1,0}, {6,0,0}, "b27cc84c3584278ffb452717abf1db38b8957bdbfb97e5849af0e91d7c36f979", true, {191,156,248}}
+                {1,1,0}, {6,0,0}, "a69399524441974a1d46484cae7f9d4d5d421a6a3e9380adad748ed097858c02", true, {191,156,248}}
     };
     constexpr size_t count = packages.size();
     constexpr size_t rows = count;

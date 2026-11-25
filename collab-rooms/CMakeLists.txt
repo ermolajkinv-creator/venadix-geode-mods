@@ -14,3 +14,7 @@ find_package(ZLIB REQUIRED)
 target_link_libraries(CollabRooms ZLIB::ZLIB)
 find_package(OpenSSL REQUIRED COMPONENTS Crypto)
 target_link_libraries(CollabRooms OpenSSL::Crypto)
+if(ANDROID)
+    # GD exports its own OpenSSL and zlib symbols. Bind room encryption to the bundled libraries.
+    target_link_options(CollabRooms PRIVATE "LINKER:--exclude-libs,libcrypto.a:libz.a")
+endif()
