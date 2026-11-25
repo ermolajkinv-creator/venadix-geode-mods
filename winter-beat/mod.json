@@ -1,0 +1,9 @@
+{
+  "geode": "6.0.0",
+  "gd": {"win": "2.2091", "android": "2.2091"},
+  "id": "venadix.winter-beat",
+  "name": "WinterBeat",
+  "version": "v1.0.0",
+  "developer": "WinterSnowGMD",
+  "description": "Tap along to the level song, preview your selection flashing, and place editable group Pulse triggers."
+}

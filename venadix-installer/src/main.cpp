@@ -56,7 +56,9 @@ namespace {
         Package{"venadix.mashup-maker", "Winter Mashup Maker", "Mix two tracks and preview the result",
                 {1,2,1}, {6,0,0}, "1adfd8c19caeea40528ed4b48e2ddbd2ab272c7f44341c480535adad76ffdf6d", true, {191,156,248}},
         Package{"venadix.winter-type", "WinterType", "Google Fonts lettering with editable gradients",
-                {1,0,0}, {6,0,0}, "ce4eafedf27e898d34ae79939067898072cf7d5b15a07c03e92df2580af50748", true, {132,211,254}}
+                {1,0,0}, {6,0,0}, "ce4eafedf27e898d34ae79939067898072cf7d5b15a07c03e92df2580af50748", true, {132,211,254}},
+        Package{"venadix.winter-beat", "WinterBeat", "Tap to the song and pulse selected decorations",
+                {1,0,0}, {6,0,0}, "04e3436707530f88433de1be9c86496a2338a3249d5562120fca62cde6e0ad22", true, {120,220,255}}
     };
     constexpr size_t count = packages.size();
     constexpr size_t rows = count;

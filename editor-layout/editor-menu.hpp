@@ -20,7 +20,8 @@ inline constexpr std::array slots{
     Slot{"venadix.clubstep-monster-maker/maker-menu",43,99},
     Slot{"venadix.image-importer/image-menu",111,101},
     Slot{"venadix.friend-icon/friend-icon-menu",179,101},
-    Slot{"venadix.winter-type/type-menu",111,124}
+    Slot{"venadix.winter-type/type-menu",111,124},
+    Slot{"venadix.winter-beat/beat-menu",179,124}
 };
 
 inline Rect bounds(CCNode* node,CCNode* editor) {
@@ -109,7 +110,7 @@ inline void add(EditorUI* ui,CCMenu* menu) {
     constexpr char id[]="venadix/editor-shortcut-layout";
     constexpr char schema[]="venadix/layout-has-type-slot";
     if (auto previous=ui->getChildByID(id)) {
-        if(previous->getUserObject(schema)) return;
+        if(previous->getUserObject("venadix/layout-has-beat-slot")) return;
         previous->removeFromParentAndCleanup(true);
     }
     auto watcher=new LayoutWatcher;
@@ -117,6 +118,7 @@ inline void add(EditorUI* ui,CCMenu* menu) {
     watcher->autorelease();
     watcher->setID(id);
     watcher->setUserObject(schema,CCBool::create(true));
+    watcher->setUserObject("venadix/layout-has-beat-slot",CCBool::create(true));
     ui->addChild(watcher);
     watcher->schedule(schedule_selector(LayoutWatcher::refresh),.35f);
     // Place all registered menus on the first frame, after the editor init hooks.
