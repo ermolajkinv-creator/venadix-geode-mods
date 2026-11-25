@@ -293,6 +293,8 @@ class Hub final : public Popup {
         }
         bool scroll=27*((items.size()+gridColumns-1)/gridColumns)>gridH;
         grid=Grid::create(gridH,std::move(items),[this](Tool t,Grid::Action a){edit(t,a);},page==Page::Icons && secondPalette && options().iconMode==2,gridColumns);
+        // Page coordinates place the lower-left corner of the scroll viewport.
+        grid->setAnchorPoint({0,0});
         grid->setPosition({gridX,gridY}); section->addChild(grid);
         if (keep) grid->restore(old);
         if (scroll) {
