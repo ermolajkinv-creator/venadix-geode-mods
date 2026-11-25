@@ -1,0 +1,196 @@
+sheet	frame	hd_width	hd_height	uhd_width	uhd_height	style	symbol	caption
+04	GJ_playBtn_001.png	219	219	438	438	original	play
+04	GJ_creatorBtn_001.png	140	140	280	280	original	tools
+03	GJ_garageBtn_001.png	140	140	280	280	original	cube
+03	GJ_achBtn_001.png	102	108	204	216	original	cup
+03	GJ_optionsBtn_001.png	101	108	202	215	original	gear
+03	GJ_statsBtn_001.png	101	108	202	215	original	stats
+04	GJ_createBtn_001.png	209	209	418	418	tile	hammer	CREATE
+04	GJ_savedBtn_001.png	209	209	418	418	tile	folder-heart	SAVED
+04	GJ_mapBtn_001.png	209	209	418	418	tile	map	THE MAP
+04	GJ_pathsBtn_001.png	209	209	418	418	tile	route	PATHS
+04	GJ_highscoreBtn_001.png	209	209	418	418	tile	trophy	SCORES
+04	GJ_gauntletsBtn_001.png	209	209	418	418	tile	flame	GAUNTLETS
+04	GJ_featuredBtn_001.png	209	209	418	418	tile	star	FEATURED
+04	GJ_listsBtn_001.png	209	209	418	418	tile	list	LISTS
+04	GJ_searchBtn_001.png	209	209	418	418	tile	search	SEARCH
+04	GJ_mapPacksBtn_001.png	209	209	418	418	tile	layers	MAP PACKS
+04	GJ_dailyBtn_001.png	209	209	418	418	tile	sunrise	DAILY
+04	GJ_weeklyBtn_001.png	209	209	417	418	tile	crown	WEEKLY
+04	GJ_eventBtn_001.png	209	209	418	418	tile	calendar-days	EVENT
+04	GJ_challengeBtn_001.png	209	209	418	418	tile	scroll-text	QUESTS
+04	GJ_versusBtn_001.png	209	209	418	418	tile	swords	VERSUS
+04	GJ_bonusBtn_001.png	209	209	418	418	tile	moon-star	BONUS
+03	GJ_playBtn2_001.png	157	163	314	326	button	play
+03	GJ_playEditorBtn_001.png	76	79	152	158	button	play
+03	GJ_pauseBtn_001.png	76	79	152	158	button	pause
+03	GJ_pauseEditorBtn_001.png	76	79	152	158	button	pause
+03	GJ_stopEditorBtn_001.png	76	79	152	158	button	square
+03	GJ_stopMusicBtn_001.png	76	79	152	158	button	square
+03	GJ_menuBtn_001.png	123	129	246	258	button	list
+03	GJ_viewListsBtn_001.png	92	94	184	188	button	list
+03	GJ_replayBtn_001.png	123	129	246	258	button	rotate-cw
+03	GJ_resetBtn_001.png	52	55	104	110	button	rotate-ccw
+03	GJ_replayFullBtn_001.png	123	129	246	258	button	list-restart
+03	GJ_practiceBtn_001.png	123	129	246	258	button	diamond
+03	GJ_checkpointBtn_001.png	146	96	292	192	checkpoint	crystal
+03	GJ_removeCheckBtn_001.png	93	96	186	192	alert	diamond-minus
+03	GJ_normalBtn_001.png	123	129	246	258	alert	diamond:off
+03	GJ_restartCheckBtn_001.png	92	95	184	190	button	repeat-2
+03	GJ_closeBtn_001.png	92	95	184	190	button	x
+03	GJ_cancelDownloadBtn_001.png	76	79	152	158	button	x
+03	GJ_backBtn_001.png	99	102	198	204	button	chevron-left
+03	GJ_optionsBtn02_001.png	76	79	152	158	button	settings
+03	GJ_helpBtn_001.png	76	79	152	158	button	circle-help
+03	GJ_helpBtn2_001.png	92	95	184	190	button	circle-help
+03	GJ_infoBtn_001.png	92	95	184	190	button	info
+03	GJ_getSongInfoBtn_001.png	76	79	152	158	button	info
+03	GJ_profileButton_001.png	110	116	220	232	button	user-round
+03	GJ_chatBtn_001.png	92	95	184	190	button	messages-square
+03	GJ_levelLeaderboardBtn_001.png	92	95	184	190	button	chart-no-axes-column-increasing
+03	GJ_starBtn_001.png	92	95	184	190	button	star
+03	GJ_starBtn2_001.png	92	95	184	190	button	star
+03	GJ_rateDiffBtn_001.png	92	95	184	190	button	star
+03	GJ_rateDiffBtn2_001.png	92	95	184	190	button	star-half
+03	GJ_likeBtn_001.png	92	95	184	190	button	thumbs-up
+03	GJ_likeBtn2_001.png	92	95	184	190	button	thumbs-up
+03	GJ_dislikeBtn_001.png	92	95	184	190	alert	thumbs-down
+03	GJ_reportBtn_001.png	92	95	184	190	button	flag
+03	GJ_shareBtn_001.png	156	163	312	326	button	share-2
+03	GJ_newBtn_001.png	107	110	214	220	button	plus
+03	GJ_plusBtn_001.png	92	95	184	190	button	plus
+03	GJ_plus2Btn_001.png	44	47	88	94	button	plus
+03	GJ_plus3Btn_001.png	41	43	82	86	button	plus
+03	GJ_dailyRewardBtn_001.png	97	92	194	184	button	gift
+03	GJ_rewardBtn_001.png	107	106	214	212	button	gift
+03	GJ_shardsBtn_001.png	71	74	142	148	button	gem
+03	GJ_downloadBtn_001.png	76	79	152	158	button	download
+03	GJ_playMusicBtn_001.png	76	79	152	158	button	music-2
+03	GJ_musicOnBtn_001.png	76	79	152	158	button	music-2
+03	GJ_selectSongBtn_001.png	76	79	152	158	button	music
+03	GJ_musicLibraryBtn_001.png	102	108	204	216	button	library
+03	GJ_savedSongsBtn_001.png	120	123	240	246	button	library
+03	GJ_listAddBtn_001.png	67	59	133	118	button	list-plus
+03	GJ_paintBtn_001.png	81	73	162	146	button	paintbrush
+03	GJ_editHSVBtn2_001.png	66	69	132	138	button	sliders-horizontal
+03	GJ_hsv2Btn_001.png	66	69	132	138	button	sliders-horizontal
+03	GJ_hsvBtn_001.png	66	69	132	138	button	sliders-horizontal
+03	GJ_colorBtn_001.png	71	73	142	146	button	palette
+03	GJ_copyBtn2_001.png	66	69	132	138	button	copy
+03	GJ_copyBtn_001.png	92	95	184	190	button	copy
+03	GJ_copyStateBtn_001.png	66	69	131	138	button	copy-check
+03	GJ_pasteBtn2_001.png	66	69	132	138	button	clipboard-paste
+03	GJ_pasteBtn_001.png	92	95	184	190	button	clipboard-paste
+03	GJ_pasteStateBtn_001.png	66	69	132	138	button	clipboard-check
+03	GJ_pasteColorBtn_001.png	66	69	132	138	button	pipette
+03	GJ_groupIDBtn2_001.png	66	69	132	138	button	group
+03	GJ_groupIDBtn_001.png	92	95	184	190	button	group
+03	GJ_goToLayerBtn_001.png	66	69	131	138	button	layers
+03	GJ_duplicateBtn_001.png	92	95	184	190	button	copy-plus
+03	GJ_duplicateObjectBtn2_001.png	66	69	131	138	button	copy-plus
+03	GJ_duplicateObjectBtn_001.png	92	95	184	190	button	copy-plus
+03	GJ_duplicateLockedBtn_001.png	92	95	184	190	button	lock-keyhole
+03	GJ_trashBtn_001.png	82	85	164	170	alert	trash-2
+03	GJ_deleteBtn_001.png	92	95	184	190	alert	trash-2
+03	GJ_deleteSongBtn_001.png	76	79	152	158	alert	trash-2
+03	GJ_deSelBtn2_001.png	66	69	132	138	button	square-dashed
+03	GJ_deSelBtn_001.png	92	95	184	190	button	square-dashed
+03	GJ_editBtn_001.png	156	163	312	326	button	pencil
+03	GJ_editObjBtn3_001.png	66	69	132	138	button	pencil
+03	GJ_editModeBtn_001.png	92	94	184	188	button	pencil
+03	GJ_editObjBtn4_001.png	66	69	131	138	button	settings-2
+03	GJ_undoBtn_001.png	76	79	152	158	button	undo-2
+03	GJ_redoBtn_001.png	76	79	152	158	button	redo-2
+03	GJ_zoomInBtn_001.png	76	79	152	158	button	zoom-in
+03	GJ_zoomOutBtn_001.png	76	79	152	158	button	zoom-out
+03	GJ_updateBtn_001.png	92	95	184	190	button	refresh-cw
+03	GJ_audioOnBtn_001.png	76	79	152	158	button	volume-2
+03	GJ_audioOffBtn_001.png	76	79	152	158	button	volume-x
+03	GJ_musicOffBtn_001.png	76	79	152	158	button	music:off
+03	PBtn_Move_001.png	123	110	246	220	touch	arrow-left
+03	PBtn_Jump_001.png	105	110	210	220	touch	arrow-big-up
+03	PBtn_Arrow_001.png	31	25	62	50	bare	triangle-down
+03	GJ_pauseBtn_clean_001.png	48	48	96	96	bare	pause
+03	GJ_arrow_01_001.png	65	81	130	162	bare	triangle-left
+03	GJ_arrow_02_001.png	65	80	130	160	bare	triangle-left
+03	GJ_arrow_03_001.png	65	80	130	160	bare	triangle-left
+03	navArrowBtn_001.png	53	131	106	262	bare	triangle-right
+03	gj_iconBtn_on_001.png	64	67	128	134	active	square
+03	gj_iconBtn_off_001.png	64	67	128	134	inactive	square
+03	gj_shipBtn_on_001.png	64	67	128	134	active	rocket
+03	gj_shipBtn_off_001.png	64	67	128	134	inactive	rocket
+03	gj_ballBtn_on_001.png	64	67	128	134	active	circle-dot
+03	gj_ballBtn_off_001.png	64	67	128	134	inactive	circle-dot
+03	gj_birdBtn_on_001.png	64	67	128	134	active	disc-3
+03	gj_birdBtn_off_001.png	64	67	128	134	inactive	disc-3
+03	gj_dartBtn_on_001.png	64	67	128	134	active	send-horizontal
+03	gj_dartBtn_off_001.png	64	67	128	134	inactive	send-horizontal
+03	gj_robotBtn_on_001.png	64	67	128	134	active	bot
+03	gj_robotBtn_off_001.png	64	67	128	134	inactive	bot
+03	gj_spiderBtn_on_001.png	64	67	128	134	active	bug
+03	gj_spiderBtn_off_001.png	64	67	128	134	inactive	bug
+03	gj_swingBtn_on_001.png	64	67	127	134	active	orbit
+03	gj_swingBtn_off_001.png	64	67	127	134	inactive	orbit
+03	gj_jetpackBtn_on_001.png	64	67	127	134	active	backpack
+03	gj_jetpackBtn_off_001.png	64	67	127	134	inactive	backpack
+03	gj_explosionBtn_on_001.png	64	67	128	134	active	sparkles
+03	gj_explosionBtn_off_001.png	64	67	128	134	inactive	sparkles
+03	gj_streakBtn_on_001.png	64	67	128	134	active	wind
+03	gj_streakBtn_off_001.png	64	67	128	134	inactive	wind
+03	edit_buildBtn_001.png	62	60	123	120	tool-tab	square	BUILD
+03	edit_editBtn_001.png	50	60	100	120	tool-tab	hammer	EDIT
+03	edit_deleteBtn_001.png	64	59	127	118	tool-tab	trash-2	DELETE
+03	edit_viewBtn_001.png	54	60	108	120	tool-tab	eye	VIEW
+03	edit_downBtn_001.png	42	29	84	58	arrows	down	1
+03	edit_downBtn2_001.png	37	40	74	80	arrows	down	2
+03	edit_downBtn3_001.png	38	40	75	80	arrows	down	3
+03	edit_downBtn5_001.png	42	29	84	58	arrows	down	split
+03	edit_leftBtn_001.png	29	42	58	84	arrows	left	1
+03	edit_leftBtn2_001.png	44	37	88	74	arrows	left	2
+03	edit_leftBtn3_001.png	44	37	88	74	arrows	left	3
+03	edit_leftBtn5_001.png	29	42	58	84	arrows	left	split
+03	edit_rightBtn_001.png	29	42	58	84	arrows	right	1
+03	edit_rightBtn2_001.png	44	37	88	74	arrows	right	2
+03	edit_rightBtn3_001.png	44	37	88	74	arrows	right	3
+03	edit_rightBtn5_001.png	29	42	58	84	arrows	right	split
+03	edit_upBtn_001.png	42	29	84	58	arrows	up	1
+03	edit_upBtn2_001.png	37	40	74	80	arrows	up	2
+03	edit_upBtn3_001.png	37	40	74	80	arrows	up	3
+03	edit_upBtn5_001.png	42	29	84	58	arrows	up	split
+03	edit_ccwBtn_001.png	55	61	110	122	bare	rotate-ccw
+03	edit_cwBtn_001.png	53	61	106	122	bare	rotate-cw
+03	edit_flipXBtn_001.png	62	31	124	62	bare	flip-horizontal-2
+03	edit_flipYBtn_001.png	31	62	62	124	bare	flip-vertical-2
+03	edit_rotate45lBtn_001.png	50	55	100	110	bare	undo-2
+03	edit_rotate45rBtn_001.png	50	55	100	110	bare	redo-2
+03	edit_freeMoveBtn_001.png	56	39	112	78	bare	move
+03	edit_snapBtn_001.png	58	53	116	106	bare	magnet
+03	edit_enableRotateBtn_001.png	58	51	116	102	bare	rotate-cw-square
+03	edit_freeRotateBtn_001.png	50	56	100	112	bare	rotate-3d
+03	edit_rotateSnapBtn_001.png	50	55	100	110	bare	scan
+03	edit_findBtn_001.png	40	40	80	80	bare	search
+03	edit_delBtn_001.png	36	50	72	100	bare	trash
+03	edit_deselectBtn_001.png	64	32	128	64	bare	square-dashed
+03	GJ_levelComplete_001.png	758	93	1516	186	banner		LEVEL COMPLETE!
+03	GJ_practiceComplete_001.png	756	78	1512	156	banner		PRACTICE COMPLETE!
+03	GJ_newBest_001.png	579	103	1157	205	banner		NEW BEST!
+03	GJ_checkOn_001.png	70	69	140	138	check-on
+03	GJ_checkOff_001.png	62	62	124	124	check-off
+03	GJ_tabOn_001.png	64	35	128	70	tab-on
+03	GJ_tabOff_001.png	64	35	128	70	tab-off
+03	accountBtn_settings_001.png	86	83	172	166	button	settings
+03	accountBtn_friends_001.png	86	83	172	166	button	users
+03	accountBtn_messages_001.png	86	83	172	166	button	mail
+03	accountBtn_messagessent_001.png	86	83	172	166	button	send
+03	accountBtn_myLevels_001.png	86	83	172	166	button	layers
+03	accountBtn_blocked_001.png	86	83	172	166	button	shield-ban
+03	accountBtn_pending_001.png	86	83	172	166	button	clock-3
+03	accountBtn_requests_001.png	86	83	172	166	button	user-round-plus
+Launch	GJ_logo_001.png	858	104	1716	208	title		GEOMETRY DASH
+03	GJ_coinsIcon2_001.png	46	46	92	92	coin	user
+03	GJ_coinsIcon_001.png	46	46	92	92	coin	secret
+03	GJ_coinsIcon_gray_001.png	46	46	92	92	coin	gray
+03	secretCoinUI2_001.png	88	87	176	174	coin	user
+03	secretCoinUI_001.png	88	87	175	174	coin	secret
+03	usercoin_small01_001.png	25	26	50	52	coin	user
+03	sideBtn_practiceUI_001.png	54	57	108	114	checkpoint	crystal

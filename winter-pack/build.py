@@ -9,6 +9,9 @@ import zipfile
 
 from PIL import Image, ImageDraw, ImageFilter
 
+import interface as ui
+import player
+
 ROOT = Path(__file__).parent
 RESAMPLE = Image.Resampling.LANCZOS
 SNOW = (220, 250, 255)
@@ -137,13 +140,6 @@ def menu_gradient(width, height):
     return image
 
 
-# Each icon uses the original logical canvas. Transparent corners preserve hit targets.
-BUTTONS = [
-    ('GJ_playBtn_001.png',110,110,'play'), ('GJ_garageBtn_001.png',71,71,'cube'),
-    ('GJ_creatorBtn_001.png',71,71,'tools'), ('GJ_achBtn_001.png',51,54,'cup'),
-    ('GJ_optionsBtn_001.png',51,54,'gear'), ('GJ_statsBtn_001.png',51,54,'stats')
-]
-
 def button(width,height,symbol):
     s=4
     im=Image.new('RGBA',(width*s,height*s))
@@ -213,39 +209,107 @@ def png(im):
     return data.getvalue()
 
 
+def plist(atlas,frames,texture):
+    meta=dict(format=3,textureFileName=texture,realTextureFileName=texture,
+              size=f'{{{atlas.width},{atlas.height}}}',pixelFormat='RGBA8888',premultiplyAlpha=False)
+    return plistlib.dumps(dict(frames=frames,metadata=meta))
+
+
+def pack_sheet(frames,drawn,scale):
+    """Shelf-pack only the UI frames replaced by this pack; Texture Loader stacks the rest."""
+    gap=2*scale
+    sizes={f.name:f.size(scale) for f in frames}
+    ordered=sorted(sizes,key=lambda n:(-sizes[n][1],-sizes[n][0],n))
+    minimum=max(w for w,_ in sizes.values())+2*gap
+    maximum=1024*scale
+    choices=[]
+    for width in [minimum,*range(((minimum+63)//64)*64,maximum+1,64)]:
+        shelves=[]
+        poses={}
+        for name in ordered:
+            w,h=sizes[name]
+            for shelf in shelves:
+                if shelf[0]+w+gap<=width:
+                    break
+            else:
+                y=shelves[-1][1]+shelves[-1][2]+gap if shelves else gap
+                shelf=[gap,y,h]
+                shelves.append(shelf)
+            poses[name]=(shelf[0],shelf[1])
+            shelf[0]+=w+gap
+        height=shelves[-1][1]+shelves[-1][2]+gap
+        used=max(s[0] for s in shelves)
+        if height<=maximum:
+            choices.append(((max(used,height),used*height),used,height,poses))
+    _,width,height,poses=min(choices,key=lambda c:c[0])
+    atlas=Image.new('RGBA',(width,height))
+    metadata={}
+    for name,(w,h) in sizes.items():
+        x,y=poses[name]
+        atlas.paste(drawn[name].resize((w,h),RESAMPLE),(x,y))
+        metadata[name]=dict(aliases=[],spriteOffset='{0,0}',spriteSize=f'{{{w},{h}}}',
+            spriteSourceSize=f'{{{w},{h}}}',textureRect=f'{{{{{x},{y}}},{{{w},{h}}}}}',textureRotated=False)
+    return atlas,metadata
+
+
+def preview_image(drawn,path):
+    im=menu_gradient(920,562).convert('RGBA')
+    def place(key,x,y,w,h):
+        sprite=drawn[key+'_001.png'].copy()
+        sprite.thumbnail((w,h),RESAMPLE)
+        im.alpha_composite(sprite,(x-sprite.width//2,y-sprite.height//2))
+    place('GJ_logo',460,62,636,83)
+    for i,key in enumerate(['GJ_createBtn','GJ_dailyBtn','GJ_gauntletsBtn','GJ_searchBtn','GJ_featuredBtn']):
+        place(key,166+147*i,192,111,111)
+    for i,key in enumerate(['gj_iconBtn_on','gj_shipBtn_off','GJ_undoBtn','GJ_zoomInBtn','PBtn_Jump','GJ_practiceBtn','GJ_replayBtn']):
+        place(key,140+107*i,308,59,57)
+    for i,key in enumerate(['secretCoinUI','secretCoinUI2','GJ_checkpointBtn','GJ_pauseBtn_clean']):
+        place(key,304+i*104,392,54,50)
+    place('GJ_levelComplete',460,489,500,60)
+    im.convert('RGB').save(path)
+
+
 def build(out,preview=None):
+    entries={'pack.json':(ROOT/'pack.json').read_bytes()}
+    for notice in sorted(ui.FONTS.glob('*.txt')):
+        entries['licenses/'+notice.name]=notice.read_bytes()
+    specs=ui.frames()
+    drawn={}
+    for f in specs:
+        if f.style=='original':
+            drawn[f.name]=button(*f.size(1),f.symbol).resize(f.uhd,RESAMPLE)
+        else:
+            drawn[f.name]=ui.render(f)
     sky=sheet_sky()
-    icons=[button(w,h,sym) for _,w,h,sym in BUTTONS]
     cover=sky.crop((70*4,105*4,465*4,500*4)).resize((256,256),RESAMPLE).convert('RGBA')
-    badge=icons[0].resize((126,126),RESAMPLE)
-    cover.alpha_composite(badge,(66,76))
-    entries={'pack.json':(ROOT/'pack.json').read_bytes(),'pack.png':png(cover)}
+    cover.alpha_composite(drawn['GJ_playBtn_001.png'].resize((126,126),RESAMPLE),(66,76))
+    entries['pack.png']=png(cover)
     for scale,tag in [(1,''),(2,'-hd'),(4,'-uhd')]:
         entries['GJ_gradientBG'+tag+'.png']=png(menu_gradient(30*scale,320*scale))
-        atlas=Image.new('RGBA',(384*scale,182*scale))
-        frames={}
-        positions=[(2,2),(114,2),(187,2),(260,2),(2,116),(56,116)]
-        for (name,w,h,_),im,(x,y) in zip(BUTTONS,icons,positions):
-            x,y,w,h=[u*scale for u in (x,y,w,h)]
-            atlas.paste(im.resize((w,h),RESAMPLE),(x,y))
-            frames[name]=dict(aliases=[],spriteOffset='{0,0}',spriteSize=f'{{{w},{h}}}',
-                spriteSourceSize=f'{{{w},{h}}}',textureRect=f'{{{{{x},{y}}},{{{w},{h}}}}}',textureRotated=False)
-        filename='WinterMenu'+tag+'.png'
-        meta=dict(format=3,textureFileName=filename,realTextureFileName=filename,
-                  size=f'{{{atlas.width},{atlas.height}}}',pixelFormat='RGBA8888',premultiplyAlpha=False)
-        entries[filename]=png(atlas)
-        entries['GJ_GameSheet03'+tag+'.plist']=plistlib.dumps(dict(frames=frames,metadata=meta))
+        for i,color in enumerate(ui.PANEL_COLORS,1):
+            entries[f'GJ_square0{i}{tag}.png']=png(ui.surface(80,scale,color,True))
+        entries['GJ_squareB_01'+tag+'.png']=png(ui.surface(86,scale,(34,65,94),True))
+        for i,color in enumerate(ui.BUTTON_COLORS,1):
+            entries[f'GJ_button_0{i}{tag}.png']=png(ui.surface(40,scale,color,False))
+        entries['GJ_progressBar_001'+tag+'.png']=png(ui.progress(scale))
+        for name,(w,h) in ui.SLIDERS.items():
+            entries[name+tag+'.png']=png(ui.slider(name,w,h,scale))
+        for sheet in sorted({f.sheet for f in specs}):
+            atlas,frames=pack_sheet([f for f in specs if f.sheet==sheet],drawn,scale)
+            texture='WinterUI'+sheet+tag+'.png'
+            native='GJ_LaunchSheet' if sheet=='Launch' else 'GJ_GameSheet'+sheet
+            entries[texture]=png(atlas)
+            entries[native+tag+'.plist']=plist(atlas,frames,texture)
+    for name,atlas,frames in player.atlases():
+        entries[name+'.png']=png(atlas)
+        entries[name+'.plist']=plist(atlas,frames,name+'.png')
     out.parent.mkdir(parents=True,exist_ok=True)
     with zipfile.ZipFile(out,'w',compression=zipfile.ZIP_DEFLATED) as pack:
         for name,data in sorted(entries.items()):
             info=zipfile.ZipInfo(name,(2026,1,1,0,0,0))
             pack.writestr(info,data,compress_type=zipfile.ZIP_DEFLATED)
     if preview:
-        scene = menu_gradient(600, 340).convert('RGBA')
-        for (x,y,side), icon in zip([(238,54,124),(92,75,88),(424,75,88),
-                                    (192,225,52),(274,225,52),(356,225,52)], icons):
-            scene.alpha_composite(icon.resize((side,side),RESAMPLE),(x,y))
-        scene.convert('RGB').save(preview)
+        preview_image(drawn,preview)
 
 if __name__=='__main__':
     args=argparse.ArgumentParser()
