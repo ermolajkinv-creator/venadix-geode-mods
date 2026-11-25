@@ -73,6 +73,7 @@ namespace {
     };
     struct Inventory {
         std::array<Match, count> disk;
+        std::set<std::u8string> occupied;
         bool readable = false;
     };
 
@@ -88,6 +89,7 @@ namespace {
         }
         for (fs::directory_iterator it(directory, ec), end; !ec && it != end; it.increment(ec)) {
             auto const path = it->path();
+            result.occupied.insert(venadix::filenameKey(path));
             if (path.extension() != ".geode" || unrelated.contains(path)) continue;
             auto status = it->symlink_status(ec);
             if (ec) break;
@@ -146,12 +148,7 @@ namespace {
             }
             return {"Update", disk.path};
         }
-        auto target = fs::path(dirs::getModsDir().native()) / (std::string(p.id) + ".geode");
-        std::error_code ec;
-        auto status = fs::symlink_status(target, ec);
-        if (status.type() != fs::file_type::not_found || (ec && ec != std::errc::no_such_file_or_directory))
-            return {"Filename in use", {}};
-        return {"Install", target};
+        return {"Install", venadix::firstInstallPath(dirs::getModsDir().native(), p.id, inventory.occupied)};
     }
 
     std::string install(size_t i) {
@@ -161,7 +158,7 @@ namespace {
         if (!planned.available()) return planned.text;
 
         auto bundled = fs::path(Mod::get()->getResourcesDir().native()) / (std::string(p.id) + ".bundle");
-        return venadix::installVerified(bundled, planned.destination, p.sha256, [&](fs::path const& staged) -> std::string {
+        return venadix::installVerified(bundled, planned.destination, p.sha256, before.disk[i].path.empty(), [&](fs::path const& staged) -> std::string {
             auto meta = ModMetadata::createFromGeodeFile(asp::fs::Path::fromStdPath(staged));
             if (meta.hasErrors() || meta.getID() != p.id || meta.getVersion() != p.version)
                 return "The package manifest does not match the catalog.";
@@ -224,7 +221,8 @@ namespace {
         std::array<CCNode*,rows> cards{};
         std::array<std::array<CCLabelBMFont*,3>,rows> captions{};
         CCLabelBMFont* pageLabel=nullptr;
-        bool jukeboxPending = false;
+        bool jukeboxPending = false, restartPending = false;
+        std::string skipped;
         static constexpr float width = 342.f, height = 304.f;
 
         CCLabelBMFont* label(char const* text, float x, float y, float scale, ccColor3B color) {
@@ -343,7 +341,7 @@ namespace {
         void onInstallAll(CCObject*) {
             bulkRow=0;
             changedRows=0;
-            jukeboxPending=false;
+            jukeboxPending=false; restartPending=false; skipped.clear();
             bulkButton->setEnabled(false);
             restartButton->setEnabled(false);
             for (auto* button : buttons) button->setEnabled(false);
@@ -351,22 +349,33 @@ namespace {
         }
 
         void nextInstall(float) {
-            std::string error;
             if (bulkRow<rows) {
                 size_t i=bulkRow++;
                 footer->setString(fmt::format("Checking {} / {}",bulkRow,rows).c_str());
-                if (!groupAction(i,scan()).available()) return;
+                auto action = groupAction(i, scan());
+                if (!action.available()) {
+                    std::string_view reason = action.text;
+                    if (reason == "Restart game") restartPending = true;
+                    else if (reason != "Installed" && reason != "Newer installed" &&
+                             reason != "Android only" && reason != "ARM64 only")
+                        skipped += fmt::format("\n{} - {}", packages[i].title, reason);
+                    return;
+                }
                 if (usesJukebox(i) && needsJukebox()) { jukeboxPending=true; return; }
-                error=installGroup(i);
-                if (error.empty()) { ++changedRows; return; }
+                auto error = installGroup(i);
+                if (error.empty()) ++changedRows;
+                else skipped += "\n" + error;
+                return;
             }
             unschedule(schedule_selector(CatalogPopup::nextInstall));
             bulkButton->setEnabled(true);
             restartButton->setEnabled(true);
             refresh();
-            if (!error.empty()) { FLAlertLayer::create("My Mods",error,"OK")->show(); return; }
-            std::string text=changedRows ? "Installed available mods. Restart GD to load them." : "Available mods are already up to date.";
-            if (jukeboxPending) text+=" Use Get Jukebox for the music tools.";
+            std::string text;
+            if (changedRows || restartPending) text = "Restart GD to load the installed mods.";
+            if (!skipped.empty()) text += "\nCheck these mods in Geode:" + skipped;
+            if (jukeboxPending) text += "\nUse Get Jukebox for the music tools.";
+            if (text.empty()) text = "Available mods are already up to date.";
             FLAlertLayer::create("My Mods",text,"OK")->show();
         }
 

@@ -19,6 +19,10 @@ jobs:
         run: |
           python3 winter-pack/check.py packages/Winter-Glow.zip
           python3 winter-pack/check.py --material packages/Material-Winter.zip
+      - name: Test fresh catalog installs and filename collisions
+        run: |
+          g++ -std=c++23 -O2 venadix-installer/tests/catalog-files.cpp -ldl -o "$RUNNER_TEMP/catalog-test"
+          "$RUNNER_TEMP/catalog-test" "$(mktemp -d)"
       - name: Test safe attempts, recordings and route search
         run: |
           g++ -std=c++23 -O2 venadix-installer/tests/training.cpp -o "$RUNNER_TEMP/training-test"

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "catalog-files.hpp"
 #include <Geode/utils/crypto.hpp>
 #include <asp/fs/std.hpp>
 #include <chrono>
@@ -19,7 +20,7 @@ namespace venadix {
     // the installed file in place. Staging beside the target keeps rename on one volume.
     template<class Check>
     std::string installVerified(fs::path const& source, fs::path const& target,
-                                std::string_view expected, Check checkBeforeCommit) {
+                                std::string_view expected, bool fresh, Check checkBeforeCommit) {
         std::error_code ec;
         auto const stamp = std::chrono::steady_clock::now().time_since_epoch().count();
         fs::path stage;
@@ -41,6 +42,11 @@ namespace venadix {
         if (digest(cleanup.file) != expected) return "The bundled file failed its integrity check.";
         auto problem = checkBeforeCommit(cleanup.file);
         if (!problem.empty()) return problem;
+        if (fresh) {
+            if (auto error = publishNew(cleanup.file, target))
+                return "Could not create the new package. " + error.message();
+            return {};
+        }
         fs::rename(cleanup.file, target, ec);
         if (ec) return "Geode could not replace the mod file. Check that the file is writable.";
         return {};
