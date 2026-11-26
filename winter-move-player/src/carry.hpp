@@ -3,9 +3,12 @@
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/LevelEditorLayer.hpp>
 #include <Geode/modify/PlayerObject.hpp>
+#include <Geode/modify/SpawnTriggerGameObject.hpp>
 
 namespace winterlift {
 using namespace geode::prelude;
+
+inline int liftSpeed() { return std::clamp(Mod::get()->getSettingValue<int>("lift-speed"), 1, 4); }
 
 // Match the generated boarding trigger as well as the cap. Other sticky or invisible
 // blocks must retain GD's usual collision behaviour.
@@ -17,6 +20,9 @@ class LiftSources : public CCObject {
     };
     std::unordered_multimap<int, Landing> groupCaps;
     std::unordered_multimap<EffectGameObject*, WeakRef<GameObject>> sensorCaps;
+    using SpawnGroups = std::unordered_map<int, std::vector<EffectGameObject*>>;
+    std::unordered_set<EffectGameObject*> timedTriggers;
+    int speed = liftSpeed();
     std::vector<WeakRef<GameObject>> legacyCaps;
     static constexpr char key[] = "venadix.winter-move-player/boarding";
 
@@ -28,11 +34,53 @@ class LiftSources : public CCObject {
         // Lifts through 1.2.0 placed their sensor above the player centre.
         return std::abs(delta.x) < .1f && (std::abs(delta.y - 3.f) < .1f || std::abs(delta.y - 21.5f) < .1f);
     }
+    // Only retime complete chains exported by Lift. A Move and the Spawn scheduling
+    // its successor must use the same clock; zero-distance keys are deliberate waits.
+    void indexTiming(EffectGameObject* sensor, int platform, SpawnGroups const& groups) {
+        auto moving = [](EffectGameObject* move) {
+            return move->m_moveOffset.x != 0 || move->m_moveOffset.y != 0;
+        };
+        if (sensor->m_objectID == 901) {
+            if (moving(sensor))
+                timedTriggers.insert(sensor);
+            return;
+        }
+        int leg = sensor->m_targetGroupID;
+        std::unordered_set<int> visited;
+        std::vector<EffectGameObject*> timed;
+        while (true) {
+            auto it = groups.find(leg);
+            if (it == groups.end() || !visited.insert(leg).second)
+                return;
+            EffectGameObject* move = nullptr;
+            SpawnTriggerGameObject* next = nullptr;
+            for (auto member : it->second) {
+                if (member->m_objectID == 901 && member->m_targetGroupID == platform && !move)
+                    move = member;
+                else if (member->m_objectID == 1268 && !next)
+                    next = typeinfo_cast<SpawnTriggerGameObject*>(member);
+                else
+                    return;
+            }
+            if (!move || (next && (next->m_delayRange != 0 ||
+                                   std::abs(next->m_spawnDelay - move->m_duration) > .0001f)))
+                return;
+            if (moving(move)) {
+                timed.push_back(move);
+                if (next)
+                    timed.push_back(next);
+            }
+            if (!next)
+                break;
+            leg = next->m_targetGroupID;
+        }
+        timedTriggers.insert(timed.begin(), timed.end());
+    }
     void build(GJBaseGameLayer* layer) {
         std::vector<EffectGameObject*> touch;
         std::unordered_multimap<int, GameObject*> caps;
         std::unordered_set<int> followX, otherMotion;
-        std::unordered_multimap<int, int> spawnedMoves;
+        SpawnGroups spawned;
         std::unordered_set<GameObject*> seen;
         auto add = [&](GameObject* o) {
             if (isCap(o)) {
@@ -56,9 +104,9 @@ class LiftSources : public CCObject {
                 return;
             if (e->m_isTouchTriggered && !e->m_isSpawnTriggered)
                 touch.push_back(e);
-            else if (e->m_isSpawnTriggered && e->m_objectID == 901)
+            else if (e->m_isSpawnTriggered)
                 for (int i = 0; i < e->m_groupCount; ++i)
-                    spawnedMoves.emplace(e->getGroupID(i), e->m_targetGroupID);
+                    spawned[e->getGroupID(i)].push_back(e);
         };
         auto ed = typeinfo_cast<LevelEditorLayer*>(layer);
         if (auto objects = ed ? ed->getAllObjects() : layer->m_objects)
@@ -74,6 +122,8 @@ class LiftSources : public CCObject {
                 if (!aligned(sensor->m_startPosition - cap->m_startPosition) && !atBoardingPoint(cap, sensor))
                     continue;
                 sensorCaps.emplace(sensor, cap);
+                if (speed > 1)
+                    indexTiming(sensor, group, spawned);
                 if (!followGroups
                          .emplace(cap, followX.contains(group) && !otherMotion.contains(group) ? group : 0)
                          .second)
@@ -89,9 +139,10 @@ class LiftSources : public CCObject {
             if (e->m_objectID == 901)
                 link(e->m_targetGroupID, e);
             else {
-                auto [first, last] = spawnedMoves.equal_range(e->m_targetGroupID);
-                for (; first != last; ++first)
-                    link(first->second, e);
+                if (auto it = spawned.find(e->m_targetGroupID); it != spawned.end())
+                    for (auto member : it->second)
+                        if (member->m_objectID == 901)
+                            link(member->m_targetGroupID, e);
             }
         }
     }
@@ -111,6 +162,25 @@ class LiftSources : public CCObject {
             index->release();
         }
         return index;
+    }
+    // GD reads the duration when it schedules the action. Keep the editable
+    // record intact for saves, repeats, restarts and undo in the editor.
+    template <class Run>
+    static void runTimed(GJBaseGameLayer* layer, EffectGameObject* trigger, float& seconds, Run run) {
+        auto index = layer ? static_cast<LiftSources*>(layer->getUserObject(key)) : nullptr;
+        if (!index && trigger->m_isTouchTriggered)
+            index = get(layer);
+        if (!index || !index->timedTriggers.contains(trigger)) {
+            run();
+            return;
+        }
+        struct Restore {
+            float& value;
+            float original;
+            ~Restore() { value = original; }
+        } restore{seconds, seconds};
+        seconds /= index->speed;
+        run();
     }
     static void clear(GJBaseGameLayer* layer) {
         if (auto index = static_cast<LiftSources*>(layer->getUserObject(key))) {
@@ -370,6 +440,10 @@ class $modify(LiftMotion, GJBaseGameLayer) {
         }
         return true;
     }
+    void triggerMoveCommand(EffectGameObject* move) {
+        LiftSources::runTimed(this, move, move->m_duration,
+                              [&] { GJBaseGameLayer::triggerMoveCommand(move); });
+    }
     int checkCollisions(PlayerObject* player, float dt, bool ignoreDamage) {
         int result = GJBaseGameLayer::checkCollisions(player, dt, ignoreDamage);
         // Native contact may adjust the cube again after its update (e.g. a rising solid).
@@ -378,14 +452,16 @@ class $modify(LiftMotion, GJBaseGameLayer) {
         return result;
     }
     void playerTouchedTrigger(PlayerObject* player, EffectGameObject* sensor) {
+        auto index = player && sensor && sensor->m_isTouchTriggered &&
+                             (sensor->m_objectID == 901 || sensor->m_objectID == 1268)
+                         ? LiftSources::get(this)
+                         : nullptr;
         GJBaseGameLayer::playerTouchedTrigger(player, sensor);
-        if (player && sensor && sensor->m_isTouchTriggered &&
-            (sensor->m_objectID == 901 || sensor->m_objectID == 1268))
-            if (auto index = LiftSources::get(this))
-                index->onSensor(sensor, [&](GameObject* cap, int follow) {
-                    // The thin sensor extends three units above the cap.
-                    static_cast<LiftRider*>(player)->board(cap, follow, 3.1);
-                });
+        if (index)
+            index->onSensor(sensor, [&](GameObject* cap, int follow) {
+                // The thin sensor extends three units above the cap.
+                static_cast<LiftRider*>(player)->board(cap, follow, 3.1);
+            });
     }
     void moveObjects(CCArray* objects, double dx, double dy, bool lockPlayerY) {
         auto first = static_cast<LiftRider*>(m_player1);
@@ -409,6 +485,12 @@ class $modify(LiftMotion, GJBaseGameLayer) {
             first->carry();
         if (carrySecond)
             second->carry();
+    }
+};
+class $modify(LiftSpawn, SpawnTriggerGameObject) {
+    void triggerObject(GJBaseGameLayer* layer, int id, std::vector<int> const* remap) {
+        LiftSources::runTimed(layer, this, m_spawnDelay,
+                              [&] { SpawnTriggerGameObject::triggerObject(layer, id, remap); });
     }
 };
 class $modify(LiftEditorSession, LevelEditorLayer) {

@@ -6,7 +6,17 @@
   },
   "id": "venadix.winter-move-player",
   "name": "WinterMovePlayer",
-  "version": "v1.2.3",
+  "version": "v1.2.4",
   "developer": "WinterSnowGMD",
-  "description": "Turn a selected object into a smooth touch-activated player lift."
+  "description": "Turn a selected object into a smooth touch-activated player lift.",
+  "settings": {
+    "lift-speed": {
+      "name": "Lift Speed",
+      "description": "Movement speed for Winter lifts in the editor preview and in levels, including existing lifts. 1x uses the times saved in the level. Stationary keys keep their duration.",
+      "type": "int",
+      "min": 1,
+      "max": 4,
+      "default": 2
+    }
+  }
 }

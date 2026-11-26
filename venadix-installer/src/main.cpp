@@ -64,7 +64,7 @@ namespace {
         Package{"venadix.winter-dash-orb", "WinterDashOrb", "Ride editable paths at normal dash orb speed",
                 {1,4,2}, {6,0,0}, "c0633e2f1149c1efffb9692e6f99c6215bc9ec712b9cb701d1418612ee85dffb", true, {132,223,218}},
         Package{"venadix.winter-move-player", "WinterMovePlayer", "Ride a lift along its path and tap to jump off",
-                {1,2,3}, {6,0,0}, "54147689d5b974c3b9540052016160a54f4c34ae3467e6d635a23660d8888f39", true, {132,223,218}}
+                {1,2,4}, {6,0,0}, "8b77ca6a2d3f8969d50516d75b3d031432b126586f4923cbf8ba3d20755a0e67", true, {132,223,218}}
     };
     constexpr size_t count = packages.size();
     constexpr size_t rows = count;

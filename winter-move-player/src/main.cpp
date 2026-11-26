@@ -52,7 +52,7 @@ class LiftPopup final : public wintertools::RouteEditor {
   public:
     static void open(LevelEditorLayer* ed, GameObject* selected) {
         auto p = new LiftPopup;
-        if (!p->initRoute(ed, selected, false)) {
+        if (!p->initRoute(ed, selected, false, 0, liftSpeed())) {
             delete p;
             return;
         }

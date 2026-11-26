@@ -115,7 +115,7 @@ class RouteEditor : public MovementPopup {
         }
     }
     void resetPreview() {
-        timeline.rebuild(route, normalPace);
+        timeline.rebuild(route, normalPace, options.liftSpeed);
         time = 0;
         lastTick = -1;
         showTime(false);
@@ -273,11 +273,12 @@ class RouteEditor : public MovementPopup {
         history.finishInput();
         for (auto field : {xField, yField, seconds})
             field->unfocus();
-        RouteToolsPopup::open(route, history, options, dash, [self = Ref(this), before = route]() {
-            if (self->route != before)
+        auto closed = [self = Ref(this), before = route, speed = options.liftSpeed]() {
+            if (self->route != before || self->options.liftSpeed != speed)
                 self->refresh();
             self->hint();
-        });
+        };
+        RouteToolsPopup::open(route, history, options, dash, std::move(closed));
     }
     void undo(CCObject*) {
         stop();
@@ -322,7 +323,8 @@ class RouteEditor : public MovementPopup {
         playLabel->setString("Pause");
         scheduleUpdate();
         message(
-            fmt::format("Preview at {:g}x{}", options.speeds[options.speed], options.loop ? " (loop)" : ""));
+            fmt::format("Preview at {:g}x{}", dash ? options.speeds[options.speed] : double(options.liftSpeed),
+                        options.loop ? " (loop)" : ""));
     }
     void update(float dt) override {
         time = timeline.advance(time, double(dt) * options.speeds[options.speed], options.loop);
@@ -416,12 +418,13 @@ class RouteEditor : public MovementPopup {
     }
 
   protected:
-    bool initRoute(LevelEditorLayer* ed, GameObject* object, bool isDash, double pace = 0) {
+    bool initRoute(LevelEditorLayer* ed, GameObject* object, bool isDash, double pace = 0, int liftSpeed = 1) {
         if (!Popup::init(356, 266, "GJ_square05.png"))
             return false;
         editor = ed;
         normalPace = pace;
         options.normalSpeed = pace > 0;
+        options.liftSpeed = liftSpeed;
         picked->addObject(object);
         dash = route.keyframes = isDash;
         minSeconds = dash ? .05 : .1;
@@ -450,7 +453,7 @@ class RouteEditor : public MovementPopup {
         canvas->addChild(cursor, 1);
         xField = input("X blocks", "", 305, 203);
         yField = input("Y blocks", "", 305, 162);
-        seconds = input("Seconds", "", 305, 121);
+        seconds = input(dash ? "Seconds" : "Base seconds", "", 305, 121);
         durationLabel = label("Duration", 44, 103, .34f);
         slider = Slider::create(this, menu_selector(RouteEditor::slide), .65f);
         slider->setLiveDragging(true);

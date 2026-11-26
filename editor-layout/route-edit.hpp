@@ -175,7 +175,7 @@ struct Timeline {
     double total = 0;
     DashDistance path;
     double pace = 0;
-    void rebuild(Draft const& route, double normalPace = 0) {
+    void rebuild(Draft const& route, double normalPace = 0, int liftSpeed = 1) {
         pace = normalPace;
         path = {};
         steps = route.steps;
@@ -189,6 +189,11 @@ struct Timeline {
         } else if (route.keyframes)
             resolveKeyTimes(distanceKeys(steps, route.travelSeconds),
                             [&](size_t i, KeyRun, double duration) { steps[i].seconds = duration; });
+        else if (liftSpeed > 1) {
+            for (auto& s : steps)
+                if (std::lround(s.dx * 30) || std::lround(s.dy * 30))
+                    s.seconds /= liftSpeed;
+        }
         total = 0;
         for (auto s : steps)
             total += s.seconds;

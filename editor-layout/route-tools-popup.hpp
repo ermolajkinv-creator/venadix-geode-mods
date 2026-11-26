@@ -11,7 +11,7 @@ struct RouteOptions {
     static constexpr std::array grid{.1, .5, 1.};
     static constexpr std::array speeds{1., .5, .25, 2.};
     size_t snap = 0, speed = 0;
-    int slot = 1;
+    int slot = 1, liftSpeed = 1;
     bool loop = false, normalSpeed = false;
 };
 
@@ -32,7 +32,8 @@ class RouteToolsPopup : public MovementPopup {
         snapLabel->setString(fmt::format("Snap {:g}", options.grid[options.snap]).c_str());
         slotLabel->setString(
             fmt::format("Slot {}: {}", options.slot, saved().empty() ? "Empty" : "Saved").c_str());
-        speedLabel->setString(fmt::format("Speed {:g}x", options.speeds[options.speed]).c_str());
+        speedLabel->setString((dash ? fmt::format("Speed {:g}x", options.speeds[options.speed])
+                                    : fmt::format("Lift {}x", options.liftSpeed)).c_str());
         loopLabel->setString(options.loop ? "Loop: On" : "Loop: Off");
         saveLabel->setString(replacing ? "Replace?" : "Save");
     }
@@ -155,9 +156,15 @@ class RouteToolsPopup : public MovementPopup {
         action("Load", 2, 78, [this] { load(); });
 
         speedLabel = action("Speed", 0, 44, [this] {
-            options.speed = (options.speed + 1) % options.speeds.size();
+            if (dash) {
+                options.speed = (options.speed + 1) % options.speeds.size();
+                message("Preview speed changed.");
+            } else {
+                options.liftSpeed = options.liftSpeed % 4 + 1;
+                Mod::get()->setSettingValue("lift-speed", options.liftSpeed);
+                message("Lift speed for preview and gameplay.");
+            }
             labels();
-            message("Preview speed changed.");
         });
         loopLabel = action("Loop", 1, 44, [this] {
             options.loop = !options.loop;

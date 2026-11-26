@@ -76,6 +76,26 @@ void playbackAndSlots() {
         assert(!decode(bad, true));
 }
 
+void liftTiming() {
+    Draft route{{{1.4, .3, 1.5}, {.8, 1.1, 1.5}, {.5, 1.5, 1.5}, {.3, 1.7, 1.5}, {.3, 1.7, 1.5}}};
+    Timeline original, faster;
+    original.rebuild(route);
+    for (int speed : {1, 2, 3, 4}) {
+        faster.rebuild(route, 0, speed);
+        assert(faster.total == 7.5 / speed);
+        for (int tick = 0; tick <= 60; ++tick) {
+            auto before = original.position(original.total * tick / 60, true);
+            auto after = faster.position(faster.total * tick / 60, true);
+            assert(std::hypot(before.x - after.x, before.y - after.y) < 1e-8);
+        }
+    }
+    route.steps.insert(route.steps.begin() + 2, {.001, 0, 1.25}); // rounds to a stationary Move
+    faster.rebuild(route, 0, 2);
+    assert(faster.total == 5 && faster.steps[2].seconds == 1.25);
+    auto start = faster.position(1.5, true), end = faster.position(2.75, true);
+    assert(start.x == end.x && start.y == end.y && route.steps[0].seconds == 1.5);
+}
+
 void history() {
     History h;
     Draft draft{{{1, 1, 1}}, true};
@@ -112,5 +132,6 @@ void history() {
 int main() {
     editGeometry();
     playbackAndSlots();
+    liftTiming();
     history();
 }
