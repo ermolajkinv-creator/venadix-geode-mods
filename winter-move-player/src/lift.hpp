@@ -35,7 +35,7 @@ inline Lift generate(float x, float top, float width, std::vector<Step> const& s
     out.imbue(std::locale::classic());
     out << std::fixed << std::setprecision(4);
     out << "1,1,2," << x << ",3," << top + 1.5f << ",20," << layer << ",57," << group << ",128," << w / 30.f
-        << ",129,0.1,135,1,495,1,496,1;";
+        << ",129,0.1,135,1;";
     size_t count = 1;
     auto trigger = [&](int id, double tx, double ty) {
         out << "1," << id << ",2," << tx << ",3," << ty << ",20," << layer << ",36,1";

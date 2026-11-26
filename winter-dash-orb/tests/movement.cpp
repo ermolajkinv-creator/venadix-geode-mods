@@ -185,6 +185,12 @@ void checkStationaryDash() {
 }
 void checkLiftPassenger() {
     using namespace winterlift;
+    assert(canBoard(true, false, false, false, false));  // riding
+    assert(!canBoard(true, false, false, true, true));   // queued touch, before GD applies the jump
+    assert(!canBoard(true, true, true, false, true));    // one stale grounded flag at takeoff
+    assert(!canBoard(true, false, true, false, true));   // released input, still moving away
+    assert(!canBoard(false, false, false, false, true)); // falling back through the contact tolerance
+    assert(canBoard(true, false, false, false, true));   // landed
     assert(onLift(-12, 12, 30, -15, 15, 30, false, true));
     assert(onLift(-12, 12, 27, -15, 15, 30, false, true)); // contact with the legacy block below its cap
     assert(onLift(-12, 12, 25, -15, 15, 25, true, true));
@@ -251,7 +257,7 @@ int main() {
             auto r = parse(winterlift::generate(30, 100, 60, {{0, distance, 2}}, follow, 3, 12, {}).records);
             assert(r.size() == 2);
             auto cap = r[0], move = r[1];
-            assert(cap.at(1) == 1 && cap.at(135) == 1 && cap.at(495) == 1 && cap.at(496) == 1);
+            assert(cap.at(1) == 1 && cap.at(135) == 1 && !cap.contains(495) && !cap.contains(496));
             assert(move.at(1) == 901 && move.at(11) == 1 && move.at(51) == cap.at(57));
             assert(move.at(3) - cap.at(3) == 3 && move.at(2) == cap.at(2) && move.at(30) == 13);
             assert(move.at(129) == .1 && move.at(128) == cap.at(128));

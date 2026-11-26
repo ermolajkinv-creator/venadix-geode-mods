@@ -12,6 +12,13 @@ inline bool onLift(double left, double right, double foot, double capLeft, doubl
     return gap >= (grounded ? -3.5 : -.5) && gap <= 1.;
 }
 
+// Ground flags can still describe the previous tick at takeoff.
+inline bool canBoard(bool grounded, bool rising, bool movingUp, bool pending, bool departed) {
+    if (pending || (rising && (!grounded || movingUp)))
+        return false;
+    return !departed || (grounded && !movingUp);
+}
+
 // Only supply the vertical travel the native collision pass has not already applied.
 inline double remainingTravel(double platformDelta, double playerDelta) {
     return platformDelta - std::clamp(playerDelta, std::min(0., platformDelta), std::max(0., platformDelta));
