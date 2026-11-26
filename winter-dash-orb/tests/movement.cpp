@@ -197,11 +197,23 @@ void checkLiftPassenger() {
     assert(!onLift(15, 45, 30, -15, 15, 30, false, true));
     assert(!onLift(-12, 12, 40, -15, 15, 30, false, false));
     assert(!onLift(-12, 12, 0, -15, 15, 30, false, true));
-    for (double dy : {-4., 4.}) {
-        assert(remainingTravel(dy, 0) == dy);
-        assert(remainingTravel(dy, dy / 2) == dy / 2);
-        assert(remainingTravel(dy, dy) == 0);
+    // Five 1.5-second legs like an authored slow diagonal ascent. Native classic
+    // physics advances the cube every tick, even when a Move has no displacement.
+    std::vector<Step> route{{1.4, .3, 1.5}, {.8, 1.1, 1.5}, {.5, 1.5, 1.5}, {.3, 1.7, 1.5}, {.3, 1.7, 1.5}};
+    for (int hz : {30, 120, 240}) {
+        Seat seat{-5, 16.5, false};
+        auto rider = seat.position(100, 42, 95);
+        for (int tick = 1; tick <= hz * 8; ++tick) {
+            auto cap = wintertools::motion::sample(route, double(tick) / hz, true);
+            double x = 100 + 30 * cap.x, y = 42 + 30 * cap.y;
+            rider = seat.position(x, y, rider.x + 311.58 / hz);
+            assert(std::abs(rider.x - x + 5) < 1e-7 && std::abs(rider.y - y - 16.5) < 1e-7);
+        }
+        assert(std::abs(rider.x - 194) < 1e-7 && std::abs(rider.y - 247.5) < 1e-7);
     }
+    Seat vertical{0, -16.5, true};
+    auto inverted = vertical.position(99, 80, 325);
+    assert(inverted.x == 325 && inverted.y == 63.5);
 }
 int main() {
     checkStationaryDash();

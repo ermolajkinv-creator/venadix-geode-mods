@@ -6,7 +6,7 @@
   },
   "id": "venadix.winter-move-player",
   "name": "WinterMovePlayer",
-  "version": "v1.2.2",
+  "version": "v1.2.3",
   "developer": "WinterSnowGMD",
   "description": "Turn a selected object into a smooth touch-activated player lift."
 }

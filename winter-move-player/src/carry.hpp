@@ -10,16 +10,37 @@ using namespace geode::prelude;
 // Match the generated boarding trigger as well as the cap. Other sticky or invisible
 // blocks must retain GD's usual collision behaviour.
 class LiftSources : public CCObject {
-    std::unordered_map<int, std::vector<CCPoint>> boarding;
-    std::unordered_set<int> followX, otherMotion;
+    std::unordered_map<GameObject*, int> followGroups;
+    struct Landing {
+        WeakRef<GameObject> cap;
+        WeakRef<EffectGameObject> sensor;
+    };
+    std::unordered_multimap<int, Landing> groupCaps;
+    std::unordered_multimap<EffectGameObject*, WeakRef<GameObject>> sensorCaps;
     std::vector<WeakRef<GameObject>> legacyCaps;
     static constexpr char key[] = "venadix.winter-move-player/boarding";
 
+    static bool isCap(GameObject* o) {
+        return o && o->m_objectID == 1 && o->m_isHide && std::abs(o->m_scaleY - .1f) < .001f &&
+               o->m_groupCount;
+    }
+    static bool aligned(CCPoint delta) {
+        // Lifts through 1.2.0 placed their sensor above the player centre.
+        return std::abs(delta.x) < .1f && (std::abs(delta.y - 3.f) < .1f || std::abs(delta.y - 21.5f) < .1f);
+    }
     void build(GJBaseGameLayer* layer) {
         std::vector<EffectGameObject*> touch;
+        std::unordered_multimap<int, GameObject*> caps;
+        std::unordered_set<int> followX, otherMotion;
         std::unordered_multimap<int, int> spawnedMoves;
         std::unordered_set<GameObject*> seen;
         auto add = [&](GameObject* o) {
+            if (isCap(o)) {
+                if (seen.insert(o).second)
+                    for (int i = 0; i < o->m_groupCount; ++i)
+                        caps.emplace(o->getGroupID(i), o);
+                return;
+            }
             if (!o || (!o->m_isTrigger && o->m_objectID != 901 && o->m_objectID != 1268) ||
                 !seen.insert(o).second)
                 return;
@@ -46,18 +67,51 @@ class LiftSources : public CCObject {
         if (layer->m_spawnObjectsArray)
             for (auto o : CCArrayExt<CCObject*>(layer->m_spawnObjectsArray))
                 add(typeinfo_cast<GameObject*>(o));
+        auto link = [&](int group, EffectGameObject* sensor) {
+            auto [first, last] = caps.equal_range(group);
+            for (; first != last; ++first) {
+                auto cap = first->second;
+                if (!aligned(sensor->m_startPosition - cap->m_startPosition) && !atBoardingPoint(cap, sensor))
+                    continue;
+                sensorCaps.emplace(sensor, cap);
+                if (!followGroups
+                         .emplace(cap, followX.contains(group) && !otherMotion.contains(group) ? group : 0)
+                         .second)
+                    continue;
+                groupCaps.emplace(group, Landing{cap, sensor});
+                if (cap->m_isExtraSticky && cap->m_isDontBoostY) {
+                    legacyCaps.emplace_back(cap);
+                    cap->m_isExtraSticky = cap->m_isDontBoostY = false;
+                }
+            }
+        };
         for (auto e : touch) {
             if (e->m_objectID == 901)
-                boarding[e->m_targetGroupID].push_back(e->m_startPosition);
+                link(e->m_targetGroupID, e);
             else {
-                auto [begin, end] = spawnedMoves.equal_range(e->m_targetGroupID);
-                for (auto i = begin; i != end; ++i)
-                    boarding[i->second].push_back(e->m_startPosition);
+                auto [first, last] = spawnedMoves.equal_range(e->m_targetGroupID);
+                for (; first != last; ++first)
+                    link(first->second, e);
             }
         }
     }
 
   public:
+    static bool atBoardingPoint(GameObject* cap, EffectGameObject* sensor) {
+        return aligned(sensor->getRealPosition() - cap->getRealPosition());
+    }
+    static LiftSources* get(GJBaseGameLayer* layer) {
+        if (!layer || (layer->m_isEditor && layer->m_playbackMode != PlaybackMode::Playing))
+            return nullptr;
+        auto index = static_cast<LiftSources*>(layer->getUserObject(key));
+        if (!index) {
+            index = new LiftSources;
+            index->build(layer);
+            layer->setUserObject(key, index);
+            index->release();
+        }
+        return index;
+    }
     static void clear(GJBaseGameLayer* layer) {
         if (auto index = static_cast<LiftSources*>(layer->getUserObject(key))) {
             for (auto& ref : index->legacyCaps)
@@ -68,49 +122,31 @@ class LiftSources : public CCObject {
     }
     // A zero group denotes a lift with independently authored horizontal movement.
     static std::optional<int> match(GJBaseGameLayer* layer, GameObject* cap) {
-        if (!cap || cap->m_objectID != 1 || !cap->m_isHide || std::abs(cap->m_scaleY - .1f) > .001f ||
-            !cap->m_groupCount || cap->m_isGroupDisabled || cap->m_isNoTouch ||
-            (layer->m_isEditor && layer->m_playbackMode != PlaybackMode::Playing))
+        if (!isCap(cap) || cap->m_isGroupDisabled || cap->m_isNoTouch)
             return {};
-        auto index = static_cast<LiftSources*>(layer->getUserObject(key));
-        if (!index) {
-            index = new LiftSources;
-            index->build(layer);
-            layer->setUserObject(key, index);
-            index->release();
-        }
-        for (int i = 0; i < cap->m_groupCount; ++i) {
-            auto found = index->boarding.find(cap->getGroupID(i));
-            if (found == index->boarding.end())
-                continue;
-            for (auto p : found->second) {
-                auto d = p - cap->m_startPosition;
-                // 21.5 is the spacing in lifts generated up to 1.2.0.
-                if (std::abs(d.x) < .1f && (std::abs(d.y - 3.f) < .1f || std::abs(d.y - 21.5f) < .1f)) {
-                    if (cap->m_isExtraSticky && cap->m_isDontBoostY) {
-                        index->legacyCaps.emplace_back(cap);
-                        cap->m_isExtraSticky = cap->m_isDontBoostY = false;
-                    }
-                    int group = found->first;
-                    return index->followX.contains(group) && !index->otherMotion.contains(group) ? group : 0;
-                }
-            }
+        if (auto index = get(layer)) {
+            auto found = index->followGroups.find(cap);
+            if (found != index->followGroups.end())
+                return found->second;
         }
         return {};
     }
-};
-class $modify(LiftEditorSession, LevelEditorLayer) {
-    void onPlaytest() {
-        LiftSources::clear(this);
-        LevelEditorLayer::onPlaytest();
+    template <class Board> void onSensor(EffectGameObject* sensor, Board board) {
+        auto [first, last] = sensorCaps.equal_range(sensor);
+        for (; first != last; ++first)
+            if (auto cap = first->second.lock())
+                board(cap.data(), followGroups.at(cap.data()));
     }
-    void onStopPlaytest() {
-        LiftSources::clear(this);
-        LevelEditorLayer::onStopPlaytest();
+    template <class Board> void onGround(GameObject* ground, Board board) {
+        for (int i = 0; i < ground->m_groupCount; ++i) {
+            auto [first, last] = groupCaps.equal_range(ground->getGroupID(i));
+            for (; first != last; ++first)
+                if (auto cap = first->second.cap.lock())
+                    board(cap.data(), followGroups.at(cap.data()), first->second.sensor.lock().data());
+        }
     }
 };
-
-inline bool touchesSurface(PlayerObject* player, GameObject* cap) {
+inline bool touchesSurface(PlayerObject* player, GameObject* cap, double aboveFace = 1.) {
     if (cap->m_isGroupDisabled || cap->m_isNoTouch)
         return false;
     auto body = player->getObjectRect();
@@ -118,12 +154,20 @@ inline bool touchesSurface(PlayerObject* player, GameObject* cap) {
     bool inverted = player->m_isUpsideDown;
     return onLift(body.getMinX(), body.getMaxX(), inverted ? body.getMaxY() : body.getMinY(),
                   surface.getMinX(), surface.getMaxX(), inverted ? surface.getMinY() : surface.getMaxY(),
-                  inverted, player->m_isOnGround || player->m_touchingGround);
+                  inverted, player->m_isOnGround || player->m_touchingGround, aboveFace);
 }
+
+struct SavedSeat : CCObject {
+    WeakRef<GameObject> cap, departed;
+    Seat seat{};
+    bool inverted;
+};
 
 class $modify(LiftRider, PlayerObject) {
     struct Fields {
         WeakRef<GameObject> support, departed;
+        Seat seat{};
+        bool inverted = false;
         bool pending = false;
         double jumpTimeAtPress = 0;
     };
@@ -134,6 +178,91 @@ class $modify(LiftRider, PlayerObject) {
                canBoard(grounded, m_isRising, playerIsMovingUp(), m_fields->pending,
                         m_fields->departed.lock() == cap);
     }
+    bool validPassenger() {
+        return isVanillaPlayer() && !m_isDead && !m_isDashing && !m_isSideways && !m_wasTeleported &&
+               !m_isLocked &&
+               (!m_gameLayer->m_isEditor || m_gameLayer->m_playbackMode == PlaybackMode::Playing);
+    }
+    // Called on landing or on the first moving step. Subsequent steps reuse this contact.
+    bool board(GameObject* cap, int followsX, double aboveFace = 1.) {
+        if (m_fields->support.lock() == cap)
+            return true;
+        if (m_fields->support.lock() || !validPassenger() || !canRide(cap) ||
+            !touchesSurface(this, cap, aboveFace))
+            return false;
+        auto p = getRealPosition(), c = cap->getRealPosition();
+        auto surface = cap->getObjectRect(), body = getObjectRect();
+        double foot = m_isUpsideDown ? body.getMaxY() : body.getMinY();
+        double face = m_isUpsideDown ? surface.getMinY() : surface.getMaxY();
+        m_fields->seat = {p.x - c.x, (face - c.y) + (p.y - foot), followsX != 0 && !m_isPlatformer};
+        m_fields->inverted = m_isUpsideDown;
+        m_fields->support = cap;
+        m_fields->departed = nullptr;
+        return true;
+    }
+    void detach() {
+        m_fields->departed = WeakRef<GameObject>(m_fields->support);
+        m_fields->support = nullptr;
+    }
+    void carry() {
+        auto cap = m_fields->support.lock();
+        if (!cap)
+            return;
+        if (!validPassenger() || cap->m_isGroupDisabled || cap->m_isNoTouch ||
+            m_fields->inverted != m_isUpsideDown) {
+            detach();
+            return;
+        }
+        auto p = getRealPosition(), c = cap->getRealPosition();
+        auto target = m_fields->seat.position(c.x, c.y, p.x);
+        if (m_isPlatformer || m_fields->seat.nativeFollowX) {
+            auto surface = cap->getObjectRect(), body = getObjectRect();
+            double dx = target.x - p.x;
+            if (body.getMaxX() + dx <= surface.getMinX() || body.getMinX() + dx >= surface.getMaxX()) {
+                detach();
+                return;
+            }
+        }
+        CCPoint next{float(target.x), float(target.y)};
+        if (next.x != p.x || next.y != p.y) {
+            setPosition(next);
+            m_position = next;
+        }
+        // Hold the foot on the surface between collision passes, including a stationary key.
+        if (isInNormalMode() || m_isRobot) {
+            m_isRising = false;
+            m_isOnGround = m_touchingGround = true;
+            m_yVelocity = 0;
+        }
+    }
+    void hitGround(GameObject* ground, bool notFlipped) {
+        PlayerObject::hitGround(ground, notFlipped);
+        if (ground && ground->m_groupCount && !m_fields->support.lock() && validPassenger())
+            if (auto index = LiftSources::get(m_gameLayer))
+                index->onGround(ground, [&](GameObject* cap, int follow, EffectGameObject* sensor) {
+                    if (board(cap, follow) && sensor && !sensor->m_isGroupDisabled && !sensor->m_isNoTouch &&
+                        LiftSources::atBoardingPoint(cap, sensor) && !sensor->hasBeenActivated() &&
+                        !sensor->hasBeenActivatedByPlayer(this)) {
+                        // Collision with the solid can stop the foot just outside the thin touch hitbox.
+                        // Dispatch through GD so the same native Move/Spawn chain starts on landing.
+                        m_gameLayer->playerTouchedTrigger(this, sensor);
+                    }
+                });
+    }
+    void update(float dt) {
+        auto before = m_fields->support.lock();
+        bool walking = before && m_isPlatformer;
+        float startX = walking ? getRealPosition().x - before->getRealPosition().x : 0.f;
+        PlayerObject::update(dt);
+        auto cap = m_fields->support.lock();
+        if (!cap)
+            return;
+        if (walking && before.data() == cap.data()) {
+            // Player physics owns walking. A nested platform update may have carried us too.
+            m_fields->seat.x += (getRealPosition().x - cap->getRealPosition().x) - startX;
+        }
+        carry();
+    }
     void groundForTakeoff() {
         if ((isInNormalMode() || m_isRobot) && !(m_isRising && playerIsMovingUp()))
             m_isOnGround = m_touchingGround = true;
@@ -143,17 +272,19 @@ class $modify(LiftRider, PlayerObject) {
             return;
         auto support = m_fields->support.lock();
         auto cap = support.data();
-        if (!cap || !touchesSurface(this, cap)) {
+        if (cap) {
+            if (!validPassenger() || cap->m_isGroupDisabled || cap->m_isNoTouch ||
+                m_isUpsideDown != m_fields->inverted)
+                return;
+        } else {
             if (!m_isOnGround && !m_touchingGround)
                 return;
             cap = m_lastGroundObject;
-            if (!LiftSources::match(m_gameLayer, cap) || !touchesSurface(this, cap))
+            if (!LiftSources::match(m_gameLayer, cap) || !touchesSurface(this, cap) || !canRide(cap))
                 return;
         }
-        if (!canRide(cap))
-            return;
         m_fields->support = nullptr;
-        m_fields->departed = cap;
+        m_fields->departed = WeakRef<GameObject>(cap);
         m_fields->pending = true;
         m_fields->jumpTimeAtPress = m_lastJumpTime;
         // A manually carried cube/robot can touch the face between GD's collision passes.
@@ -179,58 +310,49 @@ class $modify(LiftRider, PlayerObject) {
             if (tap)
                 m_jumpBuffered = true;
         }
+        auto jumpTime = m_lastJumpTime;
         PlayerObject::updateJump(dt);
+        if (m_fields->support.lock() && m_lastJumpTime != jumpTime && playerIsMovingUp())
+            detach();
         if (tap)
             m_jumpBuffered = false;
         m_fields->pending = false;
-    }
-    void boarded(GameObject* cap) {
-        m_fields->support = cap;
-        m_fields->departed = nullptr;
     }
     bool left(GameObject* cap) { return m_fields->departed.lock() == cap; }
     void resetObject() {
         *m_fields.self() = {};
         PlayerObject::resetObject();
     }
-    static constexpr char checkpointKey[] = "venadix.winter-move-player/departed";
+    static constexpr char checkpointKey[] = "venadix.winter-move-player/seat";
     void saveToCheckpoint(PlayerCheckpoint* point) {
         PlayerObject::saveToCheckpoint(point);
-        if (point)
-            point->setUserObject(checkpointKey, m_fields->departed.lock().data());
+        if (!point)
+            return;
+        if (!m_fields->support.lock() && !m_fields->departed.lock()) {
+            point->setUserObject(checkpointKey, nullptr);
+            return;
+        }
+        auto saved = new SavedSeat;
+        saved->cap = m_fields->support;
+        saved->departed = m_fields->departed;
+        saved->seat = m_fields->seat;
+        saved->inverted = m_fields->inverted;
+        point->setUserObject(checkpointKey, saved);
+        saved->release();
     }
     void loadFromCheckpoint(PlayerCheckpoint* point) {
         *m_fields.self() = {};
         PlayerObject::loadFromCheckpoint(point);
-        if (point)
-            m_fields->departed = static_cast<GameObject*>(point->getUserObject(checkpointKey));
+        if (auto saved = point ? static_cast<SavedSeat*>(point->getUserObject(checkpointKey)) : nullptr) {
+            m_fields->support = saved->cap;
+            m_fields->departed = saved->departed;
+            m_fields->seat = saved->seat;
+            m_fields->inverted = saved->inverted;
+        }
     }
+    void clearSeat() { *m_fields.self() = {}; }
 };
 
-struct Passenger {
-    LiftRider* player;
-    GameObject* cap = nullptr;
-    double capY = 0, playerY = 0;
-    void board(GameObject* candidate) {
-        if (cap || !player || !player->canRide(candidate) || !touchesSurface(player, candidate))
-            return;
-        player->boarded(candidate);
-        cap = candidate;
-        capY = cap->getRealPosition().y;
-        playerY = player->getRealPosition().y;
-    }
-    void carry() const {
-        if (!cap || !player->canRide(cap))
-            return;
-        auto pos = player->getRealPosition();
-        auto dy = remainingTravel(cap->getRealPosition().y - capY, pos.y - playerY);
-        if (!std::isfinite(dy) || dy == 0)
-            return;
-        pos.y += static_cast<float>(dy);
-        player->setPosition(pos);
-        player->m_position = pos;
-    }
-};
 class $modify(LiftMotion, GJBaseGameLayer) {
     bool isLiftBatch(CCArray* objects, int group) {
         auto members = getGroup(group);
@@ -248,28 +370,63 @@ class $modify(LiftMotion, GJBaseGameLayer) {
         }
         return true;
     }
+    int checkCollisions(PlayerObject* player, float dt, bool ignoreDamage) {
+        int result = GJBaseGameLayer::checkCollisions(player, dt, ignoreDamage);
+        // Native contact may adjust the cube again after its update (e.g. a rising solid).
+        if (player && !player->m_isPlatformer)
+            static_cast<LiftRider*>(player)->carry();
+        return result;
+    }
+    void playerTouchedTrigger(PlayerObject* player, EffectGameObject* sensor) {
+        GJBaseGameLayer::playerTouchedTrigger(player, sensor);
+        if (player && sensor && sensor->m_isTouchTriggered &&
+            (sensor->m_objectID == 901 || sensor->m_objectID == 1268))
+            if (auto index = LiftSources::get(this))
+                index->onSensor(sensor, [&](GameObject* cap, int follow) {
+                    // The thin sensor extends three units above the cap.
+                    static_cast<LiftRider*>(player)->board(cap, follow, 3.1);
+                });
+    }
     void moveObjects(CCArray* objects, double dx, double dy, bool lockPlayerY) {
-        Passenger first{static_cast<LiftRider*>(m_player1)};
-        Passenger second{m_gameState.m_isDualMode ? static_cast<LiftRider*>(m_player2) : nullptr};
-        bool stopFollowing = false;
-        if ((dy != 0 || dx != 0) && objects && m_player1)
+        auto first = static_cast<LiftRider*>(m_player1);
+        auto second = m_gameState.m_isDualMode ? static_cast<LiftRider*>(m_player2) : nullptr;
+        bool stopFollowing = false, carryFirst = false, carrySecond = false;
+        if ((dy != 0 || dx != 0) && objects && first)
             for (auto o : CCArrayExt<GameObject*>(objects)) {
                 auto group = LiftSources::match(this, o);
                 if (!group)
                     continue;
-                first.board(o);
-                second.board(o);
-                // Only gate the native X lock for this lift's own vertical Move group.
-                if (dx != 0 && *group &&
-                    (first.player->left(o) || (second.player && second.player->left(o))) &&
-                    isLiftBatch(objects, *group))
+                bool rider1 = first->board(o, *group);
+                bool rider2 = second && second->board(o, *group);
+                carryFirst |= rider1;
+                carrySecond |= rider2;
+                if (!rider1 && !rider2 && dx != 0 && *group &&
+                    (first->left(o) || (second && second->left(o))) && isLiftBatch(objects, *group))
                     stopFollowing = true;
             }
-        if (stopFollowing && !first.cap && !second.cap)
-            dx = 0;
-        GJBaseGameLayer::moveObjects(objects, dx, dy, lockPlayerY);
-        first.carry();
-        second.carry();
+        GJBaseGameLayer::moveObjects(objects, stopFollowing ? 0 : dx, dy, lockPlayerY);
+        if (carryFirst)
+            first->carry();
+        if (carrySecond)
+            second->carry();
     }
 };
+class $modify(LiftEditorSession, LevelEditorLayer) {
+    void clearPassengers() {
+        if (m_player1)
+            static_cast<LiftRider*>(m_player1)->clearSeat();
+        if (m_player2)
+            static_cast<LiftRider*>(m_player2)->clearSeat();
+        LiftSources::clear(this);
+    }
+    void onPlaytest() {
+        clearPassengers();
+        LevelEditorLayer::onPlaytest();
+    }
+    void onStopPlaytest() {
+        clearPassengers();
+        LevelEditorLayer::onStopPlaytest();
+    }
+};
+
 } // namespace winterlift
