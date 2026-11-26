@@ -1,5 +1,7 @@
 #include "../../editor-layout/route-edit.hpp"
 #include "../../winter-move-player/src/lift.hpp"
+#include "../../winter-move-player/src/passenger.hpp"
+#include "../src/dash-clock.hpp"
 #include "../src/ride.hpp"
 #include <cassert>
 #include <map>
@@ -155,7 +157,49 @@ void checkNormalDashSpeed() {
     assert(close(mid.x, 1.5) && close(mid.y, 2));
 }
 
+void checkStationaryDash() {
+    Track track;
+    assert(track.add({0, 20, {0, 120}, 0, 2}));
+    auto path = track.distancePath();
+    for (int hz : {30, 60, 120, 240}) {
+        for (bool onlyLevel : {false, true}) {
+            DashClock clock;
+            clock.rebase(14, 8);
+            wintertools::motion::DashCursor cursor;
+            for (int i = 1; i <= hz; ++i) {
+                auto time = double(i) / hz;
+                auto player = onlyLevel ? 14. : 14. + time;
+                auto level = onlyLevel ? 8. + time : 8.;
+                double dt = clock.tick(player, level);
+                // The player's unmodified coordinates can be identical on every call.
+                auto pos = path->advance(cursor, 100 * dt, dt);
+                assert(std::abs(pos.y - time * 100) < 1e-7 && pos.x == 0);
+                assert(clock.tick(player, level) == 0);
+            }
+            clock.rebase(9, 23); // a practice checkpoint with different clock origins
+            assert(clock.tick(9, 23) == 0 && clock.tick(9, 23.125) == .125);
+        }
+    }
+    assert(speedPortal(.7f) == 1 && speedPortal(.9f) == 0 && speedPortal(1.1f) == 2 &&
+           speedPortal(1.3f) == 3 && speedPortal(1.6f) == 4);
+}
+void checkLiftPassenger() {
+    using namespace winterlift;
+    assert(onLift(-12, 12, 30, -15, 15, 30, false, true));
+    assert(onLift(-12, 12, 27, -15, 15, 30, false, true)); // contact with the legacy block below its cap
+    assert(onLift(-12, 12, 25, -15, 15, 25, true, true));
+    assert(!onLift(15, 45, 30, -15, 15, 30, false, true));
+    assert(!onLift(-12, 12, 40, -15, 15, 30, false, false));
+    assert(!onLift(-12, 12, 0, -15, 15, 30, false, true));
+    for (double dy : {-4., 4.}) {
+        assert(remainingTravel(dy, 0) == dy);
+        assert(remainingTravel(dy, dy / 2) == dy / 2);
+        assert(remainingTravel(dy, dy) == 0);
+    }
+}
 int main() {
+    checkStationaryDash();
+    checkLiftPassenger();
     checkNormalDashSpeed();
     checkDistanceTiming();
     Point orb{240, 150};
@@ -209,7 +253,8 @@ int main() {
             auto cap = r[0], move = r[1];
             assert(cap.at(1) == 1 && cap.at(135) == 1 && cap.at(495) == 1 && cap.at(496) == 1);
             assert(move.at(1) == 901 && move.at(11) == 1 && move.at(51) == cap.at(57));
-            assert(move.at(3) > cap.at(3) && move.at(2) == cap.at(2) && move.at(30) == 13);
+            assert(move.at(3) - cap.at(3) == 3 && move.at(2) == cap.at(2) && move.at(30) == 13);
+            assert(move.at(129) == .1 && move.at(128) == cap.at(128));
             assert(move.at(29) == distance * 30 && move.at(10) == 2 && move.at(58) == follow);
         }
     assert(!winterlift::generate(0, 0, 30, {{0, 2, 0}}, false, 0, 1, {}).count);

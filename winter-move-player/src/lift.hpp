@@ -41,9 +41,10 @@ inline Lift generate(float x, float top, float width, std::vector<Step> const& s
         out << "1," << id << ",2," << tx << ",3," << ty << ",20," << layer << ",36,1";
         ++count;
     };
-    auto touch = [&] { out << ",11,1,128," << w / 30.f; };
+    // A narrow sensor meets the feet at the lip of the cap.
+    auto touch = [&] { out << ",11,1,128," << w / 30.f << ",129,0.1"; };
     if (steps.size() > 1) {
-        trigger(1268, x, top + 23.f);
+        trigger(1268, x, top + 4.5f);
         touch();
         out << ",51," << legGroups.front() << ",63,0;";
     }
@@ -51,7 +52,7 @@ inline Lift generate(float x, float top, float width, std::vector<Step> const& s
         auto s = steps[i];
         auto tx = x + 30. * i;
         if (steps.size() == 1) {
-            trigger(901, x, top + 23.f);
+            trigger(901, x, top + 4.5f);
             touch();
         } else {
             trigger(901, tx, top - 60.f);

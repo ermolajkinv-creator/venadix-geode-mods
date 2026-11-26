@@ -48,7 +48,7 @@ class RoutePopup final : public wintertools::RouteEditor {
         complete(error, "Hold the dash orb to ride the path");
     }
 
-    // Estimate the entry speed for the editor. Gameplay measures GD's actual dash on each physics tick.
+    // Estimate the entry speed for the editor. Gameplay uses the player's active speed portal and the ring multiplier.
     static double previewPace(LevelEditorLayer* ed, GameObject* orb) {
         if (!Mod::get()->getSettingValue<bool>("normal-dash-speed"))
             return 0;

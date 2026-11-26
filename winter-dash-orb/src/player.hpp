@@ -1,4 +1,5 @@
 #pragma once
+#include "dash-clock.hpp"
 #include "player-path.hpp"
 #include <Geode/modify/LevelEditorLayer.hpp>
 #include <Geode/modify/PlayerObject.hpp>
@@ -18,7 +19,8 @@ class $modify(RideEditor, LevelEditorLayer) {
 struct PlayerRide : Ride {
     std::shared_ptr<wintertools::motion::DashDistance const> normalPath;
     wintertools::motion::DashCursor cursor;
-    double lastTime = 0;
+    DashClock clock;
+    double ringSpeed = 1;
     WeakRef<DashRingObject> anchor;
     Point anchorStart{};
     bool anchorMoved = false;
@@ -43,10 +45,13 @@ class $modify(RoutedPlayer, PlayerObject) {
         auto& ride = m_fields->ride;
         ride.track = std::move(track);
         ride.start = m_gameLayer->m_gameState.m_levelTime;
-        ride.origin = {m_position.x, m_position.y};
+        auto origin = getRealPosition();
+        ride.origin = {origin.x, origin.y};
         if (Mod::get()->getSettingValue<bool>("normal-dash-speed")) {
             ride.normalPath = ride.track->distancePath();
-            ride.lastTime = ride.start;
+            ride.clock.rebase(m_totalTime, ride.start);
+            if (std::isfinite(orb->m_dashSpeed) && orb->m_dashSpeed > 0)
+                ride.ringSpeed = orb->m_dashSpeed;
             if (ride.normalPath)
                 return;
         }
@@ -59,8 +64,6 @@ class $modify(RoutedPlayer, PlayerObject) {
         }
     }
     void update(float dt) {
-        auto before = m_position;
-        auto active = m_fields->ride.track.get();
         PlayerObject::update(dt);
         auto& ride = m_fields->ride;
         if (!ride.track)
@@ -73,16 +76,9 @@ class $modify(RoutedPlayer, PlayerObject) {
         Point position;
         bool finished;
         if (ride.normalPath) {
-            // Capture what GD just moved, including the ring's Dash Speed, portals and time warp.
-            // The historical route clock/slow moving trigger must not overwrite this progress.
-            auto from = active == ride.track.get() ? Point{before.x, before.y} : ride.origin;
-            double distance = std::hypot(m_position.x - from.x, m_position.y - from.y);
-            if (!std::isfinite(distance) || !std::isfinite(now) || now < ride.lastTime) {
-                ride = {};
-                return;
-            }
-            auto offset = ride.normalPath->advance(ride.cursor, distance, now - ride.lastTime);
-            ride.lastTime = now;
+            auto seconds = ride.clock.tick(m_totalTime, now);
+            auto speed = LevelTools::valueForSpeedMod(speedPortal(m_playerSpeed)) * ride.ringSpeed;
+            auto offset = ride.normalPath->advance(ride.cursor, speed * seconds, seconds);
             position = {ride.origin.x + offset.x, ride.origin.y + offset.y};
             finished = ride.normalPath->finished(ride.cursor);
         } else {
@@ -135,7 +131,10 @@ class $modify(RoutedPlayer, PlayerObject) {
     void loadFromCheckpoint(PlayerCheckpoint* point) {
         PlayerObject::loadFromCheckpoint(point);
         auto saved = point ? static_cast<SavedRide*>(point->getUserObject(checkpointKey)) : nullptr;
-        m_fields->ride = (m_isDashing && saved) ? saved->value : PlayerRide{};
+        auto& ride = m_fields->ride;
+        ride = (m_isDashing && saved) ? saved->value : PlayerRide{};
+        if (ride.normalPath && m_gameLayer)
+            ride.clock.rebase(m_totalTime, m_gameLayer->m_gameState.m_levelTime);
     }
 };
 } // namespace winterdash
