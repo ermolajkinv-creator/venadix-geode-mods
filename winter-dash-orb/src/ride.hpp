@@ -1,4 +1,5 @@
 #pragma once
+#include "../../editor-layout/dash-distance.hpp"
 #include "path.hpp"
 #include <memory>
 #include <optional>
@@ -54,6 +55,29 @@ struct Track {
                     valid = false;
             });
         return valid ? track : nullptr;
+    }
+    std::shared_ptr<wintertools::motion::DashDistance const> distancePath() const {
+        using namespace wintertools::motion;
+        auto path = std::make_shared<DashDistance>();
+        auto sorted = legs;
+        std::stable_sort(sorted.begin(), sorted.end(),
+                         [](Leg const& a, Leg const& b) { return a.start < b.start; });
+        double endTime = 0;
+        for (size_t i = 0; i < sorted.size(); ++i) {
+            auto& leg = sorted[i];
+            double gap = leg.start - endTime;
+            // Spawn delays are serialized separately from durations. Allow for GD's float rounding.
+            constexpr double tolerance = .0002;
+            if (gap < -tolerance)
+                return {}; // Concurrent, hand-edited moves compose in time.
+            if (gap > tolerance)
+                path->hold(gap);
+            auto previous = i ? sorted[i - 1].delta : leg.delta;
+            auto next = i + 1 < sorted.size() ? sorted[i + 1].delta : leg.delta;
+            path->append(segment(previous, leg.delta, next, leg.curved), leg.duration);
+            endTime = leg.start + leg.duration;
+        }
+        return path;
     }
     template <class Ease> Point displacement(double time, Ease ease) const {
         for (auto const& run : keyEasings) {

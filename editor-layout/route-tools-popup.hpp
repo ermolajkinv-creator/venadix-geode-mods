@@ -12,7 +12,7 @@ struct RouteOptions {
     static constexpr std::array speeds{1., .5, .25, 2.};
     size_t snap = 0, speed = 0;
     int slot = 1;
-    bool loop = false;
+    bool loop = false, normalSpeed = false;
 };
 
 class RouteToolsPopup : public MovementPopup {
@@ -95,8 +95,9 @@ class RouteToolsPopup : public MovementPopup {
             return false;
         setTitle("Route tools");
         status = label("", 171, 16, .33f);
-        action("Split key", 0, 211,
-               [this] { edit([&] { return motion::splitKey(route, dash ? .05 : .1); }, "Key split"); });
+        action("Split key", 0, 211, [this] {
+            edit([&] { return motion::splitKey(route, dash ? .05 : .1, options.normalSpeed); }, "Key split");
+        });
         action("Add pause", 1, 211,
                [this] { edit([&] { return motion::insertHold(route); }, "Pause inserted"); });
         snapLabel = action("Snap", 2, 211, [this] {
@@ -135,8 +136,9 @@ class RouteToolsPopup : public MovementPopup {
                 message("Nothing to redo.");
             }
         });
-        action("Round trip", 2, 151,
-               [this] { edit([&] { return motion::roundTrip(route); }, "Return path added"); });
+        action("Round trip", 2, 151, [this] {
+            edit([&] { return motion::roundTrip(route, options.normalSpeed); }, "Return path added");
+        });
 
         label("Route presets", 171, 128, .35f);
         constexpr std::array names{"Arch", "Zigzag", "Elevator"};

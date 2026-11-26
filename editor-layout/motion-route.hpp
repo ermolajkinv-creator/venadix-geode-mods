@@ -93,6 +93,21 @@ inline Segment segment(std::vector<Step> const& steps, size_t i, bool nativeMove
         return {{std::round(d.x * 30) / 30, std::round(d.y * 30) / 30}, {}, {}, false};
     return segment(i ? delta(i - 1) : d, d, i + 1 < steps.size() ? delta(i + 1) : d, steps[i].curved);
 }
+// Use the same chords for the curve drawn in the editor and the ride's distance scale.
+template <class Visit> void visitSegment(Segment leg, Visit visit) {
+    int pieces = leg.curved ? 24 : 1;
+    for (int j = 1; j <= pieces; ++j)
+        visit(leg.offset(double(j) / pieces));
+}
+inline double arcLength(Segment leg) {
+    Point previous{};
+    double length = 0;
+    visitSegment(leg, [&](Point end) {
+        length += std::hypot(end.x - previous.x, end.y - previous.y);
+        previous = end;
+    });
+    return length;
+}
 // Draw and frame the editable coordinates. Moves round to level units only at playback/export.
 template <class Visit> void visitPath(std::vector<Step> const& steps, bool nativeMoves, Visit visit) {
     Point start{};
@@ -100,11 +115,7 @@ template <class Visit> void visitPath(std::vector<Step> const& steps, bool nativ
     for (size_t i = 0; i < steps.size(); ++i) {
         auto leg =
             nativeMoves ? Segment{{steps[i].dx, steps[i].dy}, {}, {}, false} : segment(steps, i, false);
-        int pieces = leg.curved ? 24 : 1;
-        for (int j = 1; j <= pieces; ++j) {
-            auto d = leg.offset(double(j) / pieces);
-            visit(Point{start.x + d.x, start.y + d.y});
-        }
+        visitSegment(leg, [&](Point d) { visit(Point{start.x + d.x, start.y + d.y}); });
         start.x += leg.delta.x;
         start.y += leg.delta.y;
     }
@@ -117,11 +128,13 @@ struct KeyTiming {
     KeyTime mode;
     bool referenceOnly;
 };
-inline std::vector<KeyTiming> distanceKeys(std::vector<Step> const& steps, double travelSeconds) {
+inline std::vector<KeyTiming> distanceKeys(std::vector<Step> const& steps, double travelSeconds,
+                                           double pace = 0) {
     std::vector<KeyTiming> keys;
     double totalLength = 0;
-    for (auto s : steps) {
-        auto length = std::hypot(s.dx, s.dy);
+    for (size_t i = 0; i < steps.size(); ++i) {
+        auto s = steps[i];
+        auto length = pace > 0 ? arcLength(segment(steps, i, false)) : std::hypot(s.dx, s.dy);
         keys.push_back({length, s.seconds, length > 0 ? KeyTime::Dist : KeyTime::Time, false});
         totalLength += length;
     }
@@ -135,7 +148,7 @@ inline std::vector<KeyTiming> distanceKeys(std::vector<Step> const& steps, doubl
         double groupSeconds = 0;
         do {
             auto& k = keys[end];
-            k.seconds = travelSeconds * (k.distance / totalLength);
+            k.seconds = pace > 0 ? k.distance / pace : travelSeconds * (k.distance / totalLength);
             k.referenceOnly = end != first;
             groupSeconds += k.seconds;
             ++end;

@@ -1,3 +1,4 @@
+#include "../../editor-layout/route-edit.hpp"
 #include "../../winter-move-player/src/lift.hpp"
 #include "../src/ride.hpp"
 #include <cassert>
@@ -89,7 +90,73 @@ void checkDistanceTiming() {
     for (auto const& r : moved)
         assert(!r.contains(379) && !r.contains(378) && !r.contains(375));
 }
+void checkNormalDashSpeed() {
+    namespace motion = wintertools::motion;
+    auto close = [](double a, double b) { return std::abs(a - b) < 1e-6; };
+    Track old;
+    assert(old.add({0, 4, {-30, 40}, 13, 2}));
+    assert(old.add({4, .25, {}, 0, 2}));
+    assert(old.add({4.25, 9, {60, 0}, 13, 2}));
+    auto path = old.distancePath();
+    for (int hz : {30, 60, 120, 240}) {
+        motion::DashCursor cursor;
+        for (int tick = 1; tick <= hz; ++tick) {
+            double elapsed = double(tick) / hz;
+            auto p = path->advance(cursor, 100. / hz, 1. / hz);
+            double travelled = std::min(50., elapsed * 100);
+            assert(close(p.x, -.6 * travelled + 100 * std::max(0., elapsed - .75)));
+            assert(close(p.y, .8 * travelled));
+        }
+        auto checkpoint = cursor;
+        auto faster = path->advance(cursor, 40, .1);
+        auto slower = path->advance(checkpoint, 10, .1);
+        assert(close(faster.x, 30) && path->finished(cursor));
+        assert(close(slower.x, 5) && !path->finished(checkpoint));
+    }
+    // A manually edited gap is a pause. Concurrent moves retain the authored animation.
+    Track gap;
+    assert(gap.add({.5, .1, {100, 0}, 0, 2}));
+    motion::DashCursor cursor;
+    assert(close(gap.distancePath()->advance(cursor, 80, 1).x, 40));
+    assert(gap.add({.55, 1, {0, 20}, 0, 2}) && !gap.distancePath());
+
+    std::vector<Step> steps{{3, 4, 8, true}, {-3, 4, 4, true}, {0, 0, .25}, {2, 0, 1}};
+    motion::Draft draft{steps, true, 20};
+    motion::Timeline preview;
+    double pace = 10;
+    preview.rebuild(draft, pace);
+    double curvedLength = motion::arcLength(motion::segment(steps, 0, false)) +
+                          motion::arcLength(motion::segment(steps, 1, false));
+    assert(curvedLength > 10 && close(preview.total, (curvedLength + 2) / pace + .25));
+    auto keyframes = parse(generate({}, steps, Mode::Keyframes, 0, 1, 2, 4, {}, 3, 20, pace).records);
+    assert(close(keyframes[1].at(10), curvedLength / pace) && keyframes[1].at(379) == 2);
+    assert(keyframes[2].at(375) == 1 && keyframes[3].at(10) == .25);
+    auto held = preview.position(curvedLength / pace + .15, false);
+    assert(close(held.x, 0) && close(held.y, 8));
+    // Uniform travel on bends using the preview and the level-unit playtest track.
+    Track curves;
+    for (auto step : steps)
+        assert(curves.add({curves.duration, step.seconds, {step.dx * 30, step.dy * 30}, 0, 2, step.curved}));
+    auto live = curves.distancePath();
+    motion::DashCursor rider;
+    for (int i = 1; i <= 160; ++i) {
+        auto p = live->advance(rider, pace * 30 / 100, .01);
+        auto q = preview.position(i / 100., false);
+        assert(close(p.x, 30 * q.x) && close(p.y, 30 * q.y));
+    }
+
+    draft.keyframes = false;
+    draft.steps[3].dx = .002; // Move rounds down to a stationary segment.
+    preview.rebuild(draft, pace);
+    auto moves = parse(generate({}, draft.steps, Mode::Moves, 0, 1, 2, 4, {5, 6, 7, 8}, 3, 20, pace).records);
+    assert(close(preview.total, 2.25) && moves[3].at(10) == .5 && moves[3].at(30) == 0);
+    assert(moves[4].at(63) == .5 && moves[6].at(63) == 1 && moves[9].at(10) == 1);
+    auto mid = preview.position(.25, true);
+    assert(close(mid.x, 1.5) && close(mid.y, 2));
+}
+
 int main() {
+    checkNormalDashSpeed();
     checkDistanceTiming();
     Point orb{240, 150};
     std::vector<Step> steps{{-2, 1, .5}, {0, 0, .35}, {1, -3, 2}};

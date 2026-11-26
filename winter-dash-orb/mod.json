@@ -6,7 +6,15 @@
   },
   "id": "venadix.winter-dash-orb",
   "name": "WinterDashOrb",
-  "version": "v1.4.0",
+  "version": "v1.4.1",
   "developer": "WinterSnowGMD",
-  "description": "Hold a dash orb to carry the player along its editable Keyframe or Move path."
+  "description": "Hold a dash orb to carry the player along its editable Keyframe or Move path.",
+  "settings": {
+    "normal-dash-speed": {
+      "name": "Normal Dash Speed",
+      "description": "Follow the route at the speed of the active dash orb. Turn off to follow the timings saved in the level.",
+      "type": "bool",
+      "default": true
+    }
+  }
 }

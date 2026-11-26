@@ -18,11 +18,11 @@ struct Path {
 
 inline Path generate(Point orb, std::vector<Step> const& steps, Mode mode, int layer, int target, int start,
                      int animation, std::vector<int> const& moveGroups, int launchGroup,
-                     double travelSeconds = 1.) {
-    if (steps.empty() || steps.size() > wintertools::motion::maxKeys || !std::isfinite(orb.x) ||
-        !std::isfinite(orb.y) || target <= 0 || start <= 0 || target == start || launchGroup <= 0 ||
-        launchGroup == start || launchGroup == target ||
-        (mode == Mode::Moves && moveGroups.size() != steps.size()))
+                     double travelSeconds = 1., double normalPace = 0) {
+    if (!std::isfinite(normalPace) || normalPace < 0 || steps.empty() ||
+        steps.size() > wintertools::motion::maxKeys || !std::isfinite(orb.x) || !std::isfinite(orb.y) ||
+        target <= 0 || start <= 0 || target == start || launchGroup <= 0 || launchGroup == start ||
+        launchGroup == target || (mode == Mode::Moves && moveGroups.size() != steps.size()))
         return {};
     for (auto s : steps)
         if (!wintertools::motion::valid(s, .05))
@@ -43,7 +43,7 @@ inline Path generate(Point orb, std::vector<Step> const& steps, Mode mode, int l
     if (mode == Mode::Keyframes) {
         if (!std::isfinite(travelSeconds) || travelSeconds < .05 || travelSeconds > 60)
             return {};
-        auto keys = wintertools::motion::distanceKeys(steps, travelSeconds);
+        auto keys = wintertools::motion::distanceKeys(steps, travelSeconds, normalPace);
         Point p = orb;
         for (size_t i = 0; i <= steps.size(); ++i) {
             object(3032, p);
@@ -74,13 +74,18 @@ inline Path generate(Point orb, std::vector<Step> const& steps, Mode mode, int l
         double delay = 0;
         for (size_t i = 0; i < steps.size(); ++i) {
             auto s = steps[i];
+            auto dx = std::lround(s.dx * 30), dy = std::lround(s.dy * 30);
+            double duration =
+                normalPace > 0 && (dx || dy) ? std::hypot(dx, dy) / (30 * normalPace) : s.seconds;
             Point bank{orb.x + double(i) * 30., orb.y - 90.};
             object(1268, bank);
-            out << ",57," << start << ",62,1,51," << moveGroups[i] << ",63," << delay << ';';
+            out << ",57," << start << ",62,1,51," << moveGroups[i] << ",63," << std::setprecision(9) << delay
+                << std::setprecision(4) << ';';
             object(901, {bank.x, bank.y - 30.});
-            out << ",57," << moveGroups[i] << ",62,1,51," << target << ",10," << s.seconds << ",28,"
-                << std::lround(s.dx * 30) << ",29," << std::lround(s.dy * 30) << ",30,13;";
-            delay += s.seconds;
+            out << ",57," << moveGroups[i] << ",62,1,51," << target << ",10," << std::setprecision(9)
+                << duration << std::setprecision(4) << ",28," << dx << ",29," << dy << ",30,"
+                << (normalPace > 0 ? 0 : 13) << ';';
+            delay += duration;
         }
     }
     return {out.str(), count};

@@ -41,17 +41,42 @@ class RoutePopup final : public wintertools::RouteEditor {
             while (ed->m_keyframeGroups->objectForKey(animation))
                 ++animation;
         auto path = generate({pos.x, pos.y}, route.steps, mode, batch.layer, target, start, animation, timers,
-                             launch, route.travelSeconds);
+                             launch, route.travelSeconds, normalPace);
         auto error = batch.commit(path.records, path.count);
         if (error.empty() && mode == Mode::Keyframes)
             ed->m_keyframeGroup = std::max(ed->m_keyframeGroup, animation + 1);
         complete(error, "Hold the dash orb to ride the path");
     }
 
+    // Estimate the entry speed for the editor. Gameplay measures GD's actual dash on each physics tick.
+    static double previewPace(LevelEditorLayer* ed, GameObject* orb) {
+        if (!Mod::get()->getSettingValue<bool>("normal-dash-speed"))
+            return 0;
+        auto settings = ed->m_levelSettings;
+        float speed = LevelTools::valueForSpeedMod(settings ? static_cast<int>(settings->m_startSpeed) : 0);
+        auto ring = typeinfo_cast<DashRingObject*>(orb);
+        if (ring && settings && !settings->m_platformerMode && ed->m_drawGridLayer) {
+            auto timeAt = [&](CCPoint position) {
+                return ed->m_drawGridLayer->timeForPos(position, ring->m_ordValue, ring->m_channelValue, false,
+                                                       true, true, orb->m_uniqueID);
+            };
+            auto position = orb->getPosition();
+            float interval = timeAt(position + CCPoint{3, 0}) - timeAt(position);
+            if (interval > 0 && std::isfinite(interval)) {
+                float local = 3.f / interval;
+                if (local >= 245 && local <= 585)
+                    speed = local;
+            }
+        }
+        if (ring && std::isfinite(ring->m_dashSpeed) && ring->m_dashSpeed > 0)
+            speed *= ring->m_dashSpeed;
+        return speed / 30.;
+    }
+
   public:
     static void open(LevelEditorLayer* ed, GameObject* orb) {
         auto p = new RoutePopup;
-        if (!p->initRoute(ed, orb, true)) {
+        if (!p->initRoute(ed, orb, true, previewPace(ed, orb))) {
             delete p;
             return;
         }

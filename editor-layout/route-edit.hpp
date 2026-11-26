@@ -1,5 +1,5 @@
 #pragma once
-#include "motion-route.hpp"
+#include "dash-distance.hpp"
 #include <iomanip>
 #include <limits>
 #include <locale>
@@ -46,13 +46,14 @@ class History {
     bool redo(Draft& route) { return restore(future, past, route); }
 };
 
-inline char const* splitKey(Draft& route, double minimum) {
+inline char const* splitKey(Draft& route, double minimum, bool normalSpeed = false) {
     auto& steps = route.steps;
     if (steps.size() == maxKeys)
         return "Maximum 32 keys.";
     auto index = route.key;
     auto s = steps[index];
-    bool timed = !route.keyframes || (s.dx == 0 && s.dy == 0);
+    auto leg = segment(steps, index, !route.keyframes);
+    bool timed = (!route.keyframes && !normalSpeed) || (leg.delta.x == 0 && leg.delta.y == 0);
     if (timed && s.seconds < 2 * minimum)
         return "Increase the duration before splitting.";
     Point half = segment(steps, index, false).offset(.5);
@@ -101,18 +102,18 @@ inline void reversePath(Draft& route) {
     route.key = route.steps.size() - 1 - route.key;
 }
 
-inline char const* roundTrip(Draft& route) {
+inline char const* roundTrip(Draft& route, bool normalSpeed = false) {
     if (route.steps.size() * 2 > maxKeys)
         return "Round trip needs at most 16 original keys.";
     bool moving =
         std::any_of(route.steps.begin(), route.steps.end(), [](Step s) { return s.dx != 0 || s.dy != 0; });
-    if (moving && route.keyframes && route.travelSeconds > 30)
+    if (!normalSpeed && moving && route.keyframes && route.travelSeconds > 30)
         return "Use 30 s or less to keep the return speed.";
     Draft back = route;
     reversePath(back);
     route.steps.insert(route.steps.end(), back.steps.begin(), back.steps.end());
     if (route.keyframes && moving)
-        route.travelSeconds *= 2;
+        route.travelSeconds = std::min(60., route.travelSeconds * 2);
     return nullptr;
 }
 
@@ -172,14 +173,31 @@ inline std::optional<Draft> decode(std::string const& data, bool dash) {
 struct Timeline {
     std::vector<Step> steps;
     double total = 0;
-    void rebuild(Draft const& route) {
+    DashDistance path;
+    double pace = 0;
+    void rebuild(Draft const& route, double normalPace = 0) {
+        pace = normalPace;
+        path = {};
         steps = route.steps;
-        if (route.keyframes)
+        if (pace > 0) {
+            for (size_t i = 0; i < steps.size(); ++i) {
+                auto leg = segment(steps, i, !route.keyframes);
+                path.append(leg, steps[i].seconds);
+                if (auto length = arcLength(leg); length > 0)
+                    steps[i].seconds = length / pace;
+            }
+        } else if (route.keyframes)
             resolveKeyTimes(distanceKeys(steps, route.travelSeconds),
                             [&](size_t i, KeyRun, double duration) { steps[i].seconds = duration; });
         total = 0;
         for (auto s : steps)
             total += s.seconds;
+    }
+    Point position(double time, bool moves) const {
+        if (pace <= 0)
+            return sample(steps, time, moves);
+        DashCursor cursor;
+        return path.advance(cursor, time * pace, time);
     }
     double advance(double time, double delta, bool loop) const {
         if (total <= 0)

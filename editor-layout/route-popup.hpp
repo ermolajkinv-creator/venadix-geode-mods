@@ -5,6 +5,7 @@ namespace wintertools {
 class RouteEditor : public MovementPopup {
   protected:
     motion::Draft route;
+    double normalPace = 0;
 
   private:
     static constexpr float width = 245, height = 108;
@@ -74,18 +75,37 @@ class RouteEditor : public MovementPopup {
         return route.keyframes && (route.steps[route.key].dx != 0 || route.steps[route.key].dy != 0);
     }
     double& editedSeconds() {
-        return editsTravelTime() ? route.travelSeconds : route.steps[route.key].seconds;
+        return normalPace == 0 && editsTravelTime() ? route.travelSeconds : route.steps[route.key].seconds;
+    }
+    double autoDuration() const {
+        if (normalPace <= 0)
+            return 0;
+        return motion::arcLength(motion::segment(route.steps, route.key, !route.keyframes)) / normalPace;
     }
     void syncDuration(bool writeField) {
+        if (normalPace > 0) {
+            auto duration = autoDuration();
+            seconds->setEnabled(duration == 0);
+            slider->setVisible(duration == 0);
+            if (duration > 0) {
+                slider->disableSlider();
+                durationLabel->setString("Orb speed");
+                seconds->setString(fmt::format("{:.3f}", duration));
+                return;
+            }
+            slider->enableSlider();
+        }
         double duration = editedSeconds();
-        durationLabel->setString(route.keyframes ? (editsTravelTime() ? "Dist" : "Pause") : "Duration");
+        durationLabel->setString(normalPace > 0    ? "Pause"
+                                 : route.keyframes ? (editsTravelTime() ? "Dist" : "Pause")
+                                                   : "Duration");
         if (writeField)
             seconds->setString(fmt::format("{:g}", duration));
         slider->setValue(float(std::log(duration / minSeconds) / std::log(60. / minSeconds)));
     }
     void showTime(bool moveCursor) {
         if (moveCursor)
-            cursor->setPosition(screen(motion::sample(timeline.steps, time, !route.keyframes)));
+            cursor->setPosition(screen(timeline.position(time, !route.keyframes)));
         seekSlider->setValue(timeline.total > 0 ? float(time / timeline.total) : 0.f);
         int tick = int(std::round(time * 100));
         if (tick != lastTick) {
@@ -95,7 +115,7 @@ class RouteEditor : public MovementPopup {
         }
     }
     void resetPreview() {
-        timeline.rebuild(route);
+        timeline.rebuild(route, normalPace);
         time = 0;
         lastTick = -1;
         showTime(false);
@@ -122,7 +142,8 @@ class RouteEditor : public MovementPopup {
             message("Use -100 to 100 blocks per axis.");
             return false;
         }
-        if (!t || *t < minSeconds || *t > 60) {
+        bool wasAuto = autoDuration() > 0;
+        if (!wasAuto && (!t || *t < minSeconds || *t > 60)) {
             message(fmt::format("Use {} to 60 seconds.", minSeconds));
             return false;
         }
@@ -134,14 +155,15 @@ class RouteEditor : public MovementPopup {
             if (field->getString() != fmt::format("{:g}", target))
                 target = value;
         };
-        assign(editedSeconds(), *t, seconds);
+        if (!wasAuto)
+            assign(editedSeconds(), *t, seconds);
         assign(active.dx, *x, xField);
         assign(active.dy, *y, yField);
         if (before != route) {
             history.record(std::move(before), route, merge);
             resetPreview();
         }
-        syncDuration(wasTravel != editsTravelTime());
+        syncDuration(wasTravel != editsTravelTime() || wasAuto != (autoDuration() > 0));
         return true;
     }
     void stop() {
@@ -152,7 +174,10 @@ class RouteEditor : public MovementPopup {
         }
     }
     void hint() {
-        if (editsTravelTime())
+        if (normalPace > 0)
+            message(autoDuration() > 0 ? "Travel at normal dash speed."
+                                       : "Pause: seconds to hold this position.");
+        else if (editsTravelTime())
             message("Dist: seconds for the whole moving path.");
         else if (route.keyframes)
             message("Pause: seconds to hold this position.");
@@ -231,6 +256,8 @@ class RouteEditor : public MovementPopup {
     }
     void slide(CCObject*) {
         stop();
+        if (autoDuration() > 0)
+            return;
         double t = minSeconds * std::pow(60. / minSeconds, slider->getValue());
         seconds->setString(fmt::format("{:g}", std::clamp(std::round(t * 100) / 100., minSeconds, 60.)));
         if (read(slider)) {
@@ -389,10 +416,12 @@ class RouteEditor : public MovementPopup {
     }
 
   protected:
-    bool initRoute(LevelEditorLayer* ed, GameObject* object, bool isDash) {
+    bool initRoute(LevelEditorLayer* ed, GameObject* object, bool isDash, double pace = 0) {
         if (!Popup::init(356, 266, "GJ_square05.png"))
             return false;
         editor = ed;
+        normalPace = pace;
+        options.normalSpeed = pace > 0;
         picked->addObject(object);
         dash = route.keyframes = isDash;
         minSeconds = dash ? .05 : .1;
