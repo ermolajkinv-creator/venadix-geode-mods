@@ -17,8 +17,16 @@ def shell(*args):
 
 
 def tree():
-    shell("uiautomator", "dump", "/sdcard/winter-ui.xml")
-    return ET.fromstring(shell("cat", "/sdcard/winter-ui.xml"))
+    # During an activity transition uiautomator may return success with a null root.
+    # A unique path prevents a tap from using the previous activity's stale coordinates.
+    for attempt in range(5):
+        path = f"/sdcard/winter-ui-{time.monotonic_ns()}.xml"
+        shell("uiautomator", "dump", path)
+        if shell("sh", "-c", f"test -s {path} && echo ready || echo pending") == "ready":
+            shell("mv", path, "/sdcard/winter-ui.xml")
+            return ET.fromstring(shell("cat", "/sdcard/winter-ui.xml"))
+        time.sleep(.35)
+    raise AssertionError("No fresh accessibility tree available")
 
 
 def bounds(node):
@@ -142,12 +150,29 @@ shell("am","force-stop",PACKAGE)
 launch()
 assert prefs()["shape"]=="drop" and prefs()["y"]==saved["y"]
 tap("Всегда")
+wait_value("always", lambda value: value=="true")
 wait_overlay(True,4)
 shell("wm","size","1768x1856")
 try:
     time.sleep(1)
     wait_overlay(True,4)
     assert prefs()["x"]==saved["x"] and prefs()["y"]==saved["y"]
+    # Verify the actual overlay frame, including its new anchor, on the near-square display.
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline:
+        block = re.search(r"Window #\d+ Window\{[^\n]* u0 Winter Island\}:.*?(?=\n  Window #|\Z)",
+                          shell("dumpsys","window","windows"), re.S)
+        if block:
+            frame = re.search(r"Frames: parent=\[0,0\]\[(\d+),(\d+)\].*? frame=\[(\d+),(\d+)\]\[(\d+),(\d+)\]", block.group())
+            if frame:
+                sw,sh,x,y,right,bottom = map(int,frame.groups())
+                dx = abs(x - (sw-right+x)*int(saved["x"])/100)
+                dy = abs(y - (sh-bottom+y)*int(saved["y"])/100)
+                if (sw,sh) == (1768,1856) and dx <= 2 and dy <= 2:
+                    break
+        time.sleep(.2)
+    else:
+        raise AssertionError("Overlay did not follow the new display bounds")
     capture("wide")
 finally:
     shell("wm","size","reset")
