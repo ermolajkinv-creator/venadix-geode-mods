@@ -1,6 +1,8 @@
 """Run against a clean, unlocked emulator with the debug APK already installed."""
 import re
+import shlex
 import subprocess
+import sys
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -11,7 +13,7 @@ OUTPUT.mkdir(exist_ok=True)
 
 
 def shell(*args):
-    return subprocess.check_output(["adb", "shell", *args], text=True).strip()
+    return subprocess.check_output(["adb", "shell", shlex.join(args)], text=True).strip()
 
 
 def tree():
@@ -23,17 +25,32 @@ def bounds(node):
     return list(map(int, re.findall(r"-?\d+", node.get("bounds"))))
 
 
-def pick(label):
-    for attempt in range(6):
+def pick(label, widget=None):
+    for attempt in range(9):
         root = tree()
-        for node in root.iter("node"):
-            if label in (node.get("text"), node.get("content-desc")):
-                return bounds(node)
-        scroller = next(n for n in root.iter("node") if n.get("scrollable") == "true")
+        nodes = list(root.iter("node"))
+        for node in nodes:
+            if label in (node.get("text"), node.get("content-desc")) and (
+                    widget is None or widget == node.get("class")):
+                b = bounds(node)
+                if b[3] - b[1] >= 12:
+                    return b
+        # AOSP Quickstep can time out during a freshly booted CI emulator's first launch.
+        if any("Quickstep isn't responding" in n.get("text", "") for n in nodes):
+            close = next(n for n in nodes if n.get("text") == "Close app")
+            x1,y1,x2,y2 = bounds(close)
+            shell("input","tap",str((x1+x2)//2),str((y1+y2)//2))
+            launch()
+            continue
+        scroller = next((n for n in nodes if n.get("scrollable") == "true"), None)
+        if scroller is None:
+            time.sleep(.6)
+            continue
         x1, y1, x2, y2 = bounds(scroller)
         mid = str((x1+x2)//2)
         shell("input", "swipe", mid, str((y1+4*y2)//5), mid, str((4*y1+y2)//5), "350")
-    raise AssertionError("Missing control: " + label)
+    raise AssertionError("Missing control: " + label + "; visible: " +
+                         str([n.get("text") for n in nodes if n.get("text")]))
 
 
 def tap(label):
@@ -67,10 +84,24 @@ def launch():
     shell("am", "start", "-W", "-n", PACKAGE+"/.SettingsActivity")
 
 
+def diagnostics(exc, value, tb):
+    capture("failure")
+    (OUTPUT/"crash.log").write_text(shell("logcat","-b","crash","-d"))
+    (OUTPUT/"windows.log").write_text(shell("dumpsys","window","windows"))
+    (OUTPUT/"last-ui.xml").write_text(shell("cat","/sdcard/winter-ui.xml"))
+    print("Crash buffer:", shell("logcat","-b","crash","-d")[-2500:], flush=True)
+    sys.__excepthook__(exc, value, tb)
+
+
+sys.excepthook = diagnostics
+shell("input","keyevent","KEYCODE_WAKEUP")
+shell("wm","dismiss-keyguard")
+shell("logcat","-b","crash","-c")
 shell("pm","clear",PACKAGE)
 shell("appops","set",PACKAGE,"SYSTEM_ALERT_WINDOW","allow")
 shell("cmd","notification","allow_listener",PACKAGE+"/.NotificationFeed")
 launch()
+pick("Включить островок")
 capture("settings")
 tap("Включить островок")
 wait_overlay(True,4)
@@ -78,11 +109,15 @@ tap("Капля")
 x1,y1,x2,y2=pick("Макет экрана. Перетащи островок или используй ползунки положения.")
 mid=(x1+x2)//2
 shell("input","swipe",str(mid),str((y1+y2)//2),str(mid+20),str((y1+2*y2)//3),"420")
+for label, key, default in (("Ширина","width",100),("Высота","height",30)):
+    a,b,c,d=pick(label, "android.widget.SeekBar")
+    shell("input","tap",str((a+3*c)//4),str((b+d)//2))
+    assert int(prefs()[key])>default, prefs()
 saved=prefs()
 assert saved["shape"]=="drop" and int(saved["y"])>35 and int(saved["x"])>50, saved
 tap("При уведомлении")
 wait_overlay(False,4)
-shell("input","keyevent","KEYCODE_HOME")
+shell("am","start","-W","-a","android.settings.SETTINGS")
 shell("cmd","notification","post","-t","Winter alert","winter-island-qa","Тест")
 wait_overlay(True,4)
 time.sleep(.6)
