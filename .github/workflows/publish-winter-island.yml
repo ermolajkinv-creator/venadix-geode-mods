@@ -1,0 +1,26 @@
+name: Upload signed Winter Island APK
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  upload:
+    if: github.ref == 'refs/heads/main' && github.event.repository.private
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify signed APK and attach it to the Android draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" winter-island/app/build.gradle)
+          test -n "$version"
+          apk="packages/Winter-Island-$version.apk"
+          tag="winter-island-v$version"
+          sdk="$ANDROID_HOME/build-tools/35.0.0"
+          "$sdk/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/island-signature"
+          grep -Fxq 'Signer #1 certificate SHA-256 digest: e0e29812d15815e5d36f9abb171f9ed241011fe86e183faada903dace4ae5c59' "$RUNNER_TEMP/island-signature"
+          "$sdk/aapt2" dump badging "$apk" > "$RUNNER_TEMP/island-manifest"
+          grep -F "package: name='gmd.wintersnow.island'" "$RUNNER_TEMP/island-manifest" | grep -Fq "versionName='$version'"
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
+          gh release upload "$tag" "$apk" --clobber
