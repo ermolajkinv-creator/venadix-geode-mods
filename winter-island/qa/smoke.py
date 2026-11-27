@@ -63,6 +63,17 @@ def prefs():
     return {e.get("name"): e.get("value", e.text) for e in ET.fromstring(data)}
 
 
+def wait_value(key, predicate):
+    # SharedPreferences.apply() updates the UI immediately and flushes the XML asynchronously.
+    deadline = time.monotonic() + 4
+    while time.monotonic() < deadline:
+        current = prefs().get(key)
+        if current is not None and predicate(current):
+            return
+        time.sleep(.12)
+    raise AssertionError(f"{key}: {prefs()}")
+
+
 def overlay():
     return bool(re.search(r"Window #\d+ Window\{[^\n]*\bu\d+ Winter Island\}", shell("dumpsys","window","windows")))
 
@@ -109,15 +120,19 @@ tap("Капля")
 x1,y1,x2,y2=pick("Макет экрана. Перетащи островок или используй ползунки положения.")
 mid=(x1+x2)//2
 shell("input","swipe",str(mid),str((y1+y2)//2),str(mid+20),str((y1+2*y2)//3),"420")
-for label, key, default in (("Ширина","width",100),("Высота","height",30)):
+for label, key, default, fraction in (("Ширина","width",100,.40),("Высота","height",30,.11)):
     a,b,c,d=pick(label, "android.widget.SeekBar")
-    shell("input","tap",str((a+3*c)//4),str((b+d)//2))
-    assert int(prefs()[key])>default, prefs()
+    shell("input","tap",str(round(a+(c-a)*fraction)),str((b+d)//2))
+    wait_value(key, lambda value: int(value)>default)
 saved=prefs()
 assert saved["shape"]=="drop" and int(saved["y"])>35 and int(saved["x"])>50, saved
 tap("При уведомлении")
 wait_overlay(False,4)
-shell("am","start","-W","-a","android.settings.SETTINGS")
+clock = shell("cmd","package","resolve-activity","--brief","-a","android.intent.action.SHOW_ALARMS")
+if "/" in clock:
+    shell("am","start","-W","-a","android.intent.action.SHOW_ALARMS")
+else:
+    shell("am","start","-W","-a","android.settings.SETTINGS")
 shell("cmd","notification","post","-t","Winter alert","winter-island-qa","Тест")
 wait_overlay(True,4)
 time.sleep(.6)
@@ -138,6 +153,7 @@ finally:
     shell("wm","size","reset")
 shell("appops","set",PACKAGE,"SYSTEM_ALERT_WINDOW","deny")
 wait_overlay(False,4)
-assert prefs()["enabled"]=="false", prefs()
+launch()
+wait_value("enabled", lambda value: value=="false")
 assert PACKAGE not in shell("logcat","-b","crash","-d"), "App crash logged"
 print("PASS: enable, shape, drag, event-only, real notification, persistence, resize, permission revocation.")

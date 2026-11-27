@@ -173,16 +173,9 @@ public final class IslandService extends Service
             finishService();
             return;
         }
-        if (Build.VERSION.SDK_INT >= 30) {
-            Rect b = windows.getCurrentWindowMetrics().getBounds();
-            screenWidth = b.width();
-            screenHeight = b.height();
-        } else {
-            Point size = new Point();
-            windows.getDefaultDisplay().getRealSize(size);
-            screenWidth = size.x;
-            screenHeight = size.y;
-        }
+        Point size = Config.screenPixels(windows);
+        screenWidth = size.x;
+        screenHeight = size.y;
         bubble.form.set(config.shape);
         boolean awake = unlocked();
         animateTo(

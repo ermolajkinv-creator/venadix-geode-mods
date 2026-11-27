@@ -3,7 +3,6 @@ package gmd.wintersnow.island;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.*;
-import android.os.Build;
 import android.view.*;
 import android.view.animation.PathInterpolator;
 
@@ -74,17 +73,8 @@ final class PlacementPreview extends View {
 
     private void bounds() {
         WindowManager wm = getContext().getSystemService(WindowManager.class);
-        int sw, sh;
-        if (Build.VERSION.SDK_INT >= 30) {
-            Rect b = wm.getMaximumWindowMetrics().getBounds();
-            sw = b.width();
-            sh = b.height();
-        } else {
-            Point p = new Point();
-            wm.getDefaultDisplay().getRealSize(p);
-            sw = p.x;
-            sh = p.y;
-        }
+        Point size = Config.screenPixels(wm);
+        int sw = size.x, sh = size.y;
         float scale =
                 Math.min(
                         (getWidth() - 42 * d) / Math.max(1, sw),

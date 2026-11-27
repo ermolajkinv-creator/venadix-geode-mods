@@ -4,6 +4,7 @@ import android.app.*;
 import android.content.*;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Point;
 import android.graphics.Typeface;
 import android.graphics.drawable.*;
 import android.net.Uri;
@@ -147,11 +148,14 @@ public final class SettingsActivity extends Activity
             shapes[i] = choice(shapeLine, names[i], i);
             shapes[i].setOnClickListener(v -> config.store.edit().putString("shape", id).apply());
         }
+        Point screen = Config.screenPixels(getWindowManager());
+        float density = getResources().getDisplayMetrics().density;
         sliders[0] =
-                new Slider(section, "Ширина", "width", Config.MIN_WIDTH, Config.MAX_WIDTH, " dp");
+                new Slider(
+                        section, "Ширина", "width", 1, (int) Math.ceil(screen.x / density), " dp");
         sliders[1] =
                 new Slider(
-                        section, "Высота", "height", Config.MIN_HEIGHT, Config.MAX_HEIGHT, " dp");
+                        section, "Высота", "height", 1, (int) Math.ceil(screen.y / density), " dp");
         sliders[2] = new Slider(section, "По горизонтали", "x", 0, 100, "%");
         sliders[3] = new Slider(section, "По вертикали", "y", 0, 100, "%");
 
@@ -166,7 +170,7 @@ public final class SettingsActivity extends Activity
         TextView note =
                 label(
                         "Разреши доступ, чтобы островок показывал название приложения и заголовок"
-                            + " уведомления.",
+                                + " уведомления.",
                         14,
                         SECONDARY,
                         false);
@@ -303,7 +307,7 @@ public final class SettingsActivity extends Activity
 
         void reflect(int v) {
             seek.setProgress(v - min);
-            value.setText(v + unit);
+            value.setText((seek.getProgress() + min) + unit);
         }
     }
 
