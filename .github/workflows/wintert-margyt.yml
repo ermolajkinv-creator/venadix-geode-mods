@@ -1,0 +1,59 @@
+name: WinterT MargyT Android
+on:
+  push:
+    branches: [release/winter-apps-margyt]
+    paths: ['wintert-margyt/**', '.github/workflows/wintert-margyt.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore signed APK and archive the complete mod source
+        run: |
+          set -eu
+          out="$RUNNER_TEMP/wintert"
+          mkdir -p "$out/source"
+          base=https://git.narez.xyz/narezany/MargyT
+          curl -fsSL --retry 3 "$base/releases/download/v2.4.1/margyt.apk" -o "$out/upstream.apk"
+          docker run --rm --user "$(id -u):$(id -g)" -v "$GITHUB_WORKSPACE:/repo:ro" -v "$out:/out" python:3.13-slim-trixie python /repo/wintert-margyt/publish/signed_apk.py restore /out/upstream.apk /out/WinterT-2.0.0.apk /repo/wintert-margyt/publish/wintert-2.delta.zip
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$out/WinterT-2.0.0.apk"
+          cp -r wintert-margyt "$out/source/"
+          rm -rf "$out/source/wintert-margyt/publish"
+          curl -fsSL --retry 3 "$base/archive/v2.4.1.tar.gz" -o "$out/source/wintert-margyt/upstream-v2.4.1.tar.gz"
+          (cd "$out/source/wintert-margyt"; echo 'c897768e3c5587c07e6ec7b9aff37db682abcfb34971fbec019f51aa7f34c790  upstream-v2.4.1.tar.gz' | sha256sum -c)
+          tar -czf "$out/WinterT-2.0.0-source.tar.gz" -C "$out/source" wintert-margyt
+      - name: Stage release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          tag=wintert-v2.0.0
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --latest=false --title 'WinterT 2.0.0 · MargyT' --notes-file wintert-margyt/README.md
+          fi
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
+          gh release upload "$tag" "$RUNNER_TEMP"/wintert/WinterT-2.0.0* --clobber
+      - name: Prepare emulator
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk /usr/local/lib/android/sdk/cmake /opt/ghc
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disk-size: 7G
+          emulator-boot-timeout: 360
+          script: bash wintert-margyt/publish/check.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wintert-android-check
+          path: ${{ runner.temp }}/qa

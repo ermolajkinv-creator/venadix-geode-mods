@@ -1,0 +1,25 @@
+--- a/inject/java/cat/narezany/margyt/SettingsRow.java
++++ b/inject/java/cat/narezany/margyt/SettingsRow.java
+@@ -344,19 +344,18 @@
+         row.setBackground(background);
+ 
+         ImageView glyph = new ImageView(activity);
+-        Bitmap emblem = Launcher.preview(Launcher.DEFAULT);
+-        if (emblem != null) glyph.setImageBitmap(emblem);
++        glyph.setImageDrawable(activity.getApplicationInfo().loadIcon(activity.getPackageManager()));
+         glyph.setScaleType(ImageView.ScaleType.FIT_CENTER);
+         GradientDrawable circle = new GradientDrawable();
+         circle.setShape(GradientDrawable.OVAL);
+         circle.setColor(0xFF000000);
+         glyph.setBackground(circle);
+         glyph.setClipToOutline(true);
+-        glyph.setContentDescription("MargyT");
++        glyph.setContentDescription("WinterT");
+         row.addView(glyph, new LinearLayout.LayoutParams(dp(activity, 24), dp(activity, 24)));
+ 
+         TextView title = new TextView(activity);
+-        title.setText(Text.ROW);
++        title.setText("WinterT");
+         title.setTextColor(skin.text);
+         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));

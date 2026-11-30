@@ -1,0 +1,76 @@
+--- a/inject/java/cat/narezany/margyt/SettingsActivity.java
++++ b/inject/java/cat/narezany/margyt/SettingsActivity.java
+@@ -730,6 +730,7 @@
+     // --------------------------------------------------------- the screen
+ 
+     private void rebuild() {
++        if (column == null || page == null || isDestroyed() || isFinishing()) return;
+         navigating=false;
+         collapsing=false;
+         column.animate().withEndAction(null).cancel(); column.setAlpha(1f); column.setTranslationX(0f);
+@@ -785,7 +786,7 @@
+         }
+         Shelf open = shelf(settingsPage);
+         if (open != null && open.group != settingsGroup) { settingsPage = null; open = null; }
+-        column.addView(title(settingsGroup == 0 ? (Version.LITE ? "MargyT Lite" : "MargyT") : open != null ? open.title : groupName(settingsGroup)));
++        column.addView(title(settingsGroup == 0 ? "WinterT" : open != null ? open.title : groupName(settingsGroup)));
+         // 2.3.1: the birthday letter, a gold note under the title that opens the invitation
+         if (settingsGroup == 0 && searchQuery.length() == 0) {
+             View letter = Party.letter(this, null);
+@@ -807,6 +808,38 @@
+             if (row instanceof LinearLayout) info((LinearLayout) row, Local.of("Облегчает мод для слабых телефонов. Стекло и Fluent рисуются без живого размытия, градиент Вайс-Сити становится ровным цветом, выключаются вращение аватарок, размытие движения и анимации интерфейса, а Ambient и поиск рекламы по звуку по умолчанию выключены.\n\nНа телефонах, которые умеют только 32 бита, режим включён сам, но его можно выключить. Часть изменений применится после перезапуска."));
+             column.addView(wrap(performance));
+             column.addView(versions());
++            LinearLayout winter = card();
++            winter.addView(actionRow("palette", "Зимняя палитра", "Ледяной голубой", () -> {
++                MaterialSeeds.choose(0xFF8FD4FD);
++                rebuild();
++            }));
++            winter.addView(line());
++            android.content.SharedPreferences choices = getSharedPreferences("winter-local", MODE_PRIVATE);
++            String favourite = choices.getString("favourite-country", "");
++            winter.addView(actionRow("favorite_border", "Запомнить текущий регион",
++                    Margy.name(Margy.row(Margy.iso())), () -> {
++                        choices.edit().putString("favourite-country", Margy.iso()).apply();
++                        rebuild();
++                    }));
++            if (!favourite.isEmpty()) {
++                winter.addView(line());
++                winter.addView(actionRow("language", "Включить любимый регион",
++                        Margy.name(Margy.row(favourite)), () -> {
++                            Margy.setIso(favourite);
++                            Margy.setEnabled(true);
++                            markChanged();
++                            rebuild();
++                        }));
++            }
++            winter.addView(line());
++            winter.addView(liveToggleRow("extension", "Пауза DEX-плагинов",
++                    choices.getBoolean("pause-dex", false), enabled -> {
++                        choices.edit().putBoolean("pause-dex", enabled).apply();
++                        markChanged();
++                        rebuild();
++                    }));
++            winter.addView(quiet("После перезапуска. Установленные плагины и их настройки сохраняются."));
++            column.addView(wrap(winter));
+             showRestartBar();
+             restoreScroll(0);
+             // the pages are built while this one is looked at, so the first one opened comes at once
+@@ -4239,7 +4272,7 @@
+         String mod = Version.NAME.length() > 0 ? Version.NAME + " (" + Version.MOD + ")" : Version.MOD;
+         view.setText((Version.LITE ? "MargyT Lite " : "MargyT ") + mod
+                 + (Version.LITE ? " beta  ·  TikTok Lite " : "  ·  TikTok ") + Version.TIKTOK
+-                + "\n" + Text.MADE_BY);
++                + "\n" + Text.MADE_BY + "\nWinterT 2.0 · сборка WinterSnowGMD на основе MargyT. Изменения WinterT выпущены независимо от автора MargyT.");
+         view.setTextColor(skin.muted());
+         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+         view.setGravity(Gravity.CENTER);
+@@ -6033,7 +6066,7 @@
+ 
+     /** Builds the pages off screen, into `built`, for the first move to use. */
+     private void prebuild() {
+-        if (built != null || isFinishing()) return;
++        if (built != null || isFinishing() || isDestroyed()) return;
+         LinearLayout real = column;
+         LinearLayout scratch = new LinearLayout(this);
+         scratch.setOrientation(LinearLayout.VERTICAL);
