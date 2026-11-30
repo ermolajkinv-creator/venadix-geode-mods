@@ -1,0 +1,3 @@
+-dontobfuscate
+-dontoptimize
+-keep class gmd.wintersnow.tube.** { *; }

@@ -1,0 +1,29 @@
+:root, html, body, ytm-app, ytd-app, ytm-mobile-topbar-renderer {
+  color-scheme: dark;
+  --yt-spec-base-background: #11151c !important;
+  --yt-spec-raised-background: #202734 !important;
+  --yt-spec-menu-background: #202734 !important;
+  --yt-spec-general-background-a: #11151c !important;
+  --yt-spec-general-background-b: #1a202a !important;
+  --yt-spec-text-primary: #eff3fa !important;
+  --yt-spec-text-secondary: #b7c3d2 !important;
+  --yt-spec-call-to-action: WINTER_ACCENT !important;
+  --yt-spec-badge-chip-background: #293342 !important;
+  --yt-spec-10-percent-layer: #303c4b !important;
+}
+body, ytm-app, ytd-app, ytm-pivot-bar-renderer, ytm-mobile-topbar-renderer,
+.mobile-topbar-header, .mobile-topbar-header-background, ytm-chip-cloud-renderer {
+  background-color: #11151c !important; color: #eff3fa !important;
+}
+ytm-rich-item-renderer .video-thumbnail-container-large,
+ytm-video-with-context-renderer .video-thumbnail-container-large,
+ytm-compact-video-renderer .video-thumbnail-container-compact,
+ytd-thumbnail, ytm-media-item .video-thumbnail-container-compact {
+  border-radius: 17px !important; overflow: hidden;
+}
+ytm-chip-cloud-chip-renderer, .chip-container { border-radius: 24px !important; }
+ytm-chip-cloud-chip-renderer[aria-selected="true"] .chip-container,
+ytm-chip-cloud-chip-renderer[selected] .chip-container {
+  background: WINTER_ACCENT !important; color: #122331 !important;
+}
+ytm-pivot-bar-item-renderer[aria-selected="true"] { color: WINTER_ACCENT !important; }
