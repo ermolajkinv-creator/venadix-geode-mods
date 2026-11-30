@@ -60,6 +60,7 @@ final class MovieFile {
     transfer(audio, a, status, "Звук");
     status.show("Соединяем видео и звук");
     mux(v, a, result);
+    verifyMovie(result);
     return result;
   }
 
@@ -152,11 +153,15 @@ final class MovieFile {
       mux.start();
       ByteBuffer buffer = ByteBuffer.allocateDirect(1024 * 1024);
       MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
-      while (v.getSampleTime() >= 0 || a.getSampleTime() >= 0) {
+      if (v.getSampleTrackIndex() < 0 || a.getSampleTrackIndex() < 0)
+        throw new IOException("Одна из дорожек пуста");
+      // AAC encoder priming may start before zero. Only the track index marks end-of-stream.
+      long offset = Math.max(0, -Math.min(v.getSampleTime(), a.getSampleTime()));
+      while (v.getSampleTrackIndex() >= 0 || a.getSampleTrackIndex() >= 0) {
         if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
         boolean useVideo =
-            a.getSampleTime() < 0
-                || v.getSampleTime() >= 0 && v.getSampleTime() <= a.getSampleTime();
+            a.getSampleTrackIndex() < 0
+                || v.getSampleTrackIndex() >= 0 && v.getSampleTime() <= a.getSampleTime();
         MediaExtractor src = useVideo ? v : a;
         long length = src.getSampleSize();
         if (length > 32L * 1024 * 1024 || length < 0)
@@ -169,7 +174,7 @@ final class MovieFile {
             (src.getSampleFlags() & MediaExtractor.SAMPLE_FLAG_SYNC) != 0
                 ? MediaCodec.BUFFER_FLAG_KEY_FRAME
                 : 0;
-        info.set(0, read, src.getSampleTime(), flags);
+        info.set(0, read, src.getSampleTime() + offset, flags);
         mux.writeSampleData(useVideo ? vi : ai, buffer, info);
         src.advance();
       }

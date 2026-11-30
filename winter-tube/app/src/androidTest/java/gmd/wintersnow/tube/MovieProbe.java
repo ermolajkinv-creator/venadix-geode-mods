@@ -46,18 +46,16 @@ public final class MovieProbe extends Instrumentation {
     try {
       MovieFile.mux(v, a, result);
       MovieFile.verifyMovie(result);
-      MediaExtractor both = new MediaExtractor();
-      try {
-        both.setDataSource(result.toString());
-        if (both.getTrackCount() != 2) throw new IOException("Expected two tracks");
-        for (int track = 0; track < 2; track++) {
+      for (int track = 0; track < 2; track++) {
+        MediaExtractor both = new MediaExtractor();
+        try {
+          both.setDataSource(result.toString());
+          if (both.getTrackCount() != 2) throw new IOException("Expected two tracks");
           both.selectTrack(track);
           if (both.getSampleSize() <= 0) throw new IOException("Empty track");
-          both.unselectTrack(track);
-          both.seekTo(0, MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
+        } finally {
+          both.release();
         }
-      } finally {
-        both.release();
       }
       try {
         MovieFile.verifyMovie(v);
