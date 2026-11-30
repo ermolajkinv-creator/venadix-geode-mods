@@ -52,8 +52,8 @@ jobs:
           script: |
             adb install winter-tube/app/build/outputs/apk/debug/app-debug.apk
             adb install winter-tube/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            adb shell am instrument -w gmd.wintersnow.tube.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/instrument.txt"
-            grep -q 'OK (1 test)' "$RUNNER_TEMP/instrument.txt"
+            adb shell am instrument -w gmd.wintersnow.tube.test/gmd.wintersnow.tube.MovieProbe | tee "$RUNNER_TEMP/instrument.txt"
+            grep -q 'Joined picture and sound verified' "$RUNNER_TEMP/instrument.txt"
             adb uninstall gmd.wintersnow.tube
             adb install packages/WinterTube-1.1.0.apk
             python3 .github/scripts/check-wintertube.py

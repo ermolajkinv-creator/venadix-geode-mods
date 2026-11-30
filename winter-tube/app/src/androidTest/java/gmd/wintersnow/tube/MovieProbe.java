@@ -1,18 +1,33 @@
 package gmd.wintersnow.tube;
 
-import static org.junit.Assert.*;
-
+import android.app.Activity;
+import android.app.Instrumentation;
 import android.content.Context;
 import android.media.MediaExtractor;
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.platform.app.InstrumentationRegistry;
+import android.os.Bundle;
 import java.io.*;
 import java.nio.file.Files;
-import org.junit.Test;
-import org.junit.runner.RunWith;
 
-@RunWith(AndroidJUnit4.class)
-public final class DownloadedMovieTest {
+public final class MovieProbe extends Instrumentation {
+  @Override
+  public void onCreate(Bundle args) {
+    super.onCreate(args);
+    start();
+  }
+
+  @Override
+  public void onStart() {
+    Bundle result = new Bundle();
+    try {
+      checkTracks();
+      result.putString("movie", "Joined picture and sound verified");
+      finish(Activity.RESULT_OK, result);
+    } catch (Throwable failure) {
+      result.putString("failure", android.util.Log.getStackTraceString(failure));
+      finish(Activity.RESULT_CANCELED, result);
+    }
+  }
+
   private static File fixture(Context test, File dir, String name) throws IOException {
     File file = new File(dir, name);
     try (InputStream in = test.getAssets().open(name)) {
@@ -21,10 +36,10 @@ public final class DownloadedMovieTest {
     return file;
   }
 
-  @Test
-  public void mergesStandalonePictureAndSoundIntoPlayableMp4() throws Exception {
-    Context test = InstrumentationRegistry.getInstrumentation().getContext();
-    File dir = Files.createTempDirectory(test.getCacheDir().toPath(), "tracks").toFile();
+  private void checkTracks() throws Exception {
+    Context test = getContext();
+    File dir =
+        Files.createTempDirectory(getTargetContext().getCacheDir().toPath(), "tracks").toFile();
     File v = fixture(test, dir, "video.mp4"),
         a = fixture(test, dir, "audio.m4a"),
         result = new File(dir, "done.mp4");
@@ -34,10 +49,10 @@ public final class DownloadedMovieTest {
       MediaExtractor both = new MediaExtractor();
       try {
         both.setDataSource(result.toString());
-        assertEquals(2, both.getTrackCount());
+        if (both.getTrackCount() != 2) throw new IOException("Expected two tracks");
         for (int track = 0; track < 2; track++) {
           both.selectTrack(track);
-          assertTrue(both.getSampleSize() > 0);
+          if (both.getSampleSize() <= 0) throw new IOException("Empty track");
           both.unselectTrack(track);
           both.seekTo(0, MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
         }
@@ -46,9 +61,9 @@ public final class DownloadedMovieTest {
       }
       try {
         MovieFile.verifyMovie(v);
-        fail("A video without an audio track must not be reported as a complete download");
+        throw new AssertionError("An incomplete download was accepted");
       } catch (IOException expected) {
-        assertFalse(expected.getMessage().isEmpty());
+        if (expected.getMessage().isEmpty()) throw expected;
       }
     } finally {
       result.delete();
