@@ -1,0 +1,56 @@
+name: Test published WinterT on Android 15
+on:
+  push:
+    branches: [qa/wintert-coexistence-1.0.1]
+permissions:
+  contents: read
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room for emulator and app data on the disposable runner
+        run: |
+          set -eu
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk /usr/local/lib/android/sdk/cmake /opt/ghc
+          df -h / /tmp
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Download the published APK and both native editions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          out="$RUNNER_TEMP/wintert"
+          mkdir -p "$out"
+          gh release download wintert-v1.0.1 -p WinterT-1.0.1.apk -D "$out"
+          echo "1dea9879d412a407df80bc79a53b89312282171fd00607fd59f5f10cac657b6b  $out/WinterT-1.0.1.apk" | sha256sum --check
+          curl -fsSL --retry 2 https://dl.tiktokmodcloud.com/ModCloud_1.0.6-Beta.apk -o "$out/modcloud.apk"
+          curl -fsSL --retry 2 https://dl.tiktokmodcloud.com/ModCloud_1.0.6-Beta_clone.apk -o "$out/asia.apk"
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disk-size: 7G
+          emulator-boot-timeout: 360
+          disable-animations: false
+          script: bash winter-t/publish/check_device.sh
+      - name: Record emulator result
+        if: always()
+        run: |
+          d="$RUNNER_TEMP/wintert-qa"
+          if [[ -f "$d/coexistence-ok" ]]; then echo "::notice::Android installed WinterT alongside both native editions with distinct UIDs"; fi
+          if [[ -s "$d/start.txt" ]]; then sed -n '1,12p' "$d/start.txt"; fi
+          if [[ -s "$d/crash.txt" ]]; then grep -E 'AndroidRuntime: (Process:|FATAL|Caused by:)|Abort message:' "$d/crash.txt" | tail -10 | cut -c1-240 || true; fi
+          if [[ -s "$d/foreground.txt" ]]; then head -c 900 "$d/foreground.txt"; fi
+          df -h /
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wintert-device-qa
+          path: ${{ runner.temp }}/wintert-qa/
+          if-no-files-found: ignore
