@@ -1,0 +1,56 @@
+name: Publish signed Winter Android APKs
+on:
+  push:
+    branches: [release/winter-android-20261130]
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    if: github.event.repository.private
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [launcher, wintert]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore signed WinterT from the native base and resource delta
+        if: matrix.project == 'wintert'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/wintert"
+          curl --fail --location --retry 3 --silent --show-error \
+            https://dl.tiktokmodcloud.com/ModCloud_1.0.6-Beta.apk -o "$RUNNER_TEMP/wintert/modcloud.apk"
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -v "$GITHUB_WORKSPACE:/repo:ro" -v "$RUNNER_TEMP/wintert:/out" python:3.13-slim-trixie \
+            python /repo/winter-t/publish/signed_apk.py restore \
+            /out/modcloud.apk /out/WinterT-1.0.0.apk /repo/winter-t/publish/wintert-1.0.0.delta.zip
+      - name: Verify the signed APK and upload it to a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROJECT: ${{ matrix.project }}
+        run: |
+          set -euo pipefail
+          if [[ "$PROJECT" == launcher ]]; then
+            apk="packages/Winter-Launcher-1.1.0.apk"
+            tag="winter-launcher-v1.1.0"
+            title="Winter Launcher 1.1.0 для Android"
+            notes="winter-launcher/RELEASE.md"
+            sha="8808858c75cb1a072940b3225dcc06f6a1b18699b7d0aab27826660bc1499602"
+          else
+            apk="$RUNNER_TEMP/wintert/WinterT-1.0.0.apk"
+            tag="wintert-v1.0.0"
+            title="WinterT 1.0.0 для Android"
+            notes="winter-t/RELEASE.md"
+            sha="f06c4de13a3d6e85e90946dd874246c530c5457a2ad48c66b2a4c68ca3d4c6f9"
+          fi
+          echo "$sha  $apk" | sha256sum --check
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+          if ! gh release view "$tag" > /dev/null 2>&1; then
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --latest=false \
+              --title "$title" --notes-file "$notes"
+          fi
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
+          gh release upload "$tag" "$apk" --clobber
