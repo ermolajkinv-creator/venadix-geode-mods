@@ -64,13 +64,13 @@ class StringPool:
         styles_off = u32(old, 24)
         end = styles_off or size
         n = len(text.encode("utf-16le")) // 2
-        if not text.isascii() or n >= 128:
-            raise ValueError("Expected a short ASCII app label")
-        data = (
-            bytes((n, n)) + text.encode() + b"\0"
-            if self.utf8
-            else struct.pack("<H", n) + text.encode("utf-16le") + b"\0\0"
-        )
+        if not text.isascii() or n >= 32768:
+            raise ValueError("Expected an ASCII resource string below 32768 characters")
+        if self.utf8:
+            length = bytes([n]) if n < 128 else bytes([128 | (n >> 8), n & 255])
+            data = length * 2 + text.encode() + b"\0"
+        else:
+            data = struct.pack("<H", n) + text.encode("utf-16le") + b"\0\0"
         data += b"\0" * (-len(data) % 4)
         offsets = self.header + 4 * self.count
         new = (

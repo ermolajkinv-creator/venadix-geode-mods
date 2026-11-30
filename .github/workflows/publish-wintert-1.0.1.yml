@@ -1,0 +1,55 @@
+name: Verify and publish WinterT 1.0.1
+on:
+  push:
+    branches: [release/wintert-1.0.1]
+permissions:
+  contents: write
+jobs:
+  wintert:
+    if: github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore and verify the signed release
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/wintert"
+          mkdir -p "$out"
+          curl -fsSL --retry 3 https://dl.tiktokmodcloud.com/ModCloud_1.0.6-Beta.apk -o "$out/modcloud.apk"
+          docker run --rm --user "$(id -u):$(id -g)" -v "$GITHUB_WORKSPACE:/repo:ro" -v "$out:/out" python:3.13-slim-trixie \
+            python /repo/winter-t/publish/signed_apk.py restore /out/modcloud.apk /out/WinterT-1.0.1.apk /repo/winter-t/publish/wintert-1.0.1.delta.zip
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$out/WinterT-1.0.1.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$out/WinterT-1.0.1.apk" > "$out/manifest.txt"
+          grep -F "package: name='com.wintersnowgd.wintert'" "$out/manifest.txt"
+      - name: Attach the verified APK to the release draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="wintert-v1.0.1"
+          if ! gh release view "$tag" > /dev/null 2>&1; then
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --latest=false --title 'WinterT 1.0.1 для Android' --notes-file winter-t/RELEASE.md
+          fi
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
+          gh release upload "$tag" "$RUNNER_TEMP/wintert/WinterT-1.0.1.apk" --clobber
+      - name: Prepare Android coexistence test
+        run: |
+          curl -fsSL --retry 3 https://dl.tiktokmodcloud.com/ModCloud_1.0.6-Beta_clone.apk -o "$RUNNER_TEMP/wintert/asia.apk"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disk-size: 8192M
+          script: bash winter-t/publish/check_device.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wintert-device-qa
+          path: ${{ runner.temp }}/wintert-qa/
+          if-no-files-found: ignore

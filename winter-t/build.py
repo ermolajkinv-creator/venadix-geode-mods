@@ -14,6 +14,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 
 from PIL import Image, ImageDraw
+from identity import separate_manifest, separate_table
 from theme import recolor_table, restyle_drawable
 
 BASE_SHA256 = "4910d1da9803013145c2027f148172650ca902f412a00de676d408850e779768"
@@ -129,7 +130,7 @@ def stage(base, texture_pack, vectors, out):
             "assets/ttp/amoled-dim.arsc",
         ):
             table, n, paths, colors = recolor_table(src.read(name), name)
-            replacements[name] = table
+            replacements[name] = separate_table(table)
             counts["tonal values"] += n
             if name == "resources.arsc":
                 launcher = paths
@@ -164,7 +165,9 @@ def stage(base, texture_pack, vectors, out):
             and counts["rounded surfaces"] > 0
             and counts["tonal values"] > 0
         ), counts
-        assert "AndroidManifest.xml" not in replacements
+        replacements["AndroidManifest.xml"] = separate_manifest(
+            src.read("AndroidManifest.xml")
+        )
         with zipfile.ZipFile(out, "w", allowZip64=False) as dest:
             for entry in src.infolist():
                 if SIGNATURE.fullmatch(entry.filename):
