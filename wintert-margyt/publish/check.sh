@@ -3,7 +3,7 @@ pkg=com.wintersnowgd.wintert
 dir="$RUNNER_TEMP/qa"
 mkdir -p "$dir"
 adb devices
-adb install "$RUNNER_TEMP/wintert/WinterT-2.0.0.apk"
+adb install "$RUNNER_TEMP/wintert/WinterT-2.1.0.apk"
 launch=$(adb shell cmd package resolve-activity --brief "$pkg" | tr -d '\r' | tail -1)
 adb logcat -c
 adb shell am start -W -n "$launch" | tee "$dir/start.txt"

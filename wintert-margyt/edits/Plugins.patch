@@ -1,6 +1,58 @@
 --- a/inject/java/cat/narezany/margyt/Plugins.java
 +++ b/inject/java/cat/narezany/margyt/Plugins.java
-@@ -356,6 +356,7 @@
+@@ -51,9 +51,40 @@
+ public final class Plugins {
+ 
+     private Plugins() {}
+-    /** Public UI bridge; lifecycle has already been checked by PluginContext. */
+-    public static void choose(Activity activity,String title,String[] options,PluginContext.Selected selected){
+-        new ModDialog.Builder(activity).setTitle(title).setItems(options,(dialog,index)->{if(selected!=null)try{selected.selected(index);}catch(Throwable error){Diary.note("plugin choice: "+error);}}).show();
++    static boolean toggleValue(android.content.SharedPreferences store, String key, boolean fallback) {
++        try {
++            return store.getBoolean(key, fallback);
++        } catch (ClassCastException obsoleteType) {
++            return fallback;
++        }
++    }
++
++    static int numberValue(android.content.SharedPreferences store, String key, int fallback) {
++        try {
++            return store.getInt(key, fallback);
++        } catch (ClassCastException obsoleteType) {
++            return fallback;
++        }
++    }
++
++    public static void choose(Activity activity, String title, String[] options, PluginContext.Selected selected) {
++        if (activity == null || options == null || options.length == 0) return;
++        String[] choices = options.clone();
++        activity.runOnUiThread(() -> {
++            if (activity.isFinishing() || activity.isDestroyed()) return;
++            try {
++                new ModDialog.Builder(activity).setTitle(title).setItems(choices, (dialog, index) -> {
++                    if (selected == null) return;
++                    try {
++                        selected.selected(index);
++                    } catch (Throwable error) {
++                        Diary.note("plugin choice: " + error);
++                    }
++                }).show();
++            } catch (android.view.WindowManager.BadTokenException dismissed) {
++                Diary.note("Plugin choice window closed");
++            }
++        });
+     }
+ 
+     public static final String FOLDER = "plugins";
+@@ -191,6 +222,7 @@
+     }
+ 
+     public static synchronized boolean openSettings(String id,Activity activity) {
++        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return false;
+         for(Live live:installed) if(live.info.id.equals(id)) {
+             MargyPlugin target=live.instance!=null?live.instance:live.settings;
+             // Enabled, but never started in this process (the start was skipped or failed
+@@ -356,6 +388,7 @@
      }
  
      private static boolean start(Context context, Live live) {
@@ -8,7 +60,7 @@
          Info info = live.info;
          try {
              File dex = new File(info.folder, DEX);
-@@ -492,12 +493,19 @@
+@@ -492,12 +525,19 @@
      /** A page of the feed, passed through every plugin in turn. */
      public static java.util.List feed(java.util.List posts) {
          MargyPlugin[] plugins = running;
@@ -31,7 +83,7 @@
              } catch (Throwable error) {
                  drop(plugin, error);
              }
-@@ -629,7 +637,8 @@
+@@ -629,7 +669,8 @@
          if (plugins.length == 0) return value;
          for (MargyPlugin plugin : plugins) {
              try {

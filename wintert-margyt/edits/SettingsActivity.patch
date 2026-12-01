@@ -17,7 +17,7 @@
          // 2.3.1: the birthday letter, a gold note under the title that opens the invitation
          if (settingsGroup == 0 && searchQuery.length() == 0) {
              View letter = Party.letter(this, null);
-@@ -807,6 +808,38 @@
+@@ -807,6 +808,43 @@
              if (row instanceof LinearLayout) info((LinearLayout) row, Local.of("Облегчает мод для слабых телефонов. Стекло и Fluent рисуются без живого размытия, градиент Вайс-Сити становится ровным цветом, выключаются вращение аватарок, размытие движения и анимации интерфейса, а Ambient и поиск рекламы по звуку по умолчанию выключены.\n\nНа телефонах, которые умеют только 32 бита, режим включён сам, но его можно выключить. Часть изменений применится после перезапуска."));
              column.addView(wrap(performance));
              column.addView(versions());
@@ -28,6 +28,11 @@
 +            }));
 +            winter.addView(line());
 +            android.content.SharedPreferences choices = getSharedPreferences("winter-local", MODE_PRIVATE);
++            winter.addView(actionRow("tune", "Профили просмотра", "Дома и В дороге · регион и производительность",
++                    () -> new ModDialog.Builder(this, skin).setTitle("Профили просмотра")
++                            .setItems(new String[]{"Дома", "В дороге"}, (dialog, slot) ->
++                                    showWinterProfile(choices, slot)).show()));
++            winter.addView(line());
 +            String favourite = choices.getString("favourite-country", "");
 +            winter.addView(actionRow("favorite_border", "Запомнить текущий регион",
 +                    Margy.name(Margy.row(Margy.iso())), () -> {
@@ -56,16 +61,79 @@
              showRestartBar();
              restoreScroll(0);
              // the pages are built while this one is looked at, so the first one opened comes at once
-@@ -4239,7 +4272,7 @@
+@@ -4239,7 +4277,7 @@
          String mod = Version.NAME.length() > 0 ? Version.NAME + " (" + Version.MOD + ")" : Version.MOD;
          view.setText((Version.LITE ? "MargyT Lite " : "MargyT ") + mod
                  + (Version.LITE ? " beta  ·  TikTok Lite " : "  ·  TikTok ") + Version.TIKTOK
 -                + "\n" + Text.MADE_BY);
-+                + "\n" + Text.MADE_BY + "\nWinterT 2.0 · сборка WinterSnowGMD на основе MargyT. Изменения WinterT выпущены независимо от автора MargyT.");
++                + "\n" + Text.MADE_BY + "\nWinterT 2.1 · сборка WinterSnowGMD на основе MargyT. Изменения WinterT выпущены независимо от автора MargyT.");
          view.setTextColor(skin.muted());
          view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
          view.setGravity(Gravity.CENTER);
-@@ -6033,7 +6066,7 @@
+@@ -4292,6 +4330,30 @@
+      */
+ 
+ 
++    private void showWinterProfile(android.content.SharedPreferences prefs, int slot) {
++        String key = "view-profile-" + slot;
++        String country = prefs.getString(key, null);
++        String[] actions = country == null ? new String[]{"Сохранить текущие настройки"}
++                : new String[]{"Сохранить текущие настройки", "Применить профиль"};
++        String title = slot == 0 ? "Дома" : "В дороге";
++        if (country != null) {
++            title += " · " + (prefs.getBoolean(key + "-enabled", true) ? Margy.name(Margy.row(country)) : "Системный регион");
++            if (prefs.getBoolean(key + "-light", false)) title += " · Облегчённый";
++        }
++        new ModDialog.Builder(this, skin).setTitle(title).setItems(actions, (dialog, action) -> {
++            if (action == 0) {
++                prefs.edit().putString(key, Margy.iso()).putBoolean(key + "-enabled", Margy.isEnabled())
++                        .putBoolean(key + "-light", DevicePerformance.light()).apply();
++            } else {
++                Margy.setIso(country);
++                Margy.setEnabled(prefs.getBoolean(key + "-enabled", true));
++                DevicePerformance.setLight(prefs.getBoolean(key + "-light", false));
++                markChanged();
++            }
++            rebuild();
++        }).show();
++    }
++
+     private View pluginSettingRow(final Plugins.Row item,
+                                   final android.content.SharedPreferences store) {
+         switch (item.kind) {
+@@ -4299,19 +4361,19 @@
+                 return caption(item.title);
+             case Plugins.Row.TOGGLE:
+                 return toggleRow("extension", item.title,
+-                        store.getBoolean(item.key, item.def != 0),
++                        Plugins.toggleValue(store, item.key, item.def != 0),
+                         on -> {store.edit().putBoolean(item.key, on).apply();Plugins.settingsChanged(item.plugin,item.key);});
+             case Plugins.Row.CHOICE: {
+                 final String[] options = item.options;
+                 if (options == null || options.length == 0) return null;
+                 int now = Math.max(0, Math.min(options.length - 1,
+-                        store.getInt(item.key, item.def)));
++                        Plugins.numberValue(store, item.key, item.def)));
+                 return actionRow("tune", item.title, options[now], () ->
+                         new ModDialog.Builder(this, skin)
+                                 .setTitle(item.title)
+                                 .setSingleChoiceItems(options,
+                                         Math.max(0, Math.min(options.length - 1,
+-                                                store.getInt(item.key, item.def))),
++                                                Plugins.numberValue(store, item.key, item.def))),
+                                         (dialog, which) -> {
+                                             store.edit().putInt(item.key, which).apply();
+                                             Plugins.settingsChanged(item.plugin,item.key);
+@@ -4323,7 +4385,7 @@
+             }
+             case Plugins.Row.SLIDER: {
+                 int now = Math.max(item.min, Math.min(item.max,
+-                        store.getInt(item.key, item.def)));
++                        Plugins.numberValue(store, item.key, item.def)));
+                 return slider(item.title, now - item.min, item.max - item.min, item.min, "",
+                         value -> {
+                             store.edit().putInt(item.key, value + item.min).apply();
+@@ -6033,7 +6095,7 @@
  
      /** Builds the pages off screen, into `built`, for the first move to use. */
      private void prebuild() {
