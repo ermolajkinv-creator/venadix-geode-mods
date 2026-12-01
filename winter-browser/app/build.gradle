@@ -4,6 +4,7 @@ def geckoAbi = providers.gradleProperty('geckoAbi').getOrElse('arm64-v8a')
 if (!(geckoAbi in ['arm64-v8a', 'x86_64'])) throw new GradleException('Unsupported ABI: ' + geckoAbi)
 
 android {
+    sourceSets.main.java.srcDir rootProject.file("../winter-android-common/src")
     namespace = 'gmd.wintersnow.browser'
     compileSdk {
         version = release(37) { minorApiLevel = 2 }

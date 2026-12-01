@@ -1,0 +1,11 @@
+--- a/inject/java/cat/narezany/margyt/Updater.java
++++ b/inject/java/cat/narezany/margyt/Updater.java
+@@ -35,7 +35,7 @@
+     private Updater() {}
+ 
+     private static final String SOURCE =
+-            "https://git.narez.xyz/narezany/MargyT/raw/branch/main/version.json";
++            "";
+ 
+     public static final String KEY_REMIND = "update_remind";
+ 

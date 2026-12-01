@@ -1,5 +1,6 @@
 package gmd.wintersnow.island;
 
+import gmd.wintersnow.integration.WinterIntegration;
 import android.app.*;
 import android.content.*;
 import android.content.res.ColorStateList;
@@ -77,6 +78,11 @@ public final class SettingsActivity extends Activity
         scroll.addView(widthLimit, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL));
         root.addView(scroll);
         setContentView(root);
+        TextView assistant = label("Оформление и ИИ", 16, WinterIntegration.accent(this,false,ACCENT), true);
+        assistant.setGravity(Gravity.CENTER_VERTICAL);
+        assistant.setMinHeight(dp(48));
+        assistant.setOnClickListener(v -> WinterIntegration.menu(this, "", this::recreate));
+
 
         LinearLayout heading = line();
         ImageView icon = new ImageView(this);
@@ -86,6 +92,7 @@ public final class SettingsActivity extends Activity
         name.setPadding(dp(12), 0, 0, 0);
         heading.addView(name);
         panel.addView(heading);
+        panel.addView(assistant);
 
         LinearLayout live = card(14);
         TextView active = label("Включить островок", 17, INK, true);
@@ -337,10 +344,7 @@ public final class SettingsActivity extends Activity
     }
 
     private GradientDrawable bg(int color, int radius) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(color);
-        g.setCornerRadius(dp(radius));
-        return g;
+        return WinterIntegration.surface(this,color,radius);
     }
 
     private LinearLayout card(int margin) {

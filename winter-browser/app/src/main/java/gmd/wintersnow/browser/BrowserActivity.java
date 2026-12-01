@@ -1,5 +1,6 @@
 package gmd.wintersnow.browser;
 
+import gmd.wintersnow.integration.WinterIntegration;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
@@ -105,9 +106,9 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
     private int fg() { return browser.isPrivate()?WHITE:BLACK; }
     private int muted() { return browser.isPrivate()?FOG:MUTED; }
     private int panel() { return browser.isPrivate()?0xFF252E43:0xFFE1EBF0; }
-    private int accent() { return browser.isPrivate()?IRIS:ICE; }
+    private int accent() { return WinterIntegration.accent(this,true,browser.isPrivate()?IRIS:ICE); }
     private GradientDrawable shape(int color,int radius) {
-        GradientDrawable s=new GradientDrawable();s.setColor(color);s.setCornerRadius(dp(radius));return s;
+        return WinterIntegration.surface(this,color,radius);
     }
     private TextView text(String value, int size) {
         TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(fg());
@@ -335,9 +336,11 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
         d.show();
     }
     private void menu() {
-        String[] items=browser.isPrivate()?new String[]{"Вкладки","Завершить инкогнито","О браузере"}:new String[]{"Вкладки","История","О браузере"};
+        String[] items=browser.isPrivate()?new String[]{"Вкладки","Завершить инкогнито","О браузере","Оформление и ИИ"}:new String[]{"Вкладки","История","О браузере","Оформление и ИИ"};
         AlertDialog d=new AlertDialog.Builder(this).setItems(items,(dialog,i)->{
             if(i==0)tabsDialog();
+            else if(i==3) WinterIntegration.menu(this,browser.isPrivate() ? "" : browser.current.title,
+                    () -> { homeTab=null; paint(); refresh(); });
             else if(i==2)about();
             else if(browser.isPrivate())switchMode(false);
             else history();

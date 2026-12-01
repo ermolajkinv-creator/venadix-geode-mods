@@ -3,6 +3,7 @@ plugins {
 }
 
 android {
+    sourceSets.main.java.srcDir rootProject.file("../winter-android-common/src")
     namespace 'gmd.wintersnow.island'
     compileSdk 35
     defaultConfig {

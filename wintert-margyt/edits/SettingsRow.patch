@@ -1,0 +1,142 @@
+--- a/inject/java/cat/narezany/margyt/SettingsRow.java
++++ b/inject/java/cat/narezany/margyt/SettingsRow.java
+@@ -52,6 +52,7 @@
+ 
+     @Override
+     public void onActivityResumed(Activity activity) {
++        WinterTools.resumed(activity);
+         long probe = Probe.start();
+         // TikTok's light or dark always follows the phone (SystemTheme, from ttcuz)
+         SystemTheme.screen(activity);
+@@ -92,6 +93,8 @@
+ 
+         String name = activity.getClass().getName();
+ 
++        if (isLoginEntry(name)) attachLoginExit(activity);
++
+         for (String screen : AVATAR_SCREENS) {
+             if (screen.equals(name)) {
+                 addSaveAvatar(activity);
+@@ -163,6 +166,91 @@
+         }
+     }
+ 
++    static final String FROM_LOGIN = "com.wintersnowgd.wintert.FROM_LOGIN";
++    private static final String CLOSE_TAG = "com.wintersnowgd.wintert.close-login";
++    private int cancelledTask = -1;
++    private long cancelledAt;
++
++    private static final String ONBOARDING_LOGIN =
++            "com.ss.android.ugc.aweme.account.login.auth.I18nSignUpActivityWithNoAnimation";
++
++    private static boolean isLoginEntry(String name) {
++        return ONBOARDING_LOGIN.equals(name)
++                || name.equals("com.ss.android.ugc.aweme.account.login.auth.I18nSignUpActivity")
++                || name.equals("com.ss.android.ugc.aweme.account.login.v2.ui.SignUpOrLoginActivity");
++    }
++
++    private static void openLocalSettings(Activity activity) {
++        activity.startActivity(new Intent(activity, SettingsActivity.class).putExtra(FROM_LOGIN, true));
++    }
++
++    private void attachLoginExit(Activity activity) {
++        if (activity.isFinishing() || activity.isDestroyed()) return;
++        View decor = activity.getWindow().getDecorView();
++        if (!(decor instanceof android.widget.FrameLayout)) return;
++        android.widget.FrameLayout frame = (android.widget.FrameLayout) decor;
++        // A cancelled entry can be presented again by onboarding. Land on a local
++        // screen in that case, leaving the normal sign-in available underneath.
++        if (cancelledTask == activity.getTaskId()
++                && android.os.SystemClock.elapsedRealtime() - cancelledAt < 10000) {
++            cancelledTask = -1;
++            openLocalSettings(activity);
++            return;
++        }
++        if (frame.findViewWithTag(CLOSE_TAG) != null) return;
++        android.widget.Button close = new android.widget.Button(activity);
++        close.setTag(CLOSE_TAG);
++        close.setText("Закрыть");
++        close.setContentDescription("Закрыть вход");
++        close.setAllCaps(false);
++        close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
++        close.setMinWidth(0);
++        close.setMinHeight(0);
++        close.setSingleLine();
++        close.setTextColor(0xFF123348);
++        close.setPadding(dp(activity, 16), 0, dp(activity, 16), 0);
++        GradientDrawable pill = new GradientDrawable();
++        pill.setColor(0xFFDBF0FF);
++        pill.setCornerRadius(dp(activity, 24));
++        close.setBackground(new android.graphics.drawable.RippleDrawable(
++                android.content.res.ColorStateList.valueOf(0x28123348), pill, null));
++        close.setOnClickListener(v -> {
++            if (activity.isFinishing() || activity.isDestroyed()) return;
++            // The onboarding chooser can sit above an empty journey activity.
++            // Keep it underneath local navigation so the user can return to it.
++            if (activity.isTaskRoot() || ONBOARDING_LOGIN.equals(activity.getClass().getName())) {
++                openLocalSettings(activity);
++                return;
++            }
++            cancelledTask = activity.getTaskId();
++            cancelledAt = android.os.SystemClock.elapsedRealtime();
++            activity.finish();
++        });
++        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
++                ViewGroup.LayoutParams.WRAP_CONTENT, dp(activity, 48), Gravity.TOP | Gravity.END);
++        // Keep the native help button and the back arrow reachable on both layouts.
++        lp.setMarginEnd(dp(activity, 54));
++        lp.topMargin = statusBar(activity) + dp(activity, 2);
++        frame.addView(close, lp);
++        close.setElevation(dp(activity, 8));
++        close.setOnApplyWindowInsetsListener((v, insets) -> {
++            android.view.WindowInsets rootInsets = frame.getRootWindowInsets();
++            if (rootInsets != null) {
++                int top = rootInsets.getStableInsetTop();
++                int end = frame.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL
++                        ? rootInsets.getStableInsetLeft() : rootInsets.getStableInsetRight();
++                int marginTop = top + dp(activity, 2), marginEnd = end + dp(activity, 54);
++                if (lp.topMargin != marginTop || lp.getMarginEnd() != marginEnd) {
++                    lp.topMargin = marginTop;
++                    lp.setMarginEnd(marginEnd);
++                    close.setLayoutParams(lp);
++                }
++            }
++            return insets;
++        });
++        close.requestApplyInsets();
++    }
++
+     private static final int SAVE_TAG = 0x4D617269;  // "Margi"
+ 
+     @Override
+@@ -175,6 +263,7 @@
+ 
+     @Override
+     public void onActivityPaused(Activity activity) {
++        WinterTools.paused(activity);
+         Plugins.onActivityPaused(activity);
+         MotionCues.paused(activity);
+         Tutorial.paused(activity);
+@@ -344,19 +433,18 @@
+         row.setBackground(background);
+ 
+         ImageView glyph = new ImageView(activity);
+-        Bitmap emblem = Launcher.preview(Launcher.DEFAULT);
+-        if (emblem != null) glyph.setImageBitmap(emblem);
++        glyph.setImageDrawable(activity.getApplicationInfo().loadIcon(activity.getPackageManager()));
+         glyph.setScaleType(ImageView.ScaleType.FIT_CENTER);
+         GradientDrawable circle = new GradientDrawable();
+         circle.setShape(GradientDrawable.OVAL);
+         circle.setColor(0xFF000000);
+         glyph.setBackground(circle);
+         glyph.setClipToOutline(true);
+-        glyph.setContentDescription("MargyT");
++        glyph.setContentDescription("WinterT");
+         row.addView(glyph, new LinearLayout.LayoutParams(dp(activity, 24), dp(activity, 24)));
+ 
+         TextView title = new TextView(activity);
+-        title.setText(Text.ROW);
++        title.setText("WinterT");
+         title.setTextColor(skin.text);
+         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));

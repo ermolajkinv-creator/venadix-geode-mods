@@ -1,0 +1,38 @@
+plugins { id 'com.android.application' version '8.9.2' }
+
+android {
+    sourceSets.main.java.srcDir rootProject.file("../winter-android-common/src")
+    namespace 'gmd.wintersnow.launcher'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'gmd.wintersnow.launcher'
+        minSdk 28
+        targetSdk 35
+        versionCode 2
+        versionName '1.1.0'
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    testOptions.unitTests.includeAndroidResources = true
+    testOptions.unitTests.all {
+        if (System.getenv('ROBOLECTRIC_SDK_DIR')) {
+            systemProperty 'robolectric.offline', 'true'
+            systemProperty 'robolectric.dependency.dir', System.getenv('ROBOLECTRIC_SDK_DIR')
+        }
+    }
+}
+
+dependencies {
+    implementation 'com.google.android.material:material:1.12.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+}
