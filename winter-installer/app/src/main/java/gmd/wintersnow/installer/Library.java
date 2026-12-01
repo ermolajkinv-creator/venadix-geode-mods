@@ -28,7 +28,8 @@ final class Library {
     final Map<String,Item> entries=new LinkedHashMap<>();
     private final Map<String,String> bundled=new HashMap<>();
     volatile String token="", status="";
-    volatile boolean busy;
+    volatile boolean busy, downloading, cancelRequested;
+    void cancelDownload(){if(downloading)cancelRequested=true;}
     Listener listener;
 
     private Library(Context c) {
@@ -44,7 +45,7 @@ final class Library {
             for(JSONObject j:list(new JSONArray(prefs.getString("catalog","[]")))){
                 Item a=new Item(j);
                 Item old=entries.get(a.key);
-                if(old==null || old.date.compareTo(a.date)<=0)entries.put(a.key,a);
+                if((!a.key.equals("WinterInstaller")||newerInstaller(a.tag))&&(old==null || old.date.compareTo(a.date)<=0))entries.put(a.key,a);
             }
         } catch(Exception e){status="Ошибка чтения каталога";}
         String pending=prefs.getString("partial",null);
@@ -129,10 +130,23 @@ final class Library {
             if(!tag.startsWith("winter-integrations-")&&!tag.startsWith("winter-installer-"))return null;
         }
         if(!file.endsWith(".apk")&&!file.endsWith(".ipa"))return null;
-        String[] prefixes={"winterbrowser","wintert-","winter-launcher","winter-island","wintertube","localmind","signal","windowslauncher","liquidlauncher","aerokit","winterinstaller"};
-        String[] names={"Winter Browser","WinterT","Winter Launcher","Winter Island","WinterTube","LocalMind","Сигнал","Windows Launcher","Liquid Launcher","AeroKit","WinterInstaller"};
+        String[] prefixes={"winterbrowser","wintert-","winter-launcher","winter-island","wintertube","localmind","signal","windowslauncher","liquidlauncher","aerokit","phonecasesimulator","winterinstaller"};
+        String[] names={"Winter Browser","WinterT","Winter Launcher","Winter Island","WinterTube","LocalMind","Сигнал","Windows Launcher","Liquid Launcher","AeroKit","Phone Case Simulator","WinterInstaller"};
         for(int i=0;i<prefixes.length;i++)if(file.toLowerCase(Locale.ROOT).startsWith(prefixes[i]))return names[i];
         return null;
+    }
+    private boolean newerInstaller(String tag){
+        try{
+            String prefix="winter-installer-v";
+            if(!tag.startsWith(prefix))return false;
+            String[] next=tag.substring(prefix.length()).split("\\.");
+            String[] current=app.getPackageManager().getPackageInfo(app.getPackageName(),0).versionName.split("\\.");
+            for(int i=0;i<Math.max(next.length,current.length);i++){
+                int a=i<next.length?Integer.parseInt(next[i]):0,b=i<current.length?Integer.parseInt(current[i]):0;
+                if(a!=b)return a>b;
+            }
+        }catch(Exception ignored){}
+        return false;
     }
     void refresh(){
         if(busy)return;busy=true;report("Проверяем релизы…");
@@ -148,6 +162,7 @@ final class Library {
                         String tag=rel.getString("tag_name"),date=rel.getString("published_at");
                         for(JSONObject a:list(rel.getJSONArray("assets"))){
                             String file=a.getString("name"),key=keyFor(repo,tag,file),sha=a.optString("digest");
+                            if("WinterInstaller".equals(key) && !newerInstaller(tag))continue;
                             if(key==null||!sha.matches("sha256:[0-9a-f]{64}"))continue;
                             JSONObject old=fresh.get(key);
                             if(old!=null&&old.getString("date").compareTo(date)>=0)continue;
@@ -187,11 +202,12 @@ final class Library {
     }
     void download(List<Item> items,Uri tree){
         if(busy||items.isEmpty())return;
-        busy=true;report("Подготовка файлов…");
+        busy=true;downloading=true;cancelRequested=false;report("Подготовка файлов…");changed(true);
         queue.execute(()->{
             int done=0,failed=0;String last="";
             Uri parent=DocumentsContract.buildDocumentUriUsingTree(tree,DocumentsContract.getTreeDocumentId(tree));
             for(Item a:items){
+                if(cancelRequested)break;
                 String heading=(done+failed+1)+"/"+items.size()+" · "+a.file;
                 report(heading);
                 Uri output=null;HttpsURLConnection conn=null;
@@ -208,6 +224,7 @@ final class Library {
                             if(out==null)throw new IOException("Не удалось открыть файл");
                             int part;
                             while((part=in.read(buf))!=-1){
+                                if(cancelRequested)throw new InterruptedIOException("Остановлено");
                                 n+=part;if(n>a.size)throw new IOException("Неверный размер");
                                 out.write(buf,0,part);digest.update(buf,0,part);
                                 long now=android.os.SystemClock.elapsedRealtime();
@@ -222,8 +239,8 @@ final class Library {
                 }catch(Exception e){failed++;last=e.getMessage()==null?"Ошибка записи":e.getMessage();}
                 finally{if(conn!=null)conn.disconnect();if(output!=null)discard(output);}
             }
-            String summary="Сохранено: "+done+(failed>0?". Ошибок: "+failed+". "+last:".");
-            main.post(()->{busy=false;status=summary;if(listener!=null)listener.changed(true);});
+            String summary=(cancelRequested?"Остановлено. Сохранено: ":"Сохранено: ")+done+(failed>0&&!cancelRequested?". Ошибок: "+failed+". "+last:".");
+            main.post(()->{downloading=false;busy=false;status=summary;if(listener!=null)listener.changed(true);});
         });
     }
 }

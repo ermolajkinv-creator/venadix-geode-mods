@@ -15,12 +15,13 @@ import java.util.*;
 public final class LibraryActivity extends Activity implements Library.Listener {
     private Library lib;
     private LinearLayout root,rows;
-    private TextView progress,sectionTitle;
+    private TextView progress,sectionTitle,stop;
     private EditText search;
     private boolean mods,dark;
     private String query="";
     private ArrayList<String> selection=new ArrayList<>();
-    private int bg,surface,ink,muted,accent,onAccent,soft;
+    private int bg,surface,ink,muted,accent,onAccent,soft,style;
+    private static final String[] STYLES={"Material You","Liquid Glass","Fluent"};
     private static final int FOLDER=51, IMPORT=52;
     @Override public void onCreate(Bundle state){
         super.onCreate(state);lib=Library.get(this);
@@ -32,7 +33,13 @@ public final class LibraryActivity extends Activity implements Library.Listener 
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putBoolean("mods",mods);b.putString("query",query);b.putStringArrayList("pending",selection);}
     private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
     private void pad(View v,int x,int y){v.setPadding(dp(x),dp(y),dp(x),dp(y));}
-    private GradientDrawable shape(int color,int r){GradientDrawable s=new GradientDrawable();s.setColor(color);s.setCornerRadius(dp(r));return s;}
+    private GradientDrawable shape(int color,int r){GradientDrawable s=new GradientDrawable();s.setColor(color);s.setCornerRadius(dp(style==2?Math.min(r,8):r));
+        if(style==1&&(color==surface||color==soft)){
+            s.setColors(new int[]{dark?0xff314c60:0xfff9fdff,color});
+            s.setOrientation(GradientDrawable.Orientation.TL_BR);
+            s.setStroke(dp(1),dark?0xff4a6678:0xffc7dae7);
+        }
+        return s;}
     private TextView label(String t,int size,int color,boolean bold){
         TextView v=new TextView(this);v.setText(t);v.setTextColor(color);v.setTextSize(size);
         if(bold)v.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
@@ -52,6 +59,14 @@ public final class LibraryActivity extends Activity implements Library.Listener 
         dark=mode==2 || mode==0 && (getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
         bg=dark?0xff0f1721:0xfff4f8fc;surface=dark?0xff1a2735:0xffffffff;ink=dark?0xffe6f1fa:0xff12283b;
         muted=dark?0xffa8bbcb:0xff475f71;accent=dark?0xffa4deef:0xff125c78;onAccent=dark?0xff083342:0xffffffff;soft=dark?0xff263c4b:0xffddecf3;
+        style=lib.prefs.getInt("style",0);
+        if(style==0&&Build.VERSION.SDK_INT>=31){
+            accent=getColor(dark?android.R.color.system_accent1_200:android.R.color.system_accent1_700);
+            onAccent=getColor(dark?android.R.color.system_accent1_900:android.R.color.system_accent1_0);
+            soft=getColor(dark?android.R.color.system_accent2_800:android.R.color.system_accent2_100);
+        }else if(style==2){
+            accent=dark?0xff8bcaff:0xff0067aa;soft=dark?0xff293a47:0xffdeedf8;
+        }
         getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
@@ -71,7 +86,7 @@ public final class LibraryActivity extends Activity implements Library.Listener 
         LinearLayout actions=bar();root.addView(actions);sectionTitle=label("",15,muted,true);flex(actions,sectionTitle);
         actions.addView(action("Скачать список",bg,accent,()->pick(visible())));
         ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        rows=vertical();scroll.addView(rows);progress=label("",13,muted,false);pad(progress,6,6);root.addView(progress);
+        rows=vertical();scroll.addView(rows);progress=label("",13,muted,false);pad(progress,6,6);LinearLayout footer=bar();root.addView(footer);flex(footer,progress);stop=action("Стоп",soft,ink,()->lib.cancelDownload());footer.addView(stop);
         root.requestFocus();changed(true);
     }
     private void tab(boolean m){if(m==mods)return;mods=m;query="";build();}
@@ -124,8 +139,9 @@ public final class LibraryActivity extends Activity implements Library.Listener 
     private void settings(){
         String theme=new String[]{"Как в системе","Светлая","Тёмная"}[lib.prefs.getInt("theme",0)];
         String access=lib.token.isEmpty()?"Подключить GitHub":"Отключить GitHub";
-        dialog().setTitle("Настройки").setItems(new String[]{"Тема · "+theme,"Обновить каталог",access,"Добавить APK с телефона"},(d,n)->{
-            if(n==3){if(lib.busy){say("Дождись завершения текущей операции");return;}startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),IMPORT);}
+        dialog().setTitle("Настройки").setItems(new String[]{"Тема · "+theme,"Обновить каталог",access,"Добавить APK с телефона","Стиль · "+STYLES[style]},(d,n)->{
+            if(n==4)dialog().setTitle("Стиль").setSingleChoiceItems(STYLES,style,(w,i)->{lib.prefs.edit().putInt("style",i).apply();w.dismiss();build();}).show();
+            if(n==3){if(lib.busy){say("Дождись завершения текущей операции");return;}startActivityForResult(startInLastFolder(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)),IMPORT);}
             if(n==0)dialog().setTitle("Тема").setSingleChoiceItems(new String[]{"Как в системе","Светлая","Тёмная"},lib.prefs.getInt("theme",0),(w,i)->{lib.prefs.edit().putInt("theme",i).apply();w.dismiss();build();}).show();
             if(n==1){if(lib.busy)say("Дождись завершения текущей операции");else lib.refresh();}
             if(n==2){if(!lib.token.isEmpty()){lib.token="";say("GitHub отключён");}else auth();}
@@ -154,10 +170,19 @@ public final class LibraryActivity extends Activity implements Library.Listener 
             dialog().setTitle("Скачать список").setMessage(text).setPositiveButton("Выбрать папку",(d,n)->folder(list)).setNegativeButton("Отмена",null).show();
         }else folder(list);
     }
+    private Intent startInLastFolder(Intent intent){
+        String tree=lib.prefs.getString("lastFolder",null);
+        if(tree!=null){
+            Uri uri=Uri.parse(tree);
+            intent.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
+                android.provider.DocumentsContract.buildDocumentUriUsingTree(uri,android.provider.DocumentsContract.getTreeDocumentId(uri)));
+        }
+        return intent;
+    }
     private void folder(List<Item> list){
         selection.clear();for(Item a:list)selection.add(a.key);
-        try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),FOLDER);}
+        try{startActivityForResult(startInLastFolder(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)),FOLDER);}
         catch(Exception e){say("Системный выбор папки недоступен");}
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
@@ -183,8 +208,9 @@ public final class LibraryActivity extends Activity implements Library.Listener 
         if(request!=FOLDER)return;
         Uri uri=data.getData();
         try{getContentResolver().takePersistableUriPermission(uri,data.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION));}catch(SecurityException ignored){}
+        lib.prefs.edit().putString("lastFolder",uri.toString()).apply();
         ArrayList<Item> items=new ArrayList<>();for(String key:selection){Item a=lib.entries.get(key);if(a!=null)items.add(a);}selection.clear();lib.download(items,uri);
     }
     private void say(String text){Toast.makeText(this,text,Toast.LENGTH_LONG).show();}
-    @Override public void changed(boolean catalog){if(catalog)drawRows();progress.setText(lib.status);progress.setVisibility(lib.status.isEmpty()?View.GONE:View.VISIBLE);}
+    @Override public void changed(boolean catalog){if(catalog)drawRows();progress.setText(lib.status);stop.setVisibility(lib.downloading?View.VISIBLE:View.GONE);progress.setVisibility(lib.status.isEmpty()?View.GONE:View.VISIBLE);}
 }

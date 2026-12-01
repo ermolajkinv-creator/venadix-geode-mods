@@ -8,7 +8,7 @@ from pathlib import Path
 with zipfile.ZipFile(sys.argv[1]) as apk:
     records=json.loads(apk.read('assets/catalog.json'))
     assert len(records)==len({r['key'] for r in records})
-    assert {'Winter Browser','Winter Launcher','Winter Island','WinterT','WinterTube','Сигнал','AeroKit','LocalMind','Windows Launcher','Liquid Launcher'} <= {r['key'] for r in records}
+    assert {'Winter Browser','Winter Launcher','Winter Island','WinterT','WinterTube','Сигнал','Phone Case Simulator','AeroKit','LocalMind','Windows Launcher','Liquid Launcher'} <= {r['key'] for r in records}
     expected=set()
     for r in records:
         if r['file'].endswith('.geode'):

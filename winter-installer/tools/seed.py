@@ -13,7 +13,7 @@ ASSETS = ROOT / 'app/src/main/assets'
 TITLES = [('winterbrowser', 'Winter Browser'), ('wintert-', 'WinterT'), ('winter-launcher', 'Winter Launcher'),
           ('winter-island', 'Winter Island'), ('wintertube', 'WinterTube'), ('localmind', 'LocalMind'),
           ('signal', 'Сигнал'), ('windowslauncher', 'Windows Launcher'), ('liquidlauncher', 'Liquid Launcher'),
-          ('aerokit', 'AeroKit'), ('winterinstaller', 'WinterInstaller')]
+          ('aerokit', 'AeroKit'), ('phonecasesimulator', 'Phone Case Simulator'), ('winterinstaller', 'WinterInstaller')]
 
 def api(path):
     return json.loads(subprocess.check_output(['gh', 'api', path]))
@@ -32,7 +32,7 @@ def snapshot():
                     key = title
                 elif name.endswith(('.apk','.ipa')) and (repo != MONO or tag.startswith(('winter-integrations-', 'winter-installer-'))):
                     title = next((title for prefix,title in TITLES if name.lower().startswith(prefix)), None)
-                    if not title:
+                    if not title or title == "WinterInstaller":
                         continue
                     key = title
                 else:

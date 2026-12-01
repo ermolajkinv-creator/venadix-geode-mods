@@ -267,12 +267,23 @@
     "key": "LocalMind",
     "title": "LocalMind",
     "repo": "LocalMind",
-    "tag": "v1.5-preview.2",
-    "id": 819020278,
+    "tag": "v1.5-preview.3",
+    "id": 819132323,
     "file": "LocalMind-1.5-preview.apk",
     "size": 79620909,
-    "sha": "8d070ffb2bff52b9a8cc018af81e851ab7228cbe68dcc43113233574ea78fbe3",
-    "date": "2026-12-01T20:06:09Z"
+    "sha": "01ea50c6541066dcf356e7d5b138de7e9299d964ad071b67acf80af58cfe2bb5",
+    "date": "2026-12-01T20:38:18Z"
+  },
+  {
+    "key": "Phone Case Simulator",
+    "title": "Phone Case Simulator",
+    "repo": "PhoneCaseSimulator",
+    "tag": "classic-winter-v1",
+    "id": 819120122,
+    "file": "PhoneCaseSimulator-Classic.apk",
+    "size": 825013,
+    "sha": "bcacaa7bce66ed4b7eb724360e9097c1171b297b4c60c692eb6e8c2c1ee87497",
+    "date": "2026-12-01T20:34:45Z"
   },
   {
     "key": "Сигнал",
@@ -311,11 +322,11 @@
     "key": "AeroKit",
     "title": "AeroKit",
     "repo": "AeroKit",
-    "tag": "winter-ai-preview.1",
-    "id": 818987573,
-    "file": "AeroKit-LocalMind-unsigned.ipa",
-    "size": 2365204,
-    "sha": "1511047b1a82bc328e9ab839e5bd29c8172ed146a9d4babc932b41e8a8f2343d",
-    "date": "2026-12-01T19:57:01Z"
+    "tag": "winter-dark-v1",
+    "id": 819122283,
+    "file": "AeroKit-Dark-unsigned.ipa",
+    "size": 2371533,
+    "sha": "ce5fcd43d3c7adf40dbbba76a27c9a96bf0b9292bc8f6f9c4b4b555839a7d5e6",
+    "date": "2026-12-01T20:35:17Z"
   }
 ]

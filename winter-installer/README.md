@@ -2,7 +2,7 @@
 
 Android 9 и новее. APK содержит каталог Android-приложений, IPA AeroKit и 19 модов для Geometry Dash. Вкладка «Моды Geode» работает офлайн. Нажмите на название, выберите «Сохранить из комплекта» и папку. Через «Скачать список» можно сохранить все результаты текущего поиска. APK устанавливается системным установщиком Android после сохранения.
 
-В настройках доступны выбор темы, проверка релизов GitHub и импорт личного APK с телефона. Для закрытых репозиториев приложение принимает fine-grained токен с разрешением Contents: Read-only на нужные репозитории. Токен хранится только до завершения процесса, заголовок Authorization передаётся только api.github.com. Релиз можно открыть и в браузере.
+В настройках доступны выбор светлой или тёмной темы и стиля Material You, Liquid Glass или Fluent, проверка релизов GitHub и импорт личного APK с телефона. Для закрытых репозиториев приложение принимает fine-grained токен с разрешением Contents: Read-only на нужные репозитории. Токен хранится только до завершения процесса, заголовок Authorization передаётся только api.github.com. Релиз можно открыть и в браузере.
 
 ## Сборка
 
@@ -10,7 +10,7 @@ Android 9 и новее. APK содержит каталог Android-прило�
 
 ```sh
 mkdir -p /tmp/winter-mods
-gh release download v3.11.0 -p '*.geode' -D /tmp/winter-mods
+gh release download v3.11.0 -R ermolajkinv-creator/venadix-geode-mods -p '*.geode' -D /tmp/winter-mods
 python winter-installer/tools/seed.py /tmp/winter-mods /tmp/winter-base.zip
 cd winter-installer
 ./gradlew :app:assembleDebug
