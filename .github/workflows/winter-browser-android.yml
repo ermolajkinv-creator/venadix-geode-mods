@@ -15,10 +15,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
       - name: Install Android packages
         run: |
-          sdkmanager 'platforms;android-37.2' 'build-tools;37.0.0' 'build-tools;36.0.0'
+          curl -fsSL --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-16111833_latest.zip -o "$RUNNER_TEMP/cli.zip"
+          echo "e025545c62a8e64c7559119566a569fb1dec5f60  $RUNNER_TEMP/cli.zip" | sha1sum -c
+          unzip -q "$RUNNER_TEMP/cli.zip" -d "$RUNNER_TEMP/winter-sdk"
+          "$RUNNER_TEMP/winter-sdk/cmdline-tools/bin/sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-37.2' 'build-tools;37.0.0' 'build-tools;36.0.0'
       - name: Build x86-64 browser and privacy test
         working-directory: winter-browser
         run: ./gradlew -PgeckoAbi=x86_64 :app:assembleDebug :app:assembleDebugAndroidTest
