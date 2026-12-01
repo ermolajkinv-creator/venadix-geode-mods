@@ -51,6 +51,14 @@ def wait_button(label, seconds=100):
         node = find(root, label)
         if node is not None:
             return node
+        deny = next((n for n in root.iter("node")
+                     if n.get("package") in {"com.google.android.permissioncontroller", "com.android.permissioncontroller"}
+                     and n.get("resource-id", "").endswith(":id/permission_deny_button")), None)
+        if deny is not None:
+            tap(deny)
+            print("Dismissed Android permission prompt", flush=True)
+            time.sleep(1)
+            continue
         system_hint = next((n for n in root.iter("node") if
                             n.get("resource-id") == "android:id/ok" and
                             find(root, "Viewing full screen") is not None), None)

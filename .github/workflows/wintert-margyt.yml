@@ -2,7 +2,7 @@ name: WinterT MargyT Android
 on:
   push:
     branches: [release/wintert-login-exit]
-    paths: ['wintert-margyt/**', '.github/workflows/wintert-margyt.yml']
+    paths: ['wintert-margyt/**', '.github/workflows/wintert-margyt.yml', '.github/scripts/check-wintert-login.py']
 permissions:
   contents: write
 jobs:
