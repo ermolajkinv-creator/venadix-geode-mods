@@ -1,6 +1,102 @@
 --- a/inject/java/cat/narezany/margyt/SettingsRow.java
 +++ b/inject/java/cat/narezany/margyt/SettingsRow.java
-@@ -344,19 +344,18 @@
+@@ -92,6 +92,8 @@
+ 
+         String name = activity.getClass().getName();
+ 
++        if (isLoginEntry(name)) attachLoginExit(activity);
++
+         for (String screen : AVATAR_SCREENS) {
+             if (screen.equals(name)) {
+                 addSaveAvatar(activity);
+@@ -161,6 +163,86 @@
+         } catch (Throwable error) {
+             Diary.note("save-avatar button failed: " + error);
+         }
++    }
++
++    static final String FROM_LOGIN = "com.wintersnowgd.wintert.FROM_LOGIN";
++    private static final String CLOSE_TAG = "com.wintersnowgd.wintert.close-login";
++    private int cancelledTask = -1;
++    private long cancelledAt;
++
++    private static boolean isLoginEntry(String name) {
++        return name.equals("com.ss.android.ugc.aweme.account.login.auth.I18nSignUpActivityWithNoAnimation")
++                || name.equals("com.ss.android.ugc.aweme.account.login.auth.I18nSignUpActivity")
++                || name.equals("com.ss.android.ugc.aweme.account.login.v2.ui.SignUpOrLoginActivity");
++    }
++
++    private static void openLocalSettings(Activity activity) {
++        activity.startActivity(new Intent(activity, SettingsActivity.class).putExtra(FROM_LOGIN, true));
++    }
++
++    private void attachLoginExit(Activity activity) {
++        if (activity.isFinishing() || activity.isDestroyed()) return;
++        View decor = activity.getWindow().getDecorView();
++        if (!(decor instanceof android.widget.FrameLayout)) return;
++        android.widget.FrameLayout frame = (android.widget.FrameLayout) decor;
++        // A cancelled entry can be presented again by onboarding. Land on a local
++        // screen in that case, leaving the normal sign-in available underneath.
++        if (cancelledTask == activity.getTaskId()
++                && android.os.SystemClock.elapsedRealtime() - cancelledAt < 10000) {
++            cancelledTask = -1;
++            openLocalSettings(activity);
++            return;
++        }
++        if (frame.findViewWithTag(CLOSE_TAG) != null) return;
++        android.widget.Button close = new android.widget.Button(activity);
++        close.setTag(CLOSE_TAG);
++        close.setText("Закрыть");
++        close.setContentDescription("Закрыть вход");
++        close.setAllCaps(false);
++        close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
++        close.setMinWidth(0);
++        close.setMinHeight(0);
++        close.setSingleLine();
++        close.setTextColor(0xFF123348);
++        close.setPadding(dp(activity, 16), 0, dp(activity, 16), 0);
++        GradientDrawable pill = new GradientDrawable();
++        pill.setColor(0xFFDBF0FF);
++        pill.setCornerRadius(dp(activity, 24));
++        close.setBackground(new android.graphics.drawable.RippleDrawable(
++                android.content.res.ColorStateList.valueOf(0x28123348), pill, null));
++        close.setOnClickListener(v -> {
++            if (activity.isFinishing() || activity.isDestroyed()) return;
++            if (activity.isTaskRoot()) {
++                openLocalSettings(activity);
++                return;
++            }
++            cancelledTask = activity.getTaskId();
++            cancelledAt = android.os.SystemClock.elapsedRealtime();
++            activity.finish();
++        });
++        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
++                ViewGroup.LayoutParams.WRAP_CONTENT, dp(activity, 48), Gravity.TOP | Gravity.END);
++        // Keep the native help button and the back arrow reachable on both layouts.
++        lp.setMarginEnd(dp(activity, 54));
++        lp.topMargin = statusBar(activity) + dp(activity, 2);
++        frame.addView(close, lp);
++        close.setElevation(dp(activity, 8));
++        close.setOnApplyWindowInsetsListener((v, insets) -> {
++            android.view.WindowInsets rootInsets = frame.getRootWindowInsets();
++            if (rootInsets != null) {
++                int top = rootInsets.getStableInsetTop();
++                int end = frame.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL
++                        ? rootInsets.getStableInsetLeft() : rootInsets.getStableInsetRight();
++                int marginTop = top + dp(activity, 2), marginEnd = end + dp(activity, 54);
++                if (lp.topMargin != marginTop || lp.getMarginEnd() != marginEnd) {
++                    lp.topMargin = marginTop;
++                    lp.setMarginEnd(marginEnd);
++                    close.setLayoutParams(lp);
++                }
++            }
++            return insets;
++        });
++        close.requestApplyInsets();
+     }
+ 
+     private static final int SAVE_TAG = 0x4D617269;  // "Margi"
+@@ -344,19 +426,18 @@
          row.setBackground(background);
  
          ImageView glyph = new ImageView(activity);
