@@ -347,7 +347,7 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
         }).create();showDialog(d);
     }
     private void about() {
-        AlertDialog d=new AlertDialog.Builder(this).setTitle("Winter Browser 1.0")
+        AlertDialog d=new AlertDialog.Builder(this).setTitle("Winter Browser 1.1")
                 .setMessage("Движок Mozilla GeckoView 161.0 предоставлен по лицензии MPL 2.0.")
                 .setNegativeButton("Готово",null)
                 .setPositiveButton("Исходники Gecko",(dialog,w)->{

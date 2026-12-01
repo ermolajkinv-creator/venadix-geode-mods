@@ -58,7 +58,7 @@ public final class TubeActivity extends Activity {
   private static final int CREATE_MEDIA = 714;
 
   int accent() {
-    return Looks.COLORS[palette];
+    return palette == 0 ? WinterIntegration.accent(this,true,Looks.COLORS[0]) : Looks.COLORS[palette];
   }
 
   int d(int n) {

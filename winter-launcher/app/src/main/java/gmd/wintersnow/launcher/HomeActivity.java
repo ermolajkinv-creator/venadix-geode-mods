@@ -62,7 +62,7 @@ public final class HomeActivity extends Activity {
         super.onCreate(b);
         prefs = getSharedPreferences("winter", MODE_PRIVATE);
         palette = Math.max(0, Math.min(2, prefs.getInt("palette", 0)));
-        accent = Ink.TINT[palette];
+        accent = integrationAccent(palette);
         pins = new Pins(prefs);
         widgets = new Widgets(this);
         lib = new Library(this, this::libraryChanged);
@@ -965,6 +965,9 @@ public final class HomeActivity extends Activity {
         launchIntent(new Intent(Settings.ACTION_HOME_SETTINGS));
     }
 
+    private int integrationAccent(int index) {
+        return index == 0 ? WinterIntegration.accent(this,true,Ink.TINT[index]) : Ink.TINT[index];
+    }
     private void settings() {
         panel("Рабочий стол", null);
         action("sun", "Оформление и ИИ", WinterIntegration.style(this), () -> WinterIntegration.menu(this, "", this::recreate));
@@ -1038,7 +1041,7 @@ public final class HomeActivity extends Activity {
                     null,
                     () -> {
                         palette = index;
-                        accent = Ink.TINT[index];
+                        accent = integrationAccent(index);
                         prefs.edit().putInt("palette", index).apply();
                         sky.look(index, prefs.getBoolean("wallpaper", false));
                         renderHome();
