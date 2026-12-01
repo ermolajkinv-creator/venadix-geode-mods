@@ -59,6 +59,15 @@ def wait_button(label, seconds=100):
             print("Dismissed Android permission prompt", flush=True)
             time.sleep(1)
             continue
+        if label == close_label:
+            login_link = next((find(root, title) for title in
+                               ("I already have an account", "У меня уже есть аккаунт")
+                               if find(root, title) is not None), None)
+            if login_link is not None:
+                tap(login_link)
+                print("Opened the sign-in chooser from the welcome screen", flush=True)
+                time.sleep(2)
+                continue
         system_hint = next((n for n in root.iter("node") if
                             n.get("resource-id") == "android:id/ok" and
                             find(root, "Viewing full screen") is not None), None)
