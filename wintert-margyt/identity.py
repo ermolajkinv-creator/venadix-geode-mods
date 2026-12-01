@@ -81,7 +81,7 @@ def separate_manifest(data):
                 elif element == "manifest" and key == "versionCode":
                     if u32(node, attr + 16) != 2024709030:
                         raise ValueError("Unexpected upstream version")
-                    put32(node, attr + 16, 2024709033)
+                    put32(node, attr + 16, 2024709034)
                 elif element == "activity-alias" and key in {"icon", "roundIcon"}:
                     put32(node, attr + 16, 0x7f0e0002)
                 elif node[attr + 15] == 3:

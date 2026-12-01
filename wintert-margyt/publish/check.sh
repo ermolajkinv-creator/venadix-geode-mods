@@ -4,7 +4,7 @@ dir="$RUNNER_TEMP/qa"
 mkdir -p "$dir"
 adb devices
 adb shell settings put secure immersive_mode_confirmations confirmed
-adb install "$RUNNER_TEMP/wintert/WinterT-2.1.1.apk"
+adb install "$RUNNER_TEMP/wintert/WinterT-2.1.2.apk"
 launch=$(adb shell cmd package resolve-activity --brief "$pkg" | tr -d '\r' | tail -1)
 adb logcat -c
 adb shell am start -W -n "$launch" | tee "$dir/start.txt"

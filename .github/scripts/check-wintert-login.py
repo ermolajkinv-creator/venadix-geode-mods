@@ -68,6 +68,12 @@ def wait_button(label, seconds=100):
                 print("Opened the sign-in chooser from the welcome screen", flush=True)
                 time.sleep(2)
                 continue
+        if label in ("Вернуться ко входу", "Открыть TikTok в браузере") and focus().endswith("SettingsActivity"):
+            scroll = next((n for n in root.iter("node") if n.get("scrollable") == "true"), None)
+            if scroll is not None:
+                x, y, right, bottom = map(int, re.findall(r"\d+", scroll.get("bounds")))
+                adb("shell", "input", "swipe", str((x + right) // 2), str(y + (bottom - y) * 3 // 4),
+                    str((x + right) // 2), str(y + (bottom - y) // 2), "320")
         system_hint = next((n for n in root.iter("node") if
                             n.get("resource-id") == "android:id/ok" and
                             find(root, "Viewing full screen") is not None), None)
@@ -79,7 +85,8 @@ def wait_button(label, seconds=100):
 
 try:
     button = wait_button(close_label)
-    print("Native login before cancellation:", focus(), flush=True)
+    previous = focus()
+    print("Native login before cancellation:", previous, flush=True)
     (out / "login-before.png").write_bytes(adb("exec-out", "screencap", "-p"))
     tap(button)
     # The host can immediately request sign-in again. Check the settled destination.
@@ -92,7 +99,10 @@ try:
                          (close_label, "Log in to TikTok", "Войти в TikTok", "Sign up for TikTok"))
     if not current or chooser_visible or ".account.login." in current:
         raise RuntimeError("The login screen did not stay closed")
+    if previous.endswith("I18nSignUpActivityWithNoAnimation") and not current.endswith("SettingsActivity"):
+        raise RuntimeError("The first-run chooser must land on the local WinterT menu")
     if current == f"{pkg}/cat.narezany.margyt.SettingsActivity":
+        wait_button("Открыть TikTok в браузере", 20)
         return_to_login = wait_button("Вернуться ко входу", 20)
         tap(return_to_login)
         wait_button(close_label, 20)

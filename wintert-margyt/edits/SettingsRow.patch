@@ -9,7 +9,7 @@
          for (String screen : AVATAR_SCREENS) {
              if (screen.equals(name)) {
                  addSaveAvatar(activity);
-@@ -161,6 +163,86 @@
+@@ -161,6 +163,91 @@
          } catch (Throwable error) {
              Diary.note("save-avatar button failed: " + error);
          }
@@ -20,8 +20,11 @@
 +    private int cancelledTask = -1;
 +    private long cancelledAt;
 +
++    private static final String ONBOARDING_LOGIN =
++            "com.ss.android.ugc.aweme.account.login.auth.I18nSignUpActivityWithNoAnimation";
++
 +    private static boolean isLoginEntry(String name) {
-+        return name.equals("com.ss.android.ugc.aweme.account.login.auth.I18nSignUpActivityWithNoAnimation")
++        return ONBOARDING_LOGIN.equals(name)
 +                || name.equals("com.ss.android.ugc.aweme.account.login.auth.I18nSignUpActivity")
 +                || name.equals("com.ss.android.ugc.aweme.account.login.v2.ui.SignUpOrLoginActivity");
 +    }
@@ -62,7 +65,9 @@
 +                android.content.res.ColorStateList.valueOf(0x28123348), pill, null));
 +        close.setOnClickListener(v -> {
 +            if (activity.isFinishing() || activity.isDestroyed()) return;
-+            if (activity.isTaskRoot()) {
++            // The onboarding chooser can sit above an empty journey activity.
++            // Keep it underneath local navigation so the user can return to it.
++            if (activity.isTaskRoot() || ONBOARDING_LOGIN.equals(activity.getClass().getName())) {
 +                openLocalSettings(activity);
 +                return;
 +            }
@@ -96,7 +101,7 @@
      }
  
      private static final int SAVE_TAG = 0x4D617269;  // "Margi"
-@@ -344,19 +426,18 @@
+@@ -344,19 +431,18 @@
          row.setBackground(background);
  
          ImageView glyph = new ImageView(activity);
