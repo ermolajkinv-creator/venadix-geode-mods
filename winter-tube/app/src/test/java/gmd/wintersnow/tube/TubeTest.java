@@ -211,6 +211,37 @@ public class TubeTest {
   }
 
   @Test
+  public void bottomTabsReserveSpaceBetweenIconsAndLabels() {
+    start();
+    com.google.android.material.bottomnavigation.BottomNavigationView nav =
+        child(base(), com.google.android.material.bottomnavigation.BottomNavigationView.class);
+    androidx.core.view.WindowInsetsCompat bars = new androidx.core.view.WindowInsetsCompat.Builder()
+        .setInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars(),
+            androidx.core.graphics.Insets.of(0, 0, 0, 28)).build();
+    androidx.core.view.ViewCompat.dispatchApplyWindowInsets(nav, bars);
+    assertEquals(0, nav.getPaddingBottom());
+    int w = View.MeasureSpec.makeMeasureSpec(412, View.MeasureSpec.EXACTLY);
+    int h = View.MeasureSpec.makeMeasureSpec(nav.getLayoutParams().height, View.MeasureSpec.EXACTLY);
+    nav.measure(w, h);
+    nav.layout(0, 0, 412, nav.getMeasuredHeight());
+    for (int i = 0; i < nav.getMenu().size(); i++) {
+      View tab = nav.findViewById(nav.getMenu().getItem(i).getItemId());
+      ImageView icon = child(tab, ImageView.class);
+      int[] iconPos = new int[2];
+      icon.getLocationInWindow(iconPos);
+      ArrayList<View> labels = new ArrayList<>();
+      tab.findViewsWithText(labels, nav.getMenu().getItem(i).getTitle(), View.FIND_VIEWS_WITH_TEXT);
+      TextView label = null;
+      for (View candidate : labels)
+        if (candidate instanceof TextView && candidate.isShown()) label = (TextView) candidate;
+      assertNotNull(label);
+      int[] labelPos = new int[2];
+      label.getLocationInWindow(labelPos);
+      assertTrue("Icon overlaps " + label.getText(), iconPos[1] + icon.getHeight() <= labelPos[1]);
+    }
+  }
+
+  @Test
   public void documentPickerSurvivesRecreation() {
     start();
     a.download(new Videos.Clip(A, "Зимний ролик", 0), true);

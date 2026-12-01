@@ -2,7 +2,7 @@ name: WinterTube native UI and downloads
 on:
   push:
     branches: [release/winter-apps-dec01]
-    paths: ['winter-tube/**', 'packages/WinterTube-1.2.0.apk', '.github/workflows/wintertube-native.yml', '.github/scripts/check-wintertube.py']
+    paths: ['winter-tube/**', 'packages/WinterTube-1.2.1.apk', '.github/workflows/wintertube-native.yml', '.github/scripts/check-wintertube.py']
 permissions:
   contents: write
 jobs:
@@ -17,15 +17,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          apk=packages/WinterTube-1.2.0.apk
+          apk=packages/WinterTube-1.2.1.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
-          git archive --format=zip -o "$RUNNER_TEMP/WinterTube-1.2.0-source.zip" HEAD winter-tube
-          tag=wintertube-v1.2.0
+          git archive --format=zip -o "$RUNNER_TEMP/WinterTube-1.2.1-source.zip" HEAD winter-tube
+          tag=wintertube-v1.2.1
           if ! gh release view "$tag" > /dev/null 2>&1; then
-            gh release create "$tag" --draft --target "$GITHUB_SHA" --latest=false --title 'WinterTube 1.2.0 для Android' --notes-file winter-tube/README.md
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --latest=false --title 'WinterTube 1.2.1 для Android' --notes-file winter-tube/README.md
           fi
           test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
-          gh release upload "$tag" "$apk" "$RUNNER_TEMP/WinterTube-1.2.0-source.zip" --clobber
+          gh release upload "$tag" "$apk" "$RUNNER_TEMP/WinterTube-1.2.1-source.zip" --clobber
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -55,7 +55,7 @@ jobs:
             adb shell am instrument -w gmd.wintersnow.tube.test/gmd.wintersnow.tube.MovieProbe | tee "$RUNNER_TEMP/instrument.txt"
             grep -q 'Joined picture and sound verified' "$RUNNER_TEMP/instrument.txt"
             adb uninstall gmd.wintersnow.tube
-            adb install packages/WinterTube-1.2.0.apk
+            adb install packages/WinterTube-1.2.1.apk
             python3 .github/scripts/check-wintertube.py
       - if: always()
         uses: actions/upload-artifact@v4

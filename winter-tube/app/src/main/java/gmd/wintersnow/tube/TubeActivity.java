@@ -242,7 +242,13 @@ public final class TubeActivity extends Activity {
       body.addView(nav, 0, lp(84, -1));
     } else {
       nav = new BottomNavigationView(this);
-      shell.addView(nav, lp(-1, 62));
+      // The shell already reserves the system bar inset. Applying it again here
+      // squeezes labels into their icons on gesture-navigation devices.
+      ViewCompat.setOnApplyWindowInsetsListener(nav, (view, insets) -> insets);
+      nav.setItemPaddingTop(d(6));
+      nav.setItemPaddingBottom(d(5));
+      int labelSpace = Math.round(16 * Math.max(1f, getResources().getConfiguration().fontScale));
+      shell.addView(nav, lp(-1, 48 + labelSpace));
     }
     nav.setBackgroundColor(Looks.SURFACE);
     nav.setLabelVisibilityMode(NavigationBarView.LABEL_VISIBILITY_LABELED);
