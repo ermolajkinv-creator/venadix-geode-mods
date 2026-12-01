@@ -9,12 +9,12 @@ import android.widget.*;
 import androidx.core.graphics.PathParser;
 
 final class Looks {
-  static final int BASE = 0xff11151c,
-      SURFACE = 0xff1a202a,
-      TILE = 0xff252d39,
-      TEXT = 0xffeff3fa,
-      MUTED = 0xffb3bfce,
-      LINE = 0xff384351,
+  static final int BASE = 0xff0f0f0f,
+      SURFACE = 0xff141414,
+      TILE = 0xff282828,
+      TEXT = 0xfff1f1f1,
+      MUTED = 0xffaaaaaa,
+      LINE = 0xff373737,
       ON = 0xff122331;
   static final int[] COLORS = {0xffa5d6ff, 0xffd0baff, 0xff96e4cc};
   static final String[] NAMES = {"Иней", "Сирень", "Полярная мята"};
@@ -48,6 +48,14 @@ final class Looks {
     switch (k) {
       case "feed":
         return "M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z";
+      case "shorts":
+        return "M14 3l-7 4a4 4 0 0 0 0 7l-1 1a4 4 0 0 0 5 6l7-4a4 4 0 0 0 0-7l1-1a4 4 0 0 0-5-6zM10 10l5 2-5 3z";
+      case "subs":
+        return "M7 3h10M4 6h16M3 9h18v12H3zM10 12l5 3-5 3z";
+      case "person":
+        return "M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M15 10a3 3 0 1 1-6 0a3 3 0 1 1 6 0M6 18q6-7 12 0";
+      case "music":
+        return "M9 17V5l11-2v12M9 17a3 3 0 1 1-6 0a3 3 0 1 1 6 0M20 15a3 3 0 1 1-6 0a3 3 0 1 1 6 0";
       case "queue":
         return "M3 5h16M3 10h13M3 15h7M15 14l6 4-6 4z";
       case "saved":

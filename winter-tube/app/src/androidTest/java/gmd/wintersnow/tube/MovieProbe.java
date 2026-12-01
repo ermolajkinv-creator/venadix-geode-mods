@@ -36,6 +36,24 @@ public final class MovieProbe extends Instrumentation {
     return file;
   }
 
+  private static int sampleCount(File file) throws IOException {
+    MediaExtractor src = new MediaExtractor();
+    try {
+      src.setDataSource(file.toString());
+      src.selectTrack(0);
+      int count = 0;
+      while (src.getSampleTrackIndex() >= 0) {
+        if (src.getSampleSize() <= 0) throw new IOException("Empty sample");
+        count++;
+        src.advance();
+      }
+      if (count < 2) throw new IOException("Truncated audio");
+      return count;
+    } finally {
+      src.release();
+    }
+  }
+
   private void checkTracks() throws Exception {
     Context test = getContext();
     File dir =
@@ -46,6 +64,21 @@ public final class MovieProbe extends Instrumentation {
     try {
       MovieFile.mux(v, a, result);
       MovieFile.verifyMovie(result);
+      MovieFile.verifyAudio(a);
+      File audioOnly = new File(dir, "export.m4a");
+      try {
+        MovieFile.extractAudio(result, audioOnly);
+        MovieFile.verifyAudio(audioOnly);
+        if (sampleCount(a) != sampleCount(audioOnly)) throw new IOException("Lost AAC samples");
+        try {
+          MovieFile.verifyAudio(result);
+          throw new AssertionError("A video file passed audio-only validation");
+        } catch (IOException expected) {
+          // A combined MP4 must not be reported as an M4A export.
+        }
+      } finally {
+        audioOnly.delete();
+      }
       for (int track = 0; track < 2; track++) {
         MediaExtractor both = new MediaExtractor();
         try {

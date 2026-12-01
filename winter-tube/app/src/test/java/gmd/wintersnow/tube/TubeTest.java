@@ -175,7 +175,8 @@ public class TubeTest {
   public void downloadFromPlayerSelectsAnMp4Document() {
     start();
     a.play(new Videos.Clip(A, "Тест / 1", 0));
-    desc(base(), "Скачать MP4").performClick();
+    desc(base(), "Скачать").performClick();
+    sheetAction("Скачать MP4");
     Intent picker = shadowOf(a).getNextStartedActivityForResult().intent;
     assertEquals(Intent.ACTION_CREATE_DOCUMENT, picker.getAction());
     assertEquals("video/mp4", picker.getType());
@@ -185,9 +186,34 @@ public class TubeTest {
   }
 
   @Test
+  public void shareOffersAudioDocument() {
+    start(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "https://youtu.be/" + A));
+    sheetAction("Скачать аудио M4A");
+    Intent picker = shadowOf(a).getNextStartedActivityForResult().intent;
+    assertEquals("audio/mp4", picker.getType());
+    assertTrue(picker.getStringExtra(Intent.EXTRA_TITLE).endsWith(".m4a"));
+  }
+
+  @Test
+  public void homeNavigationOpensShortsSubscriptionsAndLibrary() {
+    start();
+    com.google.android.material.navigation.NavigationBarView bar =
+        child(base(), com.google.android.material.navigation.NavigationBarView.class);
+    bar.setSelectedItemId(TubeActivity.SHORTS);
+    assertEquals(Videos.HOME + "shorts/", shadowOf(a.player.web).getLastLoadedUrl());
+    bar.setSelectedItemId(TubeActivity.SUBS);
+    assertEquals(Videos.HOME + "feed/subscriptions", shadowOf(a.player.web).getLastLoadedUrl());
+    bar.setSelectedItemId(TubeActivity.SAVED);
+    clickText(base(), "Очередь");
+    assertTrue(desc(base(), "Добавить ссылку").isShown());
+    bar.setSelectedItemId(TubeActivity.FEED);
+    assertTrue(a.home.isShown());
+  }
+
+  @Test
   public void documentPickerSurvivesRecreation() {
     start();
-    a.download(new Videos.Clip(A, "Зимний ролик", 0));
+    a.download(new Videos.Clip(A, "Зимний ролик", 0), true);
     ctrl.recreate();
     a = ctrl.get();
     Uri dest = Uri.parse("content://documents/movies/winter");
@@ -197,6 +223,7 @@ public class TubeTest {
     assertEquals(dest, job.getData());
     assertEquals(A, Videos.parse(job.getStringExtra("url")).id);
     assertEquals("Зимний ролик", job.getStringExtra("title"));
+    assertTrue(job.getBooleanExtra("audioOnly", false));
   }
 
   @Test

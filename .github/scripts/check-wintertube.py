@@ -32,7 +32,7 @@ time.sleep(3)
 assert adb('shell','pidof',pkg).strip()
 adb('shell','am','start','-n',act,'-a','android.intent.action.SEND','-t','text/plain','--es',
     'android.intent.extra.TEXT','https://youtu.be/jNQXAC9IVRw')
-tap({'скачать mp4'})
+tap({'скачать аудио m4a'})
 tap({'save','сохранить'})
 result=''
 for attempt in range(26):
@@ -48,13 +48,13 @@ crash=adb('logcat','-b','crash','-d').decode(errors='replace')
 if f'Process: {pkg},' in crash or not adb('shell','pidof',pkg).strip():
     print(crash);raise RuntimeError('Native app crashed')
 if result.startswith('Скачано ·'):
-    listing=adb('shell','find','/sdcard/Download','-iname','*.mp4').decode().splitlines()
-    if not listing: raise RuntimeError('No saved video')
-    adb('pull',listing[-1].strip(),str(out/'sample.mp4'))
-    # A complete MP4 must have non-empty video and audio streams.
+    listing=adb('shell','find','/sdcard/Download','-iname','*.m4a').decode().splitlines()
+    if not listing: raise RuntimeError('Missing M4A export')
+    adb('pull',listing[-1].strip(),str(out/'sample.m4a'))
+    # The audio export must have exactly one audio stream.
     import json
-    tracks=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_entries','stream=codec_type','-of','json',out/'sample.mp4']))
-    assert {'audio','video'} <= {t['codec_type'] for t in tracks['streams']}
-    (out/'sample.mp4').unlink()
-elif not result:
-    raise RuntimeError('No terminal status for download')
+    tracks=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_entries','stream=codec_type','-of','json',out/'sample.m4a']))
+    assert [t['codec_type'] for t in tracks['streams']] == ['audio']
+    (out/'sample.m4a').unlink()
+elif 'YouTube запросил вход' not in result and 'YouTube запросил проверку' not in result:
+    raise RuntimeError(result or 'No terminal status for download')

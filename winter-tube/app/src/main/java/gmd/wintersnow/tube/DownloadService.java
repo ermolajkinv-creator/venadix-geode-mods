@@ -46,6 +46,7 @@ public final class DownloadService extends Service {
     Uri dest = intent.getData();
     Videos.Clip clip = Videos.parse(intent.getStringExtra("url"));
     String name = intent.getStringExtra("title");
+    boolean audioOnly = intent.getBooleanExtra("audioOnly", false);
     String title = name == null ? clip.display() : name;
     startForeground(NOTICE, notice(title, "В очереди"));
     getSharedPreferences("tube", MODE_PRIVATE)
@@ -58,9 +59,9 @@ public final class DownloadService extends Service {
           String result;
           try {
             if (!dir.mkdir()) throw new IOException("Не удалось создать временную папку");
-            notices.notify(NOTICE, notice(title, "Ищем видео и звук"));
+            notices.notify(NOTICE, notice(title, audioOnly ? "Ищем аудио" : "Ищем видео и звук"));
             File done =
-                MovieFile.save(clip, dir, status -> notices.notify(NOTICE, notice(title, status)));
+                MovieFile.save(clip, dir, audioOnly, status -> notices.notify(NOTICE, notice(title, status)));
             try (InputStream in = new FileInputStream(done);
                 OutputStream out = getContentResolver().openOutputStream(dest, "wt")) {
               if (out == null) throw new IOException("Не удалось открыть выбранный файл");
@@ -82,6 +83,8 @@ public final class DownloadService extends Service {
                 e instanceof ReCaptchaException
                     ? "YouTube запросил проверку"
                     : e.getLocalizedMessage();
+            if (reason != null && (reason.contains("LOGIN_REQUIRED") || reason.contains("Sign in to confirm")))
+              reason = "YouTube запросил вход для этого соединения";
             result = "Не удалось скачать «" + title + "»" + (reason == null ? "" : ". " + reason);
           } finally {
             File[] children = dir.listFiles();

@@ -215,14 +215,12 @@ final class Player {
     Uri uri = Uri.parse(address);
     if (!Videos.site(uri) || failedUrl != null) return;
     String theme =
-        a.pref.getBoolean("skin", true)
+        a.pref.getBoolean("skin", false)
             ? css.replace(
                 "WINTER_ACCENT", String.format(Locale.ROOT, "#%06x", a.accent() & 0xffffff))
             : "";
     String chrome =
-        current == null
-            ? ""
-            : "ytm-pivot-bar-renderer,ytm-mobile-topbar-renderer{display:none!important}";
+        "ytm-pivot-bar-renderer,ytm-mobile-topbar-renderer{display:none!important}";
     String styles = chrome + theme + (a.pref.getBoolean("shorts", false) ? shorts : "");
     String guard =
         "if(!['m.youtube.com','www.youtube.com','youtube.com'].includes(location.hostname))return;";

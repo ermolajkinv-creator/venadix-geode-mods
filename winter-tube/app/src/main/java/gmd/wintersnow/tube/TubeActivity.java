@@ -22,7 +22,7 @@ import com.google.android.material.navigationrail.NavigationRailView;
 import java.util.*;
 
 public final class TubeActivity extends Activity {
-  static final int FEED = 1, QUEUE = 2, SAVED = 3;
+  static final int FEED = 1, QUEUE = 2, SAVED = 3, SHORTS = 4, SUBS = 5;
   SharedPreferences pref;
   Videos videos;
   Player player;
@@ -53,7 +53,8 @@ public final class TubeActivity extends Activity {
   }
 
   private Videos.Clip pendingDownload;
-  private static final int CREATE_MP4 = 714;
+  private boolean pendingAudio;
+  private static final int CREATE_MEDIA = 714;
 
   int accent() {
     return Looks.COLORS[palette];
@@ -119,7 +120,9 @@ public final class TubeActivity extends Activity {
       Videos.Clip pending = Videos.parse(b.getString("downloadUrl"));
       if (pending != null)
         pendingDownload = new Videos.Clip(pending.id, b.getString("downloadTitle", ""), 0);
+      pendingAudio = b.getBoolean("audioOnly");
       tab = b.getInt("tab", FEED);
+      if (tab < FEED || tab > SUBS) tab = FEED;
       playing = b.getString("playing");
       if (Videos.find(videos.queue, playing) < 0) playing = null;
     }
@@ -149,7 +152,7 @@ public final class TubeActivity extends Activity {
     body.addView(column, new LinearLayout.LayoutParams(0, -1, 1));
     header = row();
     pad(header, 12, 0);
-    column.addView(header, lp(-1, 60));
+    column.addView(header, lp(-1, 54));
     header();
     screens = new FrameLayout(this);
     column.addView(screens, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -215,18 +218,18 @@ public final class TubeActivity extends Activity {
   private void header() {
     header.removeAllViews();
     ImageView mark = new ImageView(this);
-    mark.setImageResource(R.drawable.winter_tube);
-    header.addView(mark, lp(36, 36));
-    TextView word = title("WinterTube", 24);
-    pad(word, 9, 0);
+    mark.setImageResource(R.drawable.winter_play);
+    header.addView(mark, lp(34, 26));
+    TextView word = title("WinterTube", 22);
+    pad(word, 5, 0);
     header.addView(word, new LinearLayout.LayoutParams(0, -2, 1));
     header.addView(
-        Looks.button(this, "search", "Искать видео", Looks.TEXT, Looks.TILE, () -> input(false)),
+        Looks.button(this, "search", "Искать видео", Looks.TEXT, 0, () -> input(false)),
         lp(46, 46));
     View gap = new View(this);
     header.addView(gap, lp(6, 1));
     header.addView(
-        Looks.button(this, "settings", "Настройки", accent(), Looks.TILE, this::settings),
+        Looks.button(this, "settings", "Настройки", Looks.TEXT, 0, this::settings),
         lp(46, 46));
   }
 
@@ -239,46 +242,56 @@ public final class TubeActivity extends Activity {
       body.addView(nav, 0, lp(84, -1));
     } else {
       nav = new BottomNavigationView(this);
-      shell.addView(nav, lp(-1, 72));
+      shell.addView(nav, lp(-1, 62));
     }
     nav.setBackgroundColor(Looks.SURFACE);
     nav.setLabelVisibilityMode(NavigationBarView.LABEL_VISIBILITY_LABELED);
     int[][] states = {{android.R.attr.state_checked}, {}};
-    nav.setItemIconTintList(new ColorStateList(states, new int[] {Looks.ON, Looks.MUTED}));
-    nav.setItemTextColor(new ColorStateList(states, new int[] {accent(), Looks.MUTED}));
-    nav.setItemActiveIndicatorEnabled(true);
-    nav.setItemActiveIndicatorColor(ColorStateList.valueOf(accent()));
-    nav.getMenu().add(0, FEED, 0, "Лента").setIcon(Looks.icon(this, "feed", Looks.MUTED));
-    nav.getMenu().add(0, QUEUE, 1, "Очередь").setIcon(Looks.icon(this, "queue", Looks.MUTED));
-    nav.getMenu().add(0, SAVED, 2, "Сохранено").setIcon(Looks.icon(this, "saved", Looks.MUTED));
-    nav.getMenu().findItem(tab).setChecked(true);
-    nav.setOnItemSelectedListener(
-        it -> {
-          switchTab(it.getItemId(), true);
-          return true;
-        });
-    nav.setOnItemReselectedListener(
-        it -> {
-          if (tab == FEED) {
-            stopQueue();
-            goHome();
-          } else if (listView != null) listView.smoothScrollToPosition(0);
-        });
+    nav.setItemIconTintList(new ColorStateList(states, new int[] {Looks.TEXT, Looks.MUTED}));
+    nav.setItemTextColor(new ColorStateList(states, new int[] {Looks.TEXT, Looks.MUTED}));
+    nav.setItemActiveIndicatorEnabled(false);
+    nav.getMenu().add(0, FEED, 0, "Главная").setIcon(Looks.icon(this, "feed", Looks.TEXT));
+    nav.getMenu().add(0, SHORTS, 1, "Shorts").setIcon(Looks.icon(this, "shorts", Looks.TEXT));
+    nav.getMenu().add(0, SUBS, 2, "Подписки").setIcon(Looks.icon(this, "subs", Looks.TEXT));
+    nav.getMenu().add(0, SAVED, 3, "Вы").setIcon(Looks.icon(this, "person", Looks.TEXT));
+    nav.getMenu().findItem(tab == QUEUE ? SAVED : tab).setChecked(true);
+    nav.setOnItemSelectedListener(it -> {
+      selectSection(it.getItemId());
+      return true;
+    });
+    nav.setOnItemReselectedListener(it -> selectSection(it.getItemId()));
+  }
+
+  private void selectSection(int id) {
+    if (id == FEED) {
+      goHome();
+    } else if (id == SHORTS || id == SUBS) {
+      stopQueue();
+      showingPlayer = true;
+      switchTab(id, true);
+      player.load(Videos.HOME + (id == SHORTS ? "shorts/" : "feed/subscriptions"));
+    } else {
+      switchTab(SAVED, true);
+    }
+  }
+
+  private boolean library() {
+    return tab == QUEUE || tab == SAVED;
   }
 
   void switchTab(int id, boolean animate) {
-    if (id != FEED && id != QUEUE && id != SAVED) id = FEED;
+    if (id < FEED || id > SUBS) id = FEED;
     boolean changed = id != tab;
     tab = id;
-    nav.getMenu().findItem(tab).setChecked(true);
-    boolean browser = tab == FEED && showingPlayer;
+    nav.getMenu().findItem(tab == QUEUE ? SAVED : tab).setChecked(true);
+    boolean browser = !library() && showingPlayer;
     home.setVisibility(tab == FEED && !showingPlayer ? View.VISIBLE : View.GONE);
     webPane.setVisibility(browser ? View.VISIBLE : View.GONE);
-    local.setVisibility(tab == FEED ? View.GONE : View.VISIBLE);
-    if (tab != FEED) collection();
+    local.setVisibility(library() ? View.VISIBLE : View.GONE);
+    if (library()) collection();
     updateVideoBar();
     if (changed && animate && ValueAnimator.areAnimatorsEnabled()) {
-      View v = tab == FEED ? (browser ? webPane : home) : local;
+      View v = library() ? local : browser ? webPane : home;
       v.animate().cancel();
       v.setTranslationY(d(9));
       v.setAlpha(.67f);
@@ -298,6 +311,8 @@ public final class TubeActivity extends Activity {
     local.addView(collection, new FrameLayout.LayoutParams(max, -1, Gravity.CENTER));
     pad(collection, 16, 6);
     boolean saved = tab == SAVED;
+    collection.addView(pill(saved ? "Очередь" : "Сохранённые видео", false,
+        () -> switchTab(saved ? QUEUE : SAVED, true)), lp(-2, 48));
     List<Videos.Clip> entries = items();
     LinearLayout lead = row();
     collection.addView(lead, lp(-1, 64));
@@ -431,7 +446,7 @@ public final class TubeActivity extends Activity {
     if (watch == null) return;
     watch.removeAllViews();
     Videos.Clip c = player == null ? null : player.current;
-    if (c == null || tab != FEED || !showingPlayer) {
+    if (c == null || library() || !showingPlayer) {
       watch.setVisibility(View.GONE);
       return;
     }
@@ -468,7 +483,7 @@ public final class TubeActivity extends Activity {
     watch.addView(
         Looks.button(this, "share", "Поделиться видео", Looks.TEXT, 0, () -> share(c)), lp(46, 46));
     watch.addView(
-        Looks.button(this, "download", "Скачать MP4", accent(), 0, () -> download(c)), lp(46, 46));
+        Looks.button(this, "download", "Скачать", Looks.TEXT, 0, () -> downloadAction(sheet("Скачать"), c)), lp(46, 46));
     if (playing != null)
       watch.addView(
           Looks.button(this, "next", "Следующее видео", accent(), 0, this::advance), lp(46, 46));
@@ -479,7 +494,7 @@ public final class TubeActivity extends Activity {
       toast(list == videos.queue ? "Добавлено в очередь" : "Сохранено");
       if (c.title.isEmpty()) info.title(c.id, this::videoTitle);
     } else toast(list == videos.queue ? "Уже в очереди" : "Уже сохранено");
-    if (tab != FEED) collection();
+    if (library()) collection();
     updateVideoBar();
   }
 
@@ -543,7 +558,7 @@ public final class TubeActivity extends Activity {
     if (!videos.queue.isEmpty()) playQueue(videos.queue.get(0));
     else {
       toast("Очередь закончилась");
-      if (tab != FEED) collection();
+      if (library()) collection();
       updateVideoBar();
     }
   }
@@ -667,7 +682,7 @@ public final class TubeActivity extends Activity {
       box.addView(last);
     }
     action(box, "play", "Скорость видео · " + rateLabel(rateIndex()), this::speeds);
-    toggle(box, "Зимняя тема ленты", "skin", true);
+    toggle(box, "Зимняя тема ленты", "skin", false);
     toggle(box, "Скрывать подборки Shorts", "shorts", false);
   }
 
@@ -726,19 +741,24 @@ public final class TubeActivity extends Activity {
         "Скачать MP4",
         () -> {
           dialog.dismiss();
-          download(clip);
+          download(clip, false);
         });
+    action(box, "music", "Скачать аудио M4A", () -> {
+      dialog.dismiss();
+      download(clip, true);
+    });
   }
 
-  void download(Videos.Clip clip) {
+  void download(Videos.Clip clip, boolean audioOnly) {
+    pendingAudio = audioOnly;
     pendingDownload = clip;
     Intent picker =
         new Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("video/mp4")
-            .putExtra(Intent.EXTRA_TITLE, MovieFile.filename(clip.display()));
+            .setType(audioOnly ? "audio/mp4" : "video/mp4")
+            .putExtra(Intent.EXTRA_TITLE, MovieFile.filename(clip.display(), audioOnly));
     try {
-      startActivityForResult(picker, CREATE_MP4);
+      startActivityForResult(picker, CREATE_MEDIA);
     } catch (ActivityNotFoundException e) {
       pendingDownload = null;
       toast("Не удалось открыть выбор файла");
@@ -748,7 +768,7 @@ public final class TubeActivity extends Activity {
   @Override
   protected void onActivityResult(int request, int result, Intent data) {
     super.onActivityResult(request, result, data);
-    if (request != CREATE_MP4) return;
+    if (request != CREATE_MEDIA) return;
     Videos.Clip c = pendingDownload;
     pendingDownload = null;
     if (result != RESULT_OK || data == null || data.getData() == null || c == null) return;
@@ -758,7 +778,8 @@ public final class TubeActivity extends Activity {
               .setData(data.getData())
               .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
               .putExtra("url", c.url())
-              .putExtra("title", c.display());
+              .putExtra("title", c.display())
+              .putExtra("audioOnly", pendingAudio);
       startForegroundService(service);
       toast("Скачивание началось");
     } catch (RuntimeException e) {
@@ -1026,7 +1047,7 @@ public final class TubeActivity extends Activity {
   @Override
   public void onBackPressed() {
     if (fullscreen != null) exitFull();
-    else if (tab != FEED) switchTab(FEED, true);
+    else if (library()) goHome();
     else if (showingPlayer && hasPreviousWebPage()) {
       stopQueue();
       player.web.goBack();
@@ -1052,6 +1073,7 @@ public final class TubeActivity extends Activity {
     if (pendingDownload != null) {
       b.putString("downloadUrl", pendingDownload.url());
       b.putString("downloadTitle", pendingDownload.title);
+      b.putBoolean("audioOnly", pendingAudio);
     }
     b.putString("playing", playing);
     b.putString("url", player.address);
@@ -1070,10 +1092,10 @@ public final class TubeActivity extends Activity {
   public void onConfigurationChanged(Configuration c) {
     super.onConfigurationChanged(c);
     navigation(c.screenWidthDp >= 640);
-    if (tab != FEED)
+    if (library())
       local.post(
           () -> {
-            if (!isDestroyed() && tab != FEED) collection();
+            if (!isDestroyed() && library()) collection();
           });
   }
 

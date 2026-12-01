@@ -35,7 +35,7 @@ final class HomeFeed extends LinearLayout {
   private int generation;
   String query = "";
   private static final String[] TOPICS = {
-    "Главная", "В тренде", "Игры", "Музыка", "Наука", "Подписки"
+    "Все", "В тренде", "Игры", "Музыка", "Наука"
   };
 
   HomeFeed(TubeActivity activity) {
@@ -94,16 +94,12 @@ final class HomeFeed extends LinearLayout {
       String key = topic.equals(TOPICS[0]) ? "" : topic;
       boolean selected = key.equals(q);
       TextView t = Looks.label(a, topic, 14, selected ? Looks.ON : Looks.TEXT, true);
-      t.setBackground(Looks.tap(a, selected ? a.accent() : Looks.TILE, 13));
+      t.setBackground(Looks.tap(a, selected ? Looks.TEXT : Looks.TILE, 8));
       t.setPadding(a.d(16), 0, a.d(16), 0);
       t.setGravity(Gravity.CENTER);
       t.setSelected(selected);
-      t.setOnClickListener(
-          v -> {
-            if (key.equals("Подписки")) a.openSite("https://m.youtube.com/feed/subscriptions");
-            else show(key);
-          });
-      LayoutParams p = new LayoutParams(-2, a.d(42));
+      t.setOnClickListener(v -> show(key));
+      LayoutParams p = new LayoutParams(-2, a.d(34));
       p.rightMargin = a.d(6);
       chips.addView(t, p);
     }
@@ -208,14 +204,14 @@ final class HomeFeed extends LinearLayout {
 
   private final class Card extends LinearLayout {
     final ImageView cover;
-    final TextView clock, name, by;
+    final TextView clock, name, by, avatar;
     final ImageButton more;
     Entry entry;
 
     Card() {
       super(a);
       setOrientation(VERTICAL);
-      setPadding(a.d(12), a.d(6), a.d(12), a.d(14));
+      setPadding(0, 0, 0, a.d(12));
       FrameLayout thumb =
           new FrameLayout(a) {
             @Override
@@ -227,7 +223,7 @@ final class HomeFeed extends LinearLayout {
                       Math.min(width * 9 / 16, a.d(330)), MeasureSpec.EXACTLY));
             }
           };
-      thumb.setBackground(Looks.bg(a, Looks.TILE, 16));
+      thumb.setBackground(Looks.bg(a, Looks.TILE, 0));
       thumb.setClipToOutline(true);
       cover = new ImageView(a);
       cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -242,12 +238,17 @@ final class HomeFeed extends LinearLayout {
       addView(thumb, new LayoutParams(-1, -2));
       LinearLayout row = new LinearLayout(a);
       row.setGravity(Gravity.CENTER_VERTICAL);
+      row.setPadding(a.d(12), a.d(5), 0, 0);
       addView(row);
+      avatar = Looks.label(a, "", 16, Looks.TEXT, true);
+      avatar.setGravity(Gravity.CENTER);
+      avatar.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+      row.addView(avatar, new LayoutParams(a.d(36), a.d(36)));
       LinearLayout txt = new LinearLayout(a);
       txt.setOrientation(VERTICAL);
-      txt.setPadding(a.d(4), a.d(9), a.d(6), 0);
+      txt.setPadding(a.d(12), a.d(6), a.d(4), a.d(4));
       row.addView(txt, new LayoutParams(0, -2, 1));
-      name = Looks.label(a, "", 18, Looks.TEXT, true);
+      name = Looks.label(a, "", 16, Looks.TEXT, true);
       name.setMaxLines(2);
       name.setEllipsize(TextUtils.TruncateAt.END);
       txt.addView(name);
@@ -265,7 +266,11 @@ final class HomeFeed extends LinearLayout {
     void bind(Entry value) {
       entry = value;
       name.setText(value.clip.title);
-      by.setText(value.channel);
+      String channel = value.channel == null ? "" : value.channel.trim();
+      by.setText(channel);
+      avatar.setText(channel.isEmpty() ? "•" : channel.substring(0, channel.offsetByCodePoints(0, 1)));
+      avatar.setBackground(Looks.bg(a, Color.HSVToColor(new float[] {
+          Math.floorMod(channel.hashCode(), 360), 0.48f, 0.41f}), 18));
       long sec = value.duration;
       clock.setVisibility(sec > 0 ? VISIBLE : GONE);
       clock.setText(

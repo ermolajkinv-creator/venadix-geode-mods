@@ -16,10 +16,10 @@ final class MovieFile {
     void show(String status);
   }
 
-  static String filename(String title) {
+  static String filename(String title, boolean audioOnly) {
     String clean = title.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", " ").trim();
     if (clean.isEmpty()) clean = "WinterTube";
-    return clean.substring(0, Math.min(clean.length(), 96)) + ".mp4";
+    return clean.substring(0, Math.min(clean.length(), 96)) + (audioOnly ? ".m4a" : ".mp4");
   }
 
   private static boolean usable(Stream s, MediaFormat type) {
@@ -36,11 +36,27 @@ final class MovieFile {
         .orElse(null);
   }
 
-  static File save(Videos.Clip clip, File dir, Status status) throws Exception {
+  static File save(Videos.Clip clip, File dir, boolean audioOnly, Status status) throws Exception {
     YouTube.init();
     StreamExtractor ex = ServiceList.YouTube.getStreamExtractor(clip.url());
     ex.fetchPage();
     VideoStream combined = picture(ex.getVideoStreams());
+    if (audioOnly) {
+      AudioStream audio = bestAudio(ex.getAudioStreams());
+      File result = new File(dir, "sound.m4a");
+      if (audio != null) {
+        transfer(audio, result, status, "Аудио");
+      } else if (combined != null) {
+        File source = new File(dir, "original.mp4");
+        transfer(combined, source, status, "Исходное видео");
+        status.show("Сохраняем звуковую дорожку");
+        extractAudio(source, result);
+      } else {
+        throw new IOException("Для этого ролика нет доступной дорожки M4A");
+      }
+      verifyAudio(result);
+      return result;
+    }
     File result = new File(dir, "movie.mp4");
     if (combined != null) {
       transfer(combined, result, status, "Видео");
@@ -48,11 +64,7 @@ final class MovieFile {
       return result;
     }
     VideoStream video = picture(ex.getVideoOnlyStreams());
-    AudioStream audio =
-        ex.getAudioStreams().stream()
-            .filter(s -> usable(s, MediaFormat.M4A))
-            .max(Comparator.comparingInt(AudioStream::getAverageBitrate))
-            .orElse(null);
+    AudioStream audio = bestAudio(ex.getAudioStreams());
     if (video == null || audio == null)
       throw new IOException("Для этого ролика нет доступного MP4 со звуком");
     File v = new File(dir, "picture.mp4"), a = new File(dir, "sound.m4a");
@@ -62,6 +74,24 @@ final class MovieFile {
     mux(v, a, result);
     verifyMovie(result);
     return result;
+  }
+
+  private static AudioStream bestAudio(List<AudioStream> streams) {
+    return streams.stream().filter(s -> usable(s, MediaFormat.M4A))
+        .max(Comparator.comparingInt(AudioStream::getAverageBitrate))
+        .orElse(null);
+  }
+
+  static void verifyAudio(File file) throws IOException {
+    MediaExtractor extractor = new MediaExtractor();
+    try {
+      extractor.setDataSource(file.toString());
+      if (extractor.getTrackCount() != 1) throw new IOException("Ожидалась одна звуковая дорожка");
+      track(extractor, "audio/mp4a-latm");
+      if (extractor.getSampleSize() <= 0) throw new IOException("Звуковая дорожка пуста");
+    } finally {
+      extractor.release();
+    }
   }
 
   static void verifyMovie(File file) throws IOException {
@@ -163,20 +193,7 @@ final class MovieFile {
             a.getSampleTrackIndex() < 0
                 || v.getSampleTrackIndex() >= 0 && v.getSampleTime() <= a.getSampleTime();
         MediaExtractor src = useVideo ? v : a;
-        long length = src.getSampleSize();
-        if (length > 32L * 1024 * 1024 || length < 0)
-          throw new IOException("Недопустимый размер кадра");
-        if (length > buffer.capacity()) buffer = ByteBuffer.allocateDirect((int) length);
-        buffer.clear();
-        int read = src.readSampleData(buffer, 0);
-        if (read < 0) throw new EOFException();
-        int flags =
-            (src.getSampleFlags() & MediaExtractor.SAMPLE_FLAG_SYNC) != 0
-                ? MediaCodec.BUFFER_FLAG_KEY_FRAME
-                : 0;
-        info.set(0, read, src.getSampleTime() + offset, flags);
-        mux.writeSampleData(useVideo ? vi : ai, buffer, info);
-        src.advance();
+        buffer = writeSample(src, mux, useVideo ? vi : ai, buffer, info, offset);
       }
       mux.stop();
     } finally {
@@ -186,6 +203,51 @@ final class MovieFile {
         v.release();
         a.release();
       }
+    }
+  }
+
+  private static ByteBuffer writeSample(MediaExtractor src, MediaMuxer mux, int destination,
+      ByteBuffer buffer, MediaCodec.BufferInfo info, long offset) throws IOException {
+    long length = src.getSampleSize();
+    if (length > 32L * 1024 * 1024 || length < 0)
+      throw new IOException("Недопустимый размер кадра");
+    if (length > buffer.capacity()) buffer = ByteBuffer.allocateDirect((int) length);
+    buffer.clear();
+    int read = src.readSampleData(buffer, 0);
+    if (read < 0) throw new EOFException();
+    int flags =
+        (src.getSampleFlags() & MediaExtractor.SAMPLE_FLAG_SYNC) != 0
+            ? MediaCodec.BUFFER_FLAG_KEY_FRAME
+            : 0;
+    info.set(0, read, src.getSampleTime() + offset, flags);
+    mux.writeSampleData(destination, buffer, info);
+    src.advance();
+    return buffer;
+  }
+
+  static void extractAudio(File movie, File output) throws IOException {
+    MediaExtractor src = new MediaExtractor();
+    try {
+      src.setDataSource(movie.toString());
+      android.media.MediaFormat sound = track(src, "audio/mp4a-latm");
+      if (src.getSampleTrackIndex() < 0) throw new IOException("Звуковая дорожка пуста");
+      MediaMuxer mux = new MediaMuxer(output.toString(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+      try {
+        int destination = mux.addTrack(sound);
+        mux.start();
+        long offset = -src.getSampleTime();
+        ByteBuffer buffer = ByteBuffer.allocateDirect(65536);
+        MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+        while (src.getSampleTrackIndex() >= 0) {
+          if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
+          buffer = writeSample(src, mux, destination, buffer, info, offset);
+        }
+        mux.stop();
+      } finally {
+        mux.release();
+      }
+    } finally {
+      src.release();
     }
   }
 
