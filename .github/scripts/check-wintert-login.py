@@ -51,6 +51,12 @@ def wait_button(label, seconds=100):
         node = find(root, label)
         if node is not None:
             return node
+        if any(n.get("text") in ("Help fix crashes?", "Помочь исправлять вылеты?") for n in root.iter("node")):
+            decline = next((n for n in root.iter("node") if n.get("text") in ("No", "Нет")), None)
+            if decline is not None:
+                tap(decline)
+                time.sleep(1)
+                continue
         deny = next((n for n in root.iter("node")
                      if n.get("package") in {"com.google.android.permissioncontroller", "com.android.permissioncontroller"}
                      and n.get("resource-id", "").endswith(":id/permission_deny_button")), None)
@@ -102,8 +108,8 @@ try:
     if previous.endswith("I18nSignUpActivityWithNoAnimation") and not current.endswith("SettingsActivity"):
         raise RuntimeError("The first-run chooser must land on the local WinterT menu")
     if current == f"{pkg}/cat.narezany.margyt.SettingsActivity":
-        wait_button("Открыть TikTok в браузере", 20)
-        return_to_login = wait_button("Вернуться ко входу", 20)
+        wait_button("Открыть TikTok в браузере", 45)
+        return_to_login = wait_button("Вернуться ко входу", 45)
         tap(return_to_login)
         wait_button(close_label, 20)
         print("Local settings returned to the native sign-in on explicit request", flush=True)
