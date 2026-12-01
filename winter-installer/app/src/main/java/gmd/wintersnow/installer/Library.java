@@ -1,0 +1,229 @@
+package gmd.wintersnow.installer;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.provider.DocumentsContract;
+import android.os.Handler;
+import android.os.Looper;
+import org.json.*;
+import java.io.*;
+import java.net.*;
+import java.security.*;
+import java.util.*;
+import java.util.concurrent.*;
+import javax.net.ssl.HttpsURLConnection;
+
+final class Library {
+    interface Listener { void changed(boolean catalog); }
+    private final Context app;
+    final SharedPreferences prefs;
+    private static Library instance;
+    static synchronized Library get(Context c) {
+        if(instance==null)instance=new Library(c.getApplicationContext());
+        return instance;
+    }
+    private final ExecutorService queue=Executors.newSingleThreadExecutor();
+    private final Handler main=new Handler(Looper.getMainLooper());
+    final Map<String,Item> entries=new LinkedHashMap<>();
+    private final Map<String,String> bundled=new HashMap<>();
+    volatile String token="", status="";
+    volatile boolean busy;
+    Listener listener;
+
+    private Library(Context c) {
+        app=c;
+        prefs=c.getSharedPreferences("library",Context.MODE_PRIVATE);
+        try(InputStream f=c.getAssets().open("catalog.json")) {
+            for(JSONObject j:list(new JSONArray(read(f)))) {
+                Item a=new Item(j);
+                entries.put(a.key,a);
+                if(a.mod())bundled.put(a.file,a.sha);
+            }
+            for(JSONObject j:list(new JSONArray(prefs.getString("personal","[]")))){Item a=new Item(j);entries.put(a.key,a);}
+            for(JSONObject j:list(new JSONArray(prefs.getString("catalog","[]")))){
+                Item a=new Item(j);
+                Item old=entries.get(a.key);
+                if(old==null || old.date.compareTo(a.date)<=0)entries.put(a.key,a);
+            }
+        } catch(Exception e){status="Ошибка чтения каталога";}
+        String pending=prefs.getString("partial",null);
+        if(pending!=null)queue.execute(()->discard(Uri.parse(pending)));
+    }
+    static List<JSONObject> list(JSONArray a)throws JSONException {
+        ArrayList<JSONObject> result=new ArrayList<>();
+        for(int i=0;i<a.length();i++)result.add(a.getJSONObject(i));
+        return result;
+    }
+    static String read(InputStream in)throws IOException {
+        ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[8192];int count;
+        while((count=in.read(buf))!=-1) {
+            if(out.size()+count>12*1024*1024)throw new IOException("Слишком большой каталог");
+            out.write(buf,0,count);
+        }
+        return out.toString("UTF-8");
+    }
+    boolean offline(Item a){return a.repo.equals("device")||a.sha.equals(bundled.get(a.file));}
+    void importApk(Uri uri,String title,String file){
+        if(busy)return;
+        busy=true;report("Проверяем APK…");
+        queue.execute(()->{
+            try{
+                long size=0;MessageDigest digest=MessageDigest.getInstance("SHA-256");
+                byte[] buffer=new byte[65536];int n;
+                try(InputStream in=app.getContentResolver().openInputStream(uri)){
+                    if(in==null)throw new IOException("Файл недоступен");
+                    byte[] signature=new byte[4];new DataInputStream(in).readFully(signature);
+                    if(signature[0]!=80||signature[1]!=75||signature[2]!=3||signature[3]!=4)throw new IOException("Неверный формат APK");
+                    digest.update(signature);size=4;
+                    while((n=in.read(buffer))!=-1){digest.update(buffer,0,n);size+=n;}
+                }
+                boolean manifest=false;
+                try(java.util.zip.ZipInputStream apk=new java.util.zip.ZipInputStream(app.getContentResolver().openInputStream(uri))){
+                    java.util.zip.ZipEntry entry;
+                    while((entry=apk.getNextEntry())!=null){
+                        if(entry.getName().equals("AndroidManifest.xml")){manifest=true;break;}
+                    }
+                }
+                if(!manifest)throw new IOException("В APK отсутствует AndroidManifest.xml");
+                StringBuilder hex=new StringBuilder();for(byte b:digest.digest())hex.append(String.format(Locale.ROOT,"%02x",b&255));
+                JSONObject j=new JSONObject().put("key","device."+hex).put("title",title).put("repo","device").put("file",file)
+                    .put("tag","С телефона").put("sha",hex.toString()).put("id",1).put("date","").put("size",size);
+                Item a=new Item(j);JSONArray saved=new JSONArray();
+                for(JSONObject old:list(new JSONArray(prefs.getString("personal","[]"))))if(!old.getString("key").equals(a.key))saved.put(old);
+                saved.put(j);prefs.edit().putString("personal",saved.toString()).putString("uri."+a.key,uri.toString()).commit();
+                main.post(()->{entries.put(a.key,a);busy=false;status="Добавлено: "+a.title;if(listener!=null)listener.changed(true);});
+            }catch(Exception e){main.post(()->{busy=false;report("Не удалось добавить APK: "+e.getMessage());});}
+        });
+    }
+    private void changed(boolean refresh){main.post(()->{if(listener!=null)listener.changed(refresh);});}
+    private void report(String s){status=s;changed(false);}
+    private static boolean allowed(URL u) {
+        String h=u.getHost().toLowerCase(Locale.ROOT);
+        return "https".equals(u.getProtocol()) && (u.getPort()==-1 || u.getPort()==443) && u.getUserInfo()==null &&
+            (h.equals("api.github.com")||h.equals("github.com")||h.endsWith(".githubusercontent.com"));
+    }
+    private HttpsURLConnection connect(String path, String accept)throws IOException{
+        URL u=new URL("https://api.github.com/repos/"+Item.OWNER+"/"+path);
+        for(int i=0;i<6 && allowed(u);i++){
+            HttpsURLConnection c=(HttpsURLConnection)u.openConnection();
+            c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(30000);
+            c.setRequestProperty("User-Agent","WinterInstaller/1.0");c.setRequestProperty("Accept",accept);
+            String current=token;
+            if(u.getHost().equals("api.github.com")&&!current.isEmpty())c.setRequestProperty("Authorization","Bearer "+current);
+            int code;
+            try {code=c.getResponseCode();}catch(IOException e){c.disconnect();throw e;}
+            if(code==200)return c;
+            String location=c.getHeaderField("Location");c.disconnect();
+            if(code>=300&&code<400&&location!=null){u=new URL(u,location);continue;}
+            if(code==401||code==403||code==404)throw new IOException("GitHub ограничил доступ ("+code+"). Проверь доступ к репозиторию в настройках.");
+            throw new IOException("Ответ GitHub "+code);
+        }
+        throw new IOException("Недоступный адрес загрузки");
+    }
+
+    private static String keyFor(String repo,String tag,String file){
+        if(tag.equals("winter-integrations-v2"))return null;
+        if(repo.equals(Item.MONO)){
+            if(file.endsWith(".geode")&&tag.matches("v[0-9]+\\.[0-9]+\\.[0-9]+"))return file.substring(0,file.length()-6);
+            if(!tag.startsWith("winter-integrations-")&&!tag.startsWith("winter-installer-"))return null;
+        }
+        if(!file.endsWith(".apk")&&!file.endsWith(".ipa"))return null;
+        String[] prefixes={"winterbrowser","wintert-","winter-launcher","winter-island","wintertube","localmind","signal","windowslauncher","liquidlauncher","aerokit","winterinstaller"};
+        String[] names={"Winter Browser","WinterT","Winter Launcher","Winter Island","WinterTube","LocalMind","Сигнал","Windows Launcher","Liquid Launcher","AeroKit","WinterInstaller"};
+        for(int i=0;i<prefixes.length;i++)if(file.toLowerCase(Locale.ROOT).startsWith(prefixes[i]))return names[i];
+        return null;
+    }
+    void refresh(){
+        if(busy)return;busy=true;report("Проверяем релизы…");
+        queue.execute(()->{
+            Map<String,JSONObject> fresh=new HashMap<>();int ok=0;
+            for(String repo:Item.REPOS){
+                try {
+                    HttpsURLConnection c=connect(repo+"/releases?per_page=30","application/vnd.github+json");
+                    JSONArray rels;
+                    try(InputStream in=c.getInputStream()){rels=new JSONArray(read(in));}finally{c.disconnect();}
+                    for(JSONObject rel:list(rels)){
+                        if(rel.optBoolean("draft"))continue;
+                        String tag=rel.getString("tag_name"),date=rel.getString("published_at");
+                        for(JSONObject a:list(rel.getJSONArray("assets"))){
+                            String file=a.getString("name"),key=keyFor(repo,tag,file),sha=a.optString("digest");
+                            if(key==null||!sha.matches("sha256:[0-9a-f]{64}"))continue;
+                            JSONObject old=fresh.get(key);
+                            if(old!=null&&old.getString("date").compareTo(date)>=0)continue;
+                            JSONObject j=new JSONObject().put("key",key).put("title",key).put("repo",repo).put("tag",tag).put("date",date)
+                                .put("file",file).put("sha",sha.substring(7)).put("size",a.getLong("size")).put("id",a.getLong("id"));
+                            new Item(j);fresh.put(key,j);
+                        }
+                    }
+                    ok++;
+                }catch(Exception e){ /* Keep previous snapshot for unavailable repositories. */ }
+            }
+            final int count=ok;
+            main.post(()->{
+                try{
+                    Map<String,JSONObject> cache=new HashMap<>();
+                    for(JSONObject j:list(new JSONArray(prefs.getString("catalog","[]"))))cache.put(j.getString("key"),j);
+                    for(JSONObject j:fresh.values()){
+                        Item a=new Item(j);Item old=entries.get(a.key);
+                        if(old==null||old.date.compareTo(a.date)<=0){entries.put(a.key,a);cache.put(a.key,j);}
+                    }
+                    prefs.edit().putString("catalog",new JSONArray(cache.values()).toString()).apply();
+                    status="Проверено репозиториев: "+count+" из "+Item.REPOS.length+(count<Item.REPOS.length?". Для закрытых репозиториев нужен доступ GitHub.":".");
+                }catch(JSONException e){status="Ошибка обновления каталога";}
+                busy=false;if(listener!=null)listener.changed(true);
+            });
+        });
+    }
+    private void discard(Uri u) {
+        try{DocumentsContract.deleteDocument(app.getContentResolver(),u);}catch(Exception ignored){}
+        prefs.edit().remove("partial").commit();
+    }
+    Uri saved(Item a){
+        String stored=prefs.getString("saved."+a.sha,null);
+        if(stored==null&&a.repo.equals("device"))stored=prefs.getString("uri."+a.key,null);
+        if(stored==null)return null;
+        return Uri.parse(stored);
+    }
+    void download(List<Item> items,Uri tree){
+        if(busy||items.isEmpty())return;
+        busy=true;report("Подготовка файлов…");
+        queue.execute(()->{
+            int done=0,failed=0;String last="";
+            Uri parent=DocumentsContract.buildDocumentUriUsingTree(tree,DocumentsContract.getTreeDocumentId(tree));
+            for(Item a:items){
+                String heading=(done+failed+1)+"/"+items.size()+" · "+a.file;
+                report(heading);
+                Uri output=null;HttpsURLConnection conn=null;
+                try {
+                    String mime=a.file.endsWith(".apk")?"application/vnd.android.package-archive":"application/octet-stream";
+                    if(!offline(a))conn=connect(a.repo+"/releases/assets/"+a.id,"application/octet-stream");
+                    try(InputStream in=a.repo.equals("device")?app.getContentResolver().openInputStream(Uri.parse(prefs.getString("uri."+a.key,""))):conn==null?app.getAssets().open("bundled/"+a.file):conn.getInputStream()){
+                        if(in==null)throw new IOException("Исходный файл недоступен");
+                        output=DocumentsContract.createDocument(app.getContentResolver(),parent,mime,a.file);
+                        if(output==null)throw new IOException("Папка недоступна");
+                        prefs.edit().putString("partial",output.toString()).commit();
+                        MessageDigest digest=MessageDigest.getInstance("SHA-256");long n=0,lastUpdate=0;byte[] buf=new byte[65536];
+                        try(OutputStream out=app.getContentResolver().openOutputStream(output,"w")){
+                            if(out==null)throw new IOException("Не удалось открыть файл");
+                            int part;
+                            while((part=in.read(buf))!=-1){
+                                n+=part;if(n>a.size)throw new IOException("Неверный размер");
+                                out.write(buf,0,part);digest.update(buf,0,part);
+                                long now=android.os.SystemClock.elapsedRealtime();
+                                if(now-lastUpdate>300){report(heading+" · "+(100*n/a.size)+"%");lastUpdate=now;}
+                            }
+                        }
+                        StringBuilder hex=new StringBuilder();for(byte b:digest.digest())hex.append(String.format(Locale.ROOT,"%02x",b&255));
+                        if(n!=a.size||!a.sha.contentEquals(hex))throw new IOException("Файл не прошёл проверку SHA-256");
+                        prefs.edit().remove("partial").putString("saved."+a.sha,output.toString()).commit();
+                        output=null;done++;
+                    }
+                }catch(Exception e){failed++;last=e.getMessage()==null?"Ошибка записи":e.getMessage();}
+                finally{if(conn!=null)conn.disconnect();if(output!=null)discard(output);}
+            }
+            String summary="Сохранено: "+done+(failed>0?". Ошибок: "+failed+". "+last:".");
+            main.post(()->{busy=false;status=summary;if(listener!=null)listener.changed(true);});
+        });
+    }
+}

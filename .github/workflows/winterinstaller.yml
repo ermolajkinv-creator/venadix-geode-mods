@@ -1,0 +1,59 @@
+name: WinterInstaller release and device tests
+on:
+  push:
+    tags: ['winter-installer-v*']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore signed installer from the published mods
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/mods" "$RUNNER_TEMP/dist"
+          tag=$(python -c "import json; print(next(x['tag'] for x in json.load(open('winter-installer/app/src/main/assets/catalog.json')) if x['file'].endswith('.geode')))")
+          gh release download "$tag" -p '*.geode' -D "$RUNNER_TEMP/mods"
+          python winter-installer/tools/seed.py "$RUNNER_TEMP/mods" "$RUNNER_TEMP/base.zip"
+          apk="$RUNNER_TEMP/dist/WinterInstaller-1.0.0.apk"
+          python wintert-margyt/publish/signed_apk.py restore "$RUNNER_TEMP/base.zip" "$apk" winter-installer/signed.zip
+          signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          "$signer" verify "$apk"
+          python winter-installer/tools/verify.py "$apk"
+          git archive --format=zip -o "$RUNNER_TEMP/dist/WinterInstaller-source.zip" HEAD winter-installer
+      - uses: actions/upload-artifact@v4
+        with:
+          name: winterinstaller-signed
+          path: ${{ runner.temp }}/dist/
+      - name: Publish APK and sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/dist/* --verify-tag --latest=false --title 'WinterInstaller 1.0' --notes 'Android 9+. Каталог приложений, импорт личных APK и 19 проверенных офлайн-модов Geode.'
+  phone:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: winterinstaller-signed
+          path: dist
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            adb install dist/WinterInstaller-1.0.0.apk
+            python winter-installer/tools/smoke.py
