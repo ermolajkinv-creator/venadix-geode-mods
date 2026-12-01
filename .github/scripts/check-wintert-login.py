@@ -1,5 +1,6 @@
 """Cancel the actual native first-run sign-in chooser without entering any credentials."""
 import os
+from wintert_prompts import dismiss_optional
 from pathlib import Path
 import re
 import subprocess
@@ -51,12 +52,9 @@ def wait_button(label, seconds=100):
         node = find(root, label)
         if node is not None:
             return node
-        if any(n.get("text") in ("Help fix crashes?", "Помочь исправлять вылеты?") for n in root.iter("node")):
-            decline = next((n for n in root.iter("node") if n.get("text") in ("No", "Нет")), None)
-            if decline is not None:
-                tap(decline)
-                time.sleep(1)
-                continue
+        if dismiss_optional(root, tap):
+            time.sleep(1)
+            continue
         deny = next((n for n in root.iter("node")
                      if n.get("package") in {"com.google.android.permissioncontroller", "com.android.permissioncontroller"}
                      and n.get("resource-id", "").endswith(":id/permission_deny_button")), None)

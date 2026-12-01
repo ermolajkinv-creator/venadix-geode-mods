@@ -1,4 +1,5 @@
 """Exercise the installed APK's local tools, storage, timer and credits on Android."""
+from wintert_prompts import dismiss_optional
 from pathlib import Path
 import os
 import re
@@ -31,16 +32,14 @@ def touch(node):
 
 def find(label, *, contains=False, scroll=True):
     for attempt in range(10):
-        nodes = list(tree().iter("node"))
+        root = tree()
+        if dismiss_optional(root, touch):
+            continue
+        nodes = list(root.iter("node"))
         for n in nodes:
             values = [n.get("text", ""), n.get("content-desc", "")]
             if (any(label in v for v in values) if contains else label in values):
                 return n
-        if any(n.get("text") in ("Help fix crashes?", "Помочь исправлять вылеты?") for n in nodes):
-            decline = next((n for n in nodes if n.get("text") in ("No","Нет")), None)
-            if decline is not None:
-                touch(decline)
-                continue
         pane = next((n for n in nodes if n.get("scrollable") == "true"), None)
         if pane is not None and scroll:
             x,y,r,b=bounds(pane)
@@ -70,6 +69,7 @@ try:
     launch()
     adb("logcat","-c")
     tap("Инструменты WinterT")
+    find("Коллекция роликов")
     (out/"winter-tools.png").write_bytes(adb("exec-out","screencap","-p"))
     tap("Шаблоны текста")
     tap("Создать шаблон")
