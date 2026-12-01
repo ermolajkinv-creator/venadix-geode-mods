@@ -1,8 +1,8 @@
 name: Winter Browser Android
 on:
   push:
-    branches: [release/winter-browser-1.0]
-    paths: ['winter-browser/**', '.github/workflows/winter-browser-android.yml']
+    branches: [release/winter-browser-1.0, feature/winter-localmind]
+    paths: ['winter-browser/**', 'winter-android-common/**', '.github/workflows/winter-browser-android.yml']
 permissions:
   contents: read
 jobs:
