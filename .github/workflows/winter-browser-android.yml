@@ -24,6 +24,8 @@ jobs:
       - name: Build x86-64 browser and privacy test
         working-directory: winter-browser
         run: ./gradlew -PgeckoAbi=x86_64 :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Reserve space for the Android 15 virtual device
+        run: sudo rm -rf /usr/share/dotnet /usr/local/share/boost
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -36,7 +38,7 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: true
-          disk-size: 4G
+          disk-size: 3G
           script: cd winter-browser && ./gradlew -PgeckoAbi=x86_64 :app:connectedDebugAndroidTest
       - if: always()
         uses: actions/upload-artifact@v4
