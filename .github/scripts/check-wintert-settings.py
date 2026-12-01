@@ -13,6 +13,14 @@ def state():
 def find(label):
     for attempt in range(10):
         root=state()
+        nodes=list(root.iter('node'))
+        if any(n.get('text') in ('Help fix crashes?', 'Помочь исправлять вылеты?') for n in nodes):
+            decline=next((n for n in nodes if n.get('text') in ('No', 'Нет')),None)
+            if decline is not None:
+                x,y,r,b=map(int,re.findall(r'\d+',decline.get('bounds')))
+                adb('shell','input','tap',str((x+r)//2),str((y+b)//2))
+                time.sleep(1)
+                continue
         for node in root.iter('node'):
             if label in (node.get('text'),node.get('content-desc')):
                 return node
