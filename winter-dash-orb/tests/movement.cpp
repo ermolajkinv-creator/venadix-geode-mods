@@ -3,6 +3,8 @@
 #include "../../winter-move-player/src/passenger.hpp"
 #include "../src/dash-clock.hpp"
 #include "../src/ride.hpp"
+#include "../../editor-layout/stroke-route.hpp"
+#include "../../editor-layout/route-edit.hpp"
 #include <cassert>
 #include <map>
 using namespace winterdash;
@@ -216,6 +218,29 @@ void checkLiftPassenger() {
     assert(inverted.x == 325 && inverted.y == 63.5);
 }
 int main() {
+    {
+        using namespace wintertools::motion;
+        assert(strokeKeys({{0,0},{1,1}},17).empty());
+        auto keys = strokeKeys({{1,1},{18,18},{35,24},{52,18},{69,1}},17);
+        assert(keys.size() > 1 && keys.size() <= maxKeys);
+        Timeline preview;
+        Draft draft{keys,true,1.,0};
+        preview.rebuild(draft,8.);
+        Track track;
+        double start = 0;
+        for (auto k : keys) {
+            assert(k.curved);
+            assert(track.add({start,1.,{30*k.dx,30*k.dy},0,1,true}));
+            start += 1.;
+        }
+        auto flight=track.distancePath();
+        assert(flight);
+        DashCursor rider;
+        for (int tick=1;tick<=240;++tick) {
+            auto a=flight->advance(rider,1.,1./240), b=preview.position(tick/240.,false);
+            assert(std::hypot(a.x-30*b.x,a.y-30*b.y)<1e-6);
+        }
+    }
     checkStationaryDash();
     checkLiftPassenger();
     checkNormalDashSpeed();

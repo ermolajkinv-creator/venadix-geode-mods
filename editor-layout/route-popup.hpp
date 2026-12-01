@@ -1,5 +1,6 @@
 #pragma once
 #include "route-tools-popup.hpp"
+#include "stroke-route.hpp"
 
 namespace wintertools {
 class RouteEditor : public MovementPopup {
@@ -25,6 +26,9 @@ class RouteEditor : public MovementPopup {
     CCLabelBMFont *durationLabel, *clockLabel;
     int lastTick = -1;
     ButtonSprite *keyLabel, *playLabel, *modeLabel;
+    bool drawing = false;
+    ButtonSprite* drawLabel = nullptr;
+    std::vector<motion::Point> stroke;
     ButtonSprite* curveLabel = nullptr;
 
     virtual void insert() = 0;
@@ -173,7 +177,27 @@ class RouteEditor : public MovementPopup {
             playLabel->setString("Play");
         }
     }
+    void toggleDraw(CCObject*) {
+        if (finger != -1) return;
+        stop();
+        if (!read()) return;
+        drawing = !drawing;
+        drawLabel->setString(drawing ? "Cancel" : "Draw");
+        hint();
+    }
+    void strokePoint(CCPoint p, bool last = false) {
+        motion::Point next{std::clamp(p.x, 0.f, width), std::clamp(p.y, 0.f, height)};
+        auto prev = stroke.back();
+        if (std::hypot(next.x-prev.x, next.y-prev.y) < (last ? .01 : 1.5)) return;
+        if (stroke.size() == 2048) {
+            for (size_t i = 1; i < 1024; ++i) stroke[i] = stroke[2*i];
+            stroke.resize(1024);
+        }
+        stroke.push_back(next);
+        ink->drawSegment({float(prev.x), float(prev.y)}, {float(next.x), float(next.y)}, 1.2f, {.5f,1.f,.85f,1});
+    }
     void hint() {
+        if (drawing) { message("Draw the flight path in one stroke."); return; }
         if (normalPace > 0)
             message(autoDuration() > 0 ? "Travel at normal dash speed."
                                        : "Pause: seconds to hold this position.");
@@ -365,6 +389,13 @@ class RouteEditor : public MovementPopup {
         fit();
         history.finishInput();
         finger = t->getID();
+        if (drawing) {
+            stroke = {{p.x,p.y}};
+            ink->clear();
+            ink->drawDot(p, 2.5f, {.56f,1,.68f,1});
+            cursor->setVisible(false);
+            return true;
+        }
         // Prefer the active key when handles overlap (a pause).
         auto active = screen(motion::endpoint(route.steps, route.key + 1));
         float distance = active.getDistance(p);
@@ -391,13 +422,31 @@ class RouteEditor : public MovementPopup {
         return true;
     }
     void ccTouchMoved(CCTouch* t, CCEvent* e) override {
-        if (t->getID() == finger)
-            moveFinger(canvas->convertToNodeSpace(t->getLocation()));
+        if (t->getID() == finger) {
+            auto local = canvas->convertToNodeSpace(t->getLocation());
+            if (drawing) strokePoint(local); else moveFinger(local);
+        }
         else
             Popup::ccTouchMoved(t, e);
     }
     void ccTouchEnded(CCTouch* t, CCEvent* e) override {
         if (t->getID() == finger) {
+            if (drawing) {
+                strokePoint(canvas->convertToNodeSpace(t->getLocation()), true);
+                auto keys = motion::strokeKeys(stroke, 17.);
+                if (!keys.empty()) {
+                    auto before = route;
+                    route.steps = std::move(keys);
+                    route.key = 0;
+                    route.keyframes = true;
+                    history.record(std::move(before), route);
+                    drawing = false;
+                    drawLabel->setString("Draw");
+                }
+                stroke.clear();
+                cursor->setVisible(true);
+                hint();
+            }
             finger = -1;
             history.finishInput();
             refresh();
@@ -406,6 +455,8 @@ class RouteEditor : public MovementPopup {
     }
     void ccTouchCancelled(CCTouch* t, CCEvent* e) override {
         if (t->getID() == finger) {
+            stroke.clear();
+            cursor->setVisible(true);
             finger = -1;
             history.finishInput();
             refresh();
@@ -430,6 +481,7 @@ class RouteEditor : public MovementPopup {
         minSeconds = dash ? .05 : .1;
         route.steps = {dash ? motion::Step{2, 1, 1} : motion::Step{0, 3, 1.5}};
         setTitle(dash ? "WinterDashOrb" : "WinterMovePlayer");
+        if (dash) drawLabel = button("Draw", 57, 57, 245, menu_selector(RouteEditor::toggleDraw));
         button("Tools", 83, 310, 245, menu_selector(RouteEditor::tools));
         auto surface = CCLayerColor::create({23, 33, 49, 255}, width, height);
         auto clip = CCClippingNode::create(CCLayerColor::create({255, 255, 255, 255}, width, height));

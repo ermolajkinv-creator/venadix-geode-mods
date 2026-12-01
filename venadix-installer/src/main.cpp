@@ -61,8 +61,8 @@ namespace {
                 {1,1,1}, {6,0,0}, "acc287fbddb02bb84cb9bce1be6dfc1eee61eefc3fd6d6bb1b8b91b984e7f3ad", true, {120,220,255}},
         Package{"venadix.winter-rainbow", "WinterRainbow", "Rainbow and custom gradients with native Area Tint triggers",
                 {1,0,1}, {6,0,0}, "d45b00ee6b64f1b75227c515609ff04fb2da3961b49480bc43c857a081f3cfdf", true, {104,201,254}},
-        Package{"venadix.winter-dash-orb", "WinterDashOrb", "Ride editable paths at normal dash orb speed",
-                {1,4,2}, {6,0,0}, "c0633e2f1149c1efffb9692e6f99c6215bc9ec712b9cb701d1418612ee85dffb", true, {132,223,218}},
+        Package{"venadix.winter-dash-orb", "WinterDashOrb", "Draw a curved flight path at normal dash orb speed",
+                {1,5,0}, {6,0,0}, "4dbb37204f0de82fa72b1d6d15189498b0baea44b1e98edf96584be837579f06", true, {132,223,218}},
         Package{"venadix.winter-move-player", "WinterMovePlayer", "Ride a lift along its path and tap to jump off",
                 {1,2,4}, {6,0,0}, "8b77ca6a2d3f8969d50516d75b3d031432b126586f4923cbf8ba3d20755a0e67", true, {132,223,218}}
     };

@@ -1,0 +1,25 @@
+name: Release WinterMod draw update
+on:
+  push:
+    tags: ['v3.11.0']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          g++ -std=c++23 winter-dash-orb/tests/movement.cpp -o "$RUNNER_TEMP/movement"
+          "$RUNNER_TEMP/movement"
+          python3 tools/check_packages.py packages/venadix.installer.geode
+      - name: Publish catalogue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          out="$RUNNER_TEMP/catalog"
+          mkdir "$out"
+          gh release download v3.10.5 -D "$out" -p 'hjfod.*' -p 'BetterEdit-*-source.zip'
+          cp packages/{venadix.installer.geode,Material-Winter.zip,Winter-Glow.zip} "$out"
+          for file in venadix-installer/packages/*.bundle; do cp "$file" "$out/$(basename "$file" .bundle).geode"; done
+          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.11.0 · Draw' --notes-file venadix-installer/about.md
