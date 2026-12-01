@@ -10,13 +10,19 @@ import android.widget.*;
 import androidx.core.graphics.PathParser;
 
 final class Looks {
-  static final int BASE = 0xff0f0f0f,
+  static int BASE = 0xff0f0f0f,
       SURFACE = 0xff141414,
       TILE = 0xff282828,
       TEXT = 0xfff1f1f1,
       MUTED = 0xffaaaaaa,
       LINE = 0xff373737,
       ON = 0xff122331;
+  static void palette(Context c) {
+    boolean dark = WinterIntegration.dark(c);
+    BASE=dark?0xff101317:0xfff6f7fa; SURFACE=dark?0xff171c22:0xffffffff;
+    TILE=dark?0xff262e37:0xffe2e8ee; TEXT=dark?0xffedf2fa:0xff17232d;
+    MUTED=dark?0xffacbac9:0xff4c5d6b; LINE=dark?0xff36414d:0xffcad4df;
+  }
   static final int[] COLORS = {0xffa5d6ff, 0xffd0baff, 0xff96e4cc};
   static final String[] NAMES = {"Иней", "Сирень", "Полярная мята"};
 

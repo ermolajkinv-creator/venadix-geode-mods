@@ -1,7 +1,7 @@
 name: Publish signed Winter applications
 on:
   push:
-    tags: ['winter-integrations-v1']
+    tags: ['winter-integrations-v2']
 permissions:
   contents: write
 jobs:
@@ -26,11 +26,11 @@ jobs:
             test -n "$previous"
             test "$previous" = "$(cert "$target")"
           done <<'ASSETS'
-          winter-browser-v1.0.0 WinterBrowser-1.0.0-arm64.apk WinterBrowser-1.1.0-arm64.apk browser
-          wintert-v3.0.0 WinterT-3.0.0.apk WinterT-LocalMind.apk wintert
-          winter-launcher-v1.1.0 Winter-Launcher-1.1.0.apk Winter-Launcher-1.2.0.apk winter-launcher
-          winter-island-v1.0.0 Winter-Island-1.0.0.apk Winter-Island-1.1.0.apk winter-island
-          wintertube-v1.2.1 WinterTube-1.2.1.apk WinterTube-1.3.0.apk winter-tube
+          winter-browser-v1.0.0 WinterBrowser-1.0.0-arm64.apk WinterBrowser-1.2.0-arm64.apk browser
+          wintert-v3.0.0 WinterT-3.0.0.apk WinterT-Dark.apk wintert
+          winter-launcher-v1.1.0 Winter-Launcher-1.1.0.apk Winter-Launcher-1.3.0.apk winter-launcher
+          winter-island-v1.0.0 Winter-Island-1.0.0.apk Winter-Island-1.2.0.apk winter-island
+          wintertube-v1.2.1 WinterTube-1.2.1.apk WinterTube-1.4.0.apk winter-tube
           ASSETS
           git archive --format=zip -o "$RUNNER_TEMP/updates/Winter-sources.zip" HEAD winter-android-common winter-browser wintert-margyt winter-launcher winter-island winter-tube
-          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/updates/* --verify-tag --latest=false --title 'Winter · LocalMind и три стиля оформления' --notes 'Пять обновлений Android. В настройках «Оформление и ИИ» доступны Material You, Liquid Glass и Fluent. Для локального чата установите LocalMind: https://github.com/ermolajkinv-creator/LocalMind/releases/tag/v1.5-preview.2 . APK подписаны теми же сертификатами, что и предыдущие версии.'
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/updates/* --verify-tag --latest=false --title 'Winter · Светлая и тёмная темы' --notes 'Пять обновлений Android. В настройках «Оформление и ИИ» доступны системная, светлая и тёмная темы и стили Material You, Liquid Glass и Fluent. Для локального чата установите LocalMind: https://github.com/ermolajkinv-creator/LocalMind/releases/tag/v1.5-preview.3 . APK подписаны теми же сертификатами, что и предыдущие версии.'

@@ -46,7 +46,7 @@ final class WinterTools {
     private final Activity activity;
     private final WinterLibrary library;
     private final Dialog dialog;
-    private final int surface, card, ink, muted, accent, onAccent;
+    private int surface, card, ink, muted, accent, onAccent;
     private LinearLayout body;
     private String filter="";
     private boolean stars;
@@ -54,10 +54,7 @@ final class WinterTools {
     private WinterTools(Activity activity) {
         this.activity=activity;
         library=new WinterLibrary(activity);
-        boolean dark=(activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
-        surface=dark?0xff111c25:0xfff1f7fc; card=dark?0xff233746:0xffdfedf6;
-        ink=dark?0xfff0f7ff:0xff102934; muted=dark?0xffbdd1df:0xff3d5663;
-        accent=dark?0xff9edbff:0xff005c80; onAccent=dark?0xff07384f:Color.WHITE;
+        colors();
         dialog=new Dialog(activity);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setOnKeyListener((d,key,event)->{
@@ -120,7 +117,14 @@ final class WinterTools {
         if(multi){ e.setMinLines(2);e.setMaxLines(5); }
         e.setContentDescription(title); body.addView(e);return e;
     }
+    private void colors(){
+        boolean dark=WinterIntegration.dark(activity);
+        surface=dark?0xff111c25:0xfff1f7fc; card=dark?0xff233746:0xffdfedf6;
+        ink=dark?0xfff0f7ff:0xff102934; muted=dark?0xffbdd1df:0xff3d5663;
+        accent=dark?0xff9edbff:0xff005c80; onAccent=dark?0xff07384f:Color.WHITE;
+    }
     private void home(){
+        colors();
         page("Инструменты WinterT",null);
         button(body,"Оформление и ИИ",false,()->WinterIntegration.menu(activity,"",this::home));
         button(body,"Коллекция роликов",true,()->startList(WinterLibrary.LINK));

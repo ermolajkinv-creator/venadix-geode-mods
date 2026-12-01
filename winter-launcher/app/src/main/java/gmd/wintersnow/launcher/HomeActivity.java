@@ -60,6 +60,7 @@ public final class HomeActivity extends Activity {
     @Override
     public void onCreate(Bundle b) {
         super.onCreate(b);
+        Ink.palette(this);
         prefs = getSharedPreferences("winter", MODE_PRIVATE);
         palette = Math.max(0, Math.min(2, prefs.getInt("palette", 0)));
         accent = integrationAccent(palette);
@@ -643,7 +644,7 @@ public final class HomeActivity extends Activity {
         drawer = vertical();
         drawer.setFocusableInTouchMode(true);
         drawer.setElevation(d(2));
-        drawer.setBackground(Ink.bg(this, 0xff14292f, 28));
+        drawer.setBackground(Ink.bg(this, Ink.PANEL, 28));
         pad(drawer, 12, 10, 12, 0);
         content.addView(drawer, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout header = row();

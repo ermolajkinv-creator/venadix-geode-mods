@@ -16,7 +16,7 @@ import android.widget.*;
 
 public final class SettingsActivity extends Activity
         implements SharedPreferences.OnSharedPreferenceChangeListener {
-    private static final int PAPER = 0xffeff4f3,
+    private int PAPER = 0xffeff4f3,
             CARD = 0xffffffff,
             INK = 0xff17283b,
             SECONDARY = 0xff536571,
@@ -37,6 +37,10 @@ public final class SettingsActivity extends Activity
     public void onCreate(Bundle state) {
         super.onCreate(state);
         pendingEnable = state != null && state.getBoolean("pending");
+        if (WinterIntegration.dark(this)) {
+            PAPER=0xff101b20; CARD=0xff1a292f; INK=0xffe6f4f3; SECONDARY=0xffb0c9cd;
+            ACCENT=0xff8adbc9; TINT=0xff24483f; LINE=0xff33464b;
+        }
         config = new Config(this);
         Window w = getWindow();
         w.setStatusBarColor(Color.TRANSPARENT);
@@ -46,8 +50,7 @@ public final class SettingsActivity extends Activity
                         View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                                | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-                                | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+                                | (WinterIntegration.dark(this) ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR));
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(PAPER);
         root.setOnApplyWindowInsetsListener(
@@ -129,7 +132,7 @@ public final class SettingsActivity extends Activity
         preview =
                 new PlacementPreview(
                         this, (x, y) -> config.store.edit().putInt("x", x).putInt("y", y).apply());
-        preview.setBackground(bg(0xfff3f7f6, 18));
+        preview.setBackground(bg(PAPER, 18));
         preview.setClipToOutline(true);
         int previewHeight = getResources().getConfiguration().screenHeightDp < 480 ? 178 : 250;
         LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, dp(previewHeight));
@@ -260,6 +263,10 @@ public final class SettingsActivity extends Activity
 
     private void refresh() {
         updating = true;
+        if (WinterIntegration.dark(this)) {
+            PAPER=0xff101b20; CARD=0xff1a292f; INK=0xffe6f4f3; SECONDARY=0xffb0c9cd;
+            ACCENT=0xff8adbc9; TINT=0xff24483f; LINE=0xff33464b;
+        }
         config = new Config(this);
         enabled.setChecked(config.enabled);
         for (int i = 0; i < shapes.length; i++) mark(shapes[i], SHAPES[i].equals(config.shape));

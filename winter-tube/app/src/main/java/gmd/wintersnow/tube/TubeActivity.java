@@ -112,6 +112,10 @@ public final class TubeActivity extends Activity {
   @Override
   public void onCreate(Bundle b) {
     super.onCreate(b);
+    Looks.palette(this);
+    androidx.core.view.WindowInsetsControllerCompat bars = new androidx.core.view.WindowInsetsControllerCompat(getWindow(),getWindow().getDecorView());
+    bars.setAppearanceLightStatusBars(!WinterIntegration.dark(this));
+    bars.setAppearanceLightNavigationBars(!WinterIntegration.dark(this));
     pref = getSharedPreferences("tube", MODE_PRIVATE);
     videos = new Videos(pref);
     info = new MediaInfo();

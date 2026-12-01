@@ -11,11 +11,17 @@ import android.widget.*;
 import androidx.core.graphics.PathParser;
 
 final class Ink {
-    static final int PAPER = 0xfff1f8f6,
+    static int PAPER = 0xfff1f8f6,
             MUTED = 0xffb3c9c7,
             NIGHT = 0xff101f27,
             PANEL = 0xff192c32,
             TILE = 0xff263c41;
+    static void palette(Context c) {
+        boolean night = WinterIntegration.dark(c);
+        PAPER=night?0xffeef8f7:0xff183030; MUTED=night?0xffb5c8ca:0xff455d60;
+        NIGHT=night?0xff101b23:0xffedf5f4; PANEL=night?0xff1b2b32:0xfff6faf9;
+        TILE=night?0xff293c42:0xffdbeae7;
+    }
     static final String[] NAMES = {"Лагуна", "Ирис", "Янтарь"};
     static final int[] TINT = {0xffa4efcf, 0xffd0c0ff, 0xffffcf9d};
 

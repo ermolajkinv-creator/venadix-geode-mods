@@ -102,10 +102,11 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
     }
 
     private int dp(int n) { return Math.round(n*getResources().getDisplayMetrics().density); }
-    private int bg() { return browser.isPrivate()?NIGHT:PAPER; }
-    private int fg() { return browser.isPrivate()?WHITE:BLACK; }
-    private int muted() { return browser.isPrivate()?FOG:MUTED; }
-    private int panel() { return browser.isPrivate()?0xFF252E43:0xFFE1EBF0; }
+    private boolean darkChrome() { return browser.isPrivate() || WinterIntegration.dark(this); }
+    private int bg() { return darkChrome()?NIGHT:PAPER; }
+    private int fg() { return darkChrome()?WHITE:BLACK; }
+    private int muted() { return darkChrome()?FOG:MUTED; }
+    private int panel() { return darkChrome()?0xFF252E43:0xFFE1EBF0; }
     private int accent() { return WinterIntegration.accent(this,true,browser.isPrivate()?IRIS:ICE); }
     private GradientDrawable shape(int color,int radius) {
         return WinterIntegration.surface(this,color,radius);
@@ -229,7 +230,7 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
         paintedPrivate=p;initializedColors=true;
         shell.setBackgroundColor(bg());rail.setBackgroundColor(bg());stage.setBackgroundColor(bg());
         getWindow().setStatusBarColor(bg());getWindow().setNavigationBarColor(bg());
-        getWindow().getDecorView().setSystemUiVisibility(p?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        getWindow().getDecorView().setSystemUiVisibility(darkChrome()?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
                 |(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));
         brand.setTextColor(fg());counter.setTextColor(fg());counter.setBackground(shape(panel(),14));
         modeBar.setBackground(shape(panel(),18));
@@ -238,8 +239,8 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
             t.setSelected(chosen);t.setTextColor(chosen?BLACK:muted());
             t.setBackground(shape(chosen?accent():0,15));
         }
-        addressRow.setBackground(shape(p?0xFF242E42:0xFFFFFFFF,17));
-        address.setTextColor(fg());address.setHintTextColor(muted());progress.setProgressTintList(ColorStateList.valueOf(p?IRIS:0xFF216D8A));
+        addressRow.setBackground(shape(darkChrome()?0xFF242E42:0xFFFFFFFF,17));
+        address.setTextColor(fg());address.setHintTextColor(muted());progress.setProgressTintList(ColorStateList.valueOf(darkChrome()?IRIS:0xFF216D8A));
         mast.invalidate();rail.invalidate();
         for (LinearLayout bar : new LinearLayout[]{mast,addressRow,rail})
             for(int i=0;i<bar.getChildCount();i++)bar.getChildAt(i).invalidate();
