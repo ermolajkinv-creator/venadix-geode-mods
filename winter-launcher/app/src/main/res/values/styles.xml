@@ -1,0 +1,15 @@
+<resources>
+    <style name="WinterTheme" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#AAEBDD</item><item name="colorOnPrimary">#112E30</item>
+        <item name="colorSurface">#15282C</item><item name="colorOnSurface">#F1FAF6</item>
+        <item name="android:windowBackground">#0C1B22</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:colorAccent">#AAEBDD</item>
+    </style>
+    <style name="WinterHomeTheme" parent="WinterTheme">
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+</resources>

@@ -1,0 +1,12 @@
+<resources>
+    <style name="WinterTubeTheme" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#A5D6FF</item>
+        <item name="colorOnPrimary">#142B40</item>
+        <item name="colorSurface">#11151C</item>
+        <item name="colorOnSurface">#EFF3FA</item>
+        <item name="android:windowBackground">#11151C</item>
+        <item name="android:statusBarColor">#11151C</item>
+        <item name="android:navigationBarColor">#11151C</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>
