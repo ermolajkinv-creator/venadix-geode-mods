@@ -17,10 +17,12 @@
          // 2.3.1: the birthday letter, a gold note under the title that opens the invitation
          if (settingsGroup == 0 && searchQuery.length() == 0) {
              View letter = Party.letter(this, null);
-@@ -796,6 +797,23 @@
+@@ -796,6 +797,25 @@
          // a search builds every page as if to show it, reads them, and shows what it found instead
          final boolean searching = searchQuery.length() > 0;
          if (settingsGroup == 0 && !searching) {
++            column.addView(wrap(actionRow("bookmark", "Инструменты WinterT",
++                    "Коллекция роликов · шаблоны · перерыв", () -> WinterTools.open(this))));
 +            if (getIntent().getBooleanExtra(SettingsRow.FROM_LOGIN, false)) {
 +                LinearLayout exit = card();
 +                exit.addView(actionRow("language", "Открыть TikTok в браузере", "tiktok.com", () -> {
@@ -41,7 +43,7 @@
              if (Badges.freeStillOpen() && !Mine.hasFree()) column.addView(freeBanner());
              if (!donateClosed && (!supporter() || bannerAlways())) column.addView(donateBanner());
              column.addView(groupNavigation());
-@@ -807,6 +825,43 @@
+@@ -807,6 +827,43 @@
              if (row instanceof LinearLayout) info((LinearLayout) row, Local.of("Облегчает мод для слабых телефонов. Стекло и Fluent рисуются без живого размытия, градиент Вайс-Сити становится ровным цветом, выключаются вращение аватарок, размытие движения и анимации интерфейса, а Ambient и поиск рекламы по звуку по умолчанию выключены.\n\nНа телефонах, которые умеют только 32 бита, режим включён сам, но его можно выключить. Часть изменений применится после перезапуска."));
              column.addView(wrap(performance));
              column.addView(versions());
@@ -85,16 +87,42 @@
              showRestartBar();
              restoreScroll(0);
              // the pages are built while this one is looked at, so the first one opened comes at once
-@@ -4239,7 +4294,7 @@
+@@ -1331,24 +1388,7 @@
+ 
+         column.addView(section(Text.UPDATE));
+         LinearLayout updates = card();
+-        updates.addView(actionRow("download", Text.UPDATE_CHECK,
+-                Updater.newer() ? Text.UPDATE_THERE_IS + " " + Updater.latest() : null,
+-                () -> Updater.check(this, true)));
+-        updates.addView(line());
+-        if (Updater.storeInstalled(this)) {
+-            updates.addView(actionRow("extension", Text.UPDATE_OPEN_STORE, Text.UPDATE_IN_STORE, () -> Updater.openStore(this)));
+-            updates.addView(line());
+-        }
+-        updates.addView(actionRow("download", Text.UPDATE_DOWNLOAD_STORE,
+-                Updater.storeInstalled(this) ? null : Text.UPDATE_IN_STORE, () -> Updater.downloadStore(this)));
+-        updates.addView(line());
+-        updates.addView(toggleRow("info", Text.UPDATE_REMIND, Updater.remind(this),
+-                on -> Updater.setRemind(this, on)));
+-        if (Updater.waiting(this)) {
+-            updates.addView(line());
+-            updates.addView(actionRow("extension", Text.UPDATE_INSTALL, null,
+-                    () -> Updater.install(this)));
+-        }
++        updates.addView(linkRow("download", "Версии WinterT на GitHub", "WinterT 3.0.0", WinterTools.RELEASES));
+         column.addView(wrap(updates));
+ 
+         column.addView(section(Text.LINKS));
+@@ -4239,7 +4279,7 @@
          String mod = Version.NAME.length() > 0 ? Version.NAME + " (" + Version.MOD + ")" : Version.MOD;
          view.setText((Version.LITE ? "MargyT Lite " : "MargyT ") + mod
                  + (Version.LITE ? " beta  ·  TikTok Lite " : "  ·  TikTok ") + Version.TIKTOK
 -                + "\n" + Text.MADE_BY);
-+                + "\n" + Text.MADE_BY + "\nWinterT 2.1.2 · сборка WinterSnowGMD на основе MargyT. Изменения WinterT выпущены независимо от автора MargyT.");
++                + "\n" + Text.MADE_BY + "\nWinterT 3.0.0 · сборка WinterSnowGMD на основе MargyT. Изменения WinterT выпущены независимо от автора MargyT.");
          view.setTextColor(skin.muted());
          view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
          view.setGravity(Gravity.CENTER);
-@@ -4292,6 +4347,30 @@
+@@ -4292,6 +4332,30 @@
       */
  
  
@@ -125,7 +153,7 @@
      private View pluginSettingRow(final Plugins.Row item,
                                    final android.content.SharedPreferences store) {
          switch (item.kind) {
-@@ -4299,19 +4378,19 @@
+@@ -4299,19 +4363,19 @@
                  return caption(item.title);
              case Plugins.Row.TOGGLE:
                  return toggleRow("extension", item.title,
@@ -148,7 +176,7 @@
                                          (dialog, which) -> {
                                              store.edit().putInt(item.key, which).apply();
                                              Plugins.settingsChanged(item.plugin,item.key);
-@@ -4323,7 +4402,7 @@
+@@ -4323,7 +4387,7 @@
              }
              case Plugins.Row.SLIDER: {
                  int now = Math.max(item.min, Math.min(item.max,
@@ -157,7 +185,15 @@
                  return slider(item.title, now - item.min, item.max - item.min, item.min, "",
                          value -> {
                              store.edit().putInt(item.key, value + item.min).apply();
-@@ -6033,7 +6112,7 @@
+@@ -4484,6 +4548,7 @@
+     @Override
+     protected void onActivityResult(int request, int result, Intent data) {
+         super.onActivityResult(request, result, data);
++        if (WinterTools.result(this, request, result, data)) return;
+         if (result != RESULT_OK || data == null) return;
+         Uri source = data.getData();
+         if (source == null) return;
+@@ -6033,7 +6098,7 @@
  
      /** Builds the pages off screen, into `built`, for the first move to use. */
      private void prebuild() {
@@ -166,7 +202,7 @@
          LinearLayout real = column;
          LinearLayout scratch = new LinearLayout(this);
          scratch.setOrientation(LinearLayout.VERTICAL);
-@@ -6076,6 +6155,7 @@
+@@ -6076,6 +6141,7 @@
              final int to = settingsGroup == FLAGS_PAGE ? 4 : 0;
              navigating=true;Motion.navigate(column,-1f,()->{settingsGroup=to;settingsPage=to==4?"diary":null;navigate();navigating=false;});
          }

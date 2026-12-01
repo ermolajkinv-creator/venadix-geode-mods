@@ -1,6 +1,8 @@
 """Build the unsigned WinterT fork from the official v2.4.1 APK and pristine source tree."""
 import argparse
 import hashlib
+import json
+import struct
 import io
 import os
 from pathlib import Path
@@ -34,6 +36,9 @@ def build(args, tmp):
     for diff in sorted((HERE/'edits').glob('*.patch')):
         with diff.open('rb') as stream:
             run('patch','-p1',cwd=src,stdin=stream)
+    java_root = src/'inject/java/cat/narezany/margyt'
+    for local_source in (HERE/'src').glob('*.java'):
+        shutil.copy(local_source, java_root/local_source.name)
     sdk = Path(os.environ['ANDROID_HOME'])
     bt = sdk/'build-tools/35.0.0'
     android = sdk/'platforms/android-35/android.jar'
@@ -45,7 +50,7 @@ def build(args, tmp):
     subset = tmp/'changed.jar'
     with zipfile.ZipFile(subset, 'w') as archive:
         for path in sorted(classes.rglob('*.class')):
-            if path.stem.split('$')[0] in ('Plugins','SettingsActivity','SettingsRow'):
+            if path.stem.split('$')[0] in ('Plugins','SettingsActivity','SettingsRow','Updater','WinterTools','WinterLibrary'):
                 archive.write(path,path.relative_to(classes))
     dex = tmp/'dex'
     dex.mkdir()
@@ -63,7 +68,14 @@ def build(args, tmp):
         vector = z.read('res/drawable/winter.xml')
     with zipfile.ZipFile(args.base) as z:
         (tmp/'old.dex').write_bytes(z.read('classes58.dex'))
-        run('java','-cp',cp+os.pathsep+str(tmp),'Merge',tmp/'old.dex',dex/'classes.dex',tmp/'new.dex')
+        table = json.loads((HERE/'ui-strings.json').read_text())
+        with (tmp/'labels.bin').open('wb') as labels:
+            for pair in table.items():
+                for text in pair:
+                    encoded = text.encode('utf-8')
+                    labels.write(struct.pack('>I', len(encoded)))
+                    labels.write(encoded)
+        run('java','-cp',cp+os.pathsep+str(tmp),'Merge',tmp/'old.dex',dex/'classes.dex',tmp/'new.dex',tmp/'labels.bin')
         raw = z.read('resources.arsc')
         t = Table(raw)
         changes = {'AndroidManifest.xml': separate_manifest(z.read('AndroidManifest.xml')),

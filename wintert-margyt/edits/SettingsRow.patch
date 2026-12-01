@@ -1,6 +1,14 @@
 --- a/inject/java/cat/narezany/margyt/SettingsRow.java
 +++ b/inject/java/cat/narezany/margyt/SettingsRow.java
-@@ -92,6 +92,8 @@
+@@ -52,6 +52,7 @@
+ 
+     @Override
+     public void onActivityResumed(Activity activity) {
++        WinterTools.resumed(activity);
+         long probe = Probe.start();
+         // TikTok's light or dark always follows the phone (SystemTheme, from ttcuz)
+         SystemTheme.screen(activity);
+@@ -92,6 +93,8 @@
  
          String name = activity.getClass().getName();
  
@@ -9,12 +17,10 @@
          for (String screen : AVATAR_SCREENS) {
              if (screen.equals(name)) {
                  addSaveAvatar(activity);
-@@ -161,6 +163,91 @@
-         } catch (Throwable error) {
-             Diary.note("save-avatar button failed: " + error);
+@@ -163,6 +166,91 @@
          }
-+    }
-+
+     }
+ 
 +    static final String FROM_LOGIN = "com.wintersnowgd.wintert.FROM_LOGIN";
 +    private static final String CLOSE_TAG = "com.wintersnowgd.wintert.close-login";
 +    private int cancelledTask = -1;
@@ -98,10 +104,20 @@
 +            return insets;
 +        });
 +        close.requestApplyInsets();
-     }
- 
++    }
++
      private static final int SAVE_TAG = 0x4D617269;  // "Margi"
-@@ -344,19 +431,18 @@
+ 
+     @Override
+@@ -175,6 +263,7 @@
+ 
+     @Override
+     public void onActivityPaused(Activity activity) {
++        WinterTools.paused(activity);
+         Plugins.onActivityPaused(activity);
+         MotionCues.paused(activity);
+         Tutorial.paused(activity);
+@@ -344,19 +433,18 @@
          row.setBackground(background);
  
          ImageView glyph = new ImageView(activity);
