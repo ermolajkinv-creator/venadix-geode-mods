@@ -13,6 +13,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Restore signed APK and archive the complete mod source
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           out="$RUNNER_TEMP/wintert"
@@ -23,7 +25,8 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$out/WinterT-3.0.0.apk"
           cp -r wintert-margyt "$out/source/"
           rm -rf "$out/source/wintert-margyt/publish"
-          curl -fsSL --retry 3 "$base/archive/v2.4.1.tar.gz" -o "$out/source/wintert-margyt/upstream-v2.4.1.tar.gz"
+          gh release download wintert-v2.1.2 -p 'WinterT-2.1.2-source.tar.gz' -D "$out"
+          tar -xOzf "$out/WinterT-2.1.2-source.tar.gz" wintert-margyt/upstream-v2.4.1.tar.gz > "$out/source/wintert-margyt/upstream-v2.4.1.tar.gz"
           (cd "$out/source/wintert-margyt"; echo 'c897768e3c5587c07e6ec7b9aff37db682abcfb34971fbec019f51aa7f34c790  upstream-v2.4.1.tar.gz' | sha256sum -c)
           tar -czf "$out/WinterT-3.0.0-source.tar.gz" -C "$out/source" wintert-margyt
       - name: Stage release
