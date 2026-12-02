@@ -1,7 +1,7 @@
 name: Release WinterMod catalogue
 on:
   push:
-    tags: ['v3.13.2']
+    tags: ['v3.13.3']
 permissions:
   contents: write
 jobs:
@@ -25,7 +25,7 @@ jobs:
         run: |
           out="$RUNNER_TEMP/catalog"
           mkdir "$out"
-          gh release download v3.13.1 -D "$out" -p 'hjfod.*' -p 'BetterEdit-*-source.zip'
+          gh release download v3.13.2 -D "$out" -p 'hjfod.*' -p 'BetterEdit-*-source.zip'
           cp packages/{venadix.installer.geode,Material-Winter.zip,Winter-Glow.zip} "$out"
           cp auto-decorator/docs/frutiger-aero.png "$out"
           cp auto-decorator/previews/style-39.png "$out/black-blizzard.png"
@@ -34,8 +34,8 @@ jobs:
           cat > "$RUNNER_TEMP/notes" <<'NOTES'
           Для Geometry Dash 2.2091 и Geode 6 на Android и Windows.
 
-          В Auto Decorator 1.34.0 появился пресет Tabby по уровню 27478528. Выдели блоки, выбери Styles → Levels → Tabby и нажми Decor.
+          В Winter GMD Export 1.0.1 на Android кнопка Downloads сохраняет в «Загрузки», а Folder... открывает выбор папки. После экспорта мод сверяет файл с данными уровня и показывает количество сохранённых байтов.
 
-          Для обновления декоратора скачай editortools.auto-decorator.geode. Полный каталог доступен в venadix.installer.geode.
+          Для обновления экспортёра скачай venadix.gmd-export.geode. Полный каталог доступен в venadix.installer.geode.
           NOTES
-          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.13.2 · Tabby' --notes-file "$RUNNER_TEMP/notes"
+          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.13.3 · GMD Export' --notes-file "$RUNNER_TEMP/notes"

@@ -3,6 +3,12 @@
 #include <cerrno>
 #include <cstdint>
 #include <cstdio>
+#include <fstream>
+#ifdef __linux__
+#include <fcntl.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+#endif
 #include <filesystem>
 #include <string>
 #include <string_view>
@@ -92,31 +98,92 @@ inline FILE* openNew(fs::path const& path) {
 #endif
 }
 
-// Only removes files successfully created by this call, including on disk-full.
-inline bool finish(FILE* out, fs::path const& path, std::string_view data) {
-    bool ok = std::fwrite(data.data(), 1, data.size(), out) == data.size();
-    if (std::fclose(out) != 0) ok = false;
-    if (!ok) {
-        std::error_code ec;
-        fs::remove(path, ec);
+inline bool matches(fs::path const& path, std::string_view expected) {
+    std::ifstream input(path, std::ios::binary);
+    if (!input || expected.empty()) return false;
+    char buffer[8192];
+    while (!expected.empty()) {
+        auto n = std::min(sizeof(buffer), expected.size());
+        input.read(buffer, static_cast<std::streamsize>(n));
+        if (input.gcount() != static_cast<std::streamsize>(n) ||
+            std::string_view(buffer, n) != expected.substr(0, n)) return false;
+        expected.remove_prefix(n);
     }
-    return ok;
+    return input.peek() == std::char_traits<char>::eof() && !input.bad();
+}
+
+inline void discard(fs::path const& path) {
+    std::error_code ec;
+    fs::remove(path, ec);
+}
+
+// Keep the incomplete stream out of the list of .gmd files. Close and read
+// it back before publishing it, including when replacing an older export.
+inline Output stage(fs::path const& target, std::string_view data) {
+    if (data.empty()) return {{}, "The level contains no data."};
+    for (int n = 0; n < 128; ++n) {
+        auto temp = target;
+        temp += "." + std::to_string(n) + ".tmp";
+        auto out = openNew(temp);
+        if (!out) {
+            if (errno == EEXIST) continue;
+            return {{}, "Folder isn't writable. Try Quick save."};
+        }
+        bool complete = std::fwrite(data.data(), 1, data.size(), out) == data.size();
+        if (std::fclose(out) == 0 && complete && matches(temp, data)) return {temp, {}};
+        discard(temp);
+        return {{}, "Could not verify the export. Check free space."};
+    }
+    return {{}, "Too many temporary files. Choose another filename."};
+}
+
+// Publish a completed file without overwriting an existing level.
+inline std::error_code publishNew(fs::path const& temp, fs::path const& target) {
+#if defined(__linux__) && defined(__NR_renameat2)
+    if (::syscall(__NR_renameat2, AT_FDCWD, temp.c_str(), AT_FDCWD, target.c_str(), 1 /* RENAME_NOREPLACE */) == 0)
+        return {};
+    if (errno != ENOSYS && errno != EINVAL && errno != EOPNOTSUPP && errno != EPERM)
+        return {errno, std::generic_category()};
+#endif
+    // On filesystems without no-replace rename, reserve the destination only
+    // after completing the write. A collision never truncates the other file.
+    auto reservation = openNew(target);
+    if (!reservation) return {errno, std::generic_category()};
+    std::error_code ec;
+    if (std::fclose(reservation) != 0) ec = {errno, std::generic_category()};
+    else fs::rename(temp, target, ec);
+    if (ec) discard(target);
+    return ec;
+}
+
+inline Output verified(fs::path const& target, std::string_view data) {
+    if (matches(target, data)) return {target, {}};
+    return {{}, "Could not verify the saved file. Try Quick save."};
+}
+
+inline Output saveNew(fs::path const& first, std::string_view data, bool numberDuplicates) {
+    auto pending = stage(first, data);
+    if (!pending.error.empty()) return pending;
+    auto target = first;
+    for (int n = 1; n <= 9999; ++n) {
+        if (n > 1) {
+            target = first.parent_path() / first.stem();
+            target += " (" + std::to_string(n) + ").gmd";
+        }
+        auto ec = publishNew(pending.path, target);
+        if (!ec) return verified(target, data);
+        if (ec != std::errc::file_exists || !numberDuplicates) break;
+    }
+    discard(pending.path);
+    return {{}, "Could not create the .gmd file. Try a different name or folder."};
 }
 
 inline Output quickSave(fs::path const& directory, std::string const& stem, std::string_view data) {
+    if (data.empty()) return {{}, "The level contains no data."};
     std::error_code ec;
     fs::create_directories(directory, ec);
     if (ec) return {{}, "Could not open the exports folder."};
-    for (int n = 1; n <= 9999; ++n) {
-        auto name = stem + (n == 1 ? std::string{} : " (" + std::to_string(n) + ")") + ".gmd";
-        auto path = directory / utf8Path(name);
-        if (auto out = openNew(path)) {
-            if (finish(out, path, data)) return {path, {}};
-            return {{}, "Could not finish saving. Check free space."};
-        }
-        if (errno != EEXIST) return {{}, "Could not create the file in the exports folder."};
-    }
-    return {{}, "Too many exports with this name. Choose Save as."};
+    return saveNew(directory / utf8Path(stem + ".gmd"), data, true);
 }
 
 inline bool gmdExtension(fs::path const& path) {
@@ -129,30 +196,15 @@ inline bool gmdExtension(fs::path const& path) {
 inline Output saveAs(fs::path target, std::string_view data) {
     if (!target.has_extension()) {
         target += ".gmd";
-        // The picker didn't confirm replacement of this extended name.
-        if (auto out = openNew(target)) {
-            if (finish(out, target, data)) return {target, {}};
-            return {{}, "Could not finish saving. Check free space."};
-        }
-        return {{}, "Could not create the .gmd file. Choose an unused filename."};
+        return saveNew(target, data, false);
     }
     if (!gmdExtension(target)) return {{}, "Choose a filename ending in .gmd."};
-    // Stage alongside the selected file. A write failure must preserve its old contents.
-    for (int n = 0; n < 128; ++n) {
-        auto temp = target;
-        temp += "." + std::to_string(n) + ".tmp";
-        auto out = openNew(temp);
-        if (!out) {
-            if (errno == EEXIST) continue;
-            return {{}, "Folder isn't writable. Choose Downloads or Quick save."};
-        }
-        if (!finish(out, temp, data)) return {{}, "Could not finish saving. Check free space."};
-        std::error_code ec;
-        fs::rename(temp, target, ec);
-        if (!ec) return {target, {}};
-        fs::remove(temp, ec);
-        return {{}, "Could not replace the selected file. Try Quick save."};
-    }
-    return {{}, "Could not create a temporary file. Choose another filename."};
+    auto pending = stage(target, data);
+    if (!pending.error.empty()) return pending;
+    std::error_code ec;
+    fs::rename(pending.path, target, ec);
+    if (!ec) return verified(target, data);
+    discard(pending.path);
+    return {{}, "Could not replace the selected file. Try Quick save."};
 }
 } // namespace wintergmd

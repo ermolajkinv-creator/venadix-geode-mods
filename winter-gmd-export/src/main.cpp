@@ -7,6 +7,7 @@
 #include <Geode/utils/async.hpp>
 #include <Geode/utils/file.hpp>
 #include <Geode/cocos/robtop/xml/DS_Dictionary.h>
+#include <cstdlib>
 #include <memory>
 
 using namespace geode::prelude;
@@ -16,6 +17,15 @@ namespace {
 fs::path exportsDir() {
     return fs::path(Mod::get()->getSaveDir().native()) / "exports";
 }
+
+#ifdef GEODE_IS_ANDROID
+fs::path downloadsDir() {
+    auto root = std::getenv("EXTERNAL_STORAGE");
+    return fs::path(root && *root ? root : "/sdcard") / "Download";
+}
+#endif
+
+enum class Destination { file, folder, exports };
 
 class ExportPopup : public Popup {
     std::shared_ptr<std::string const> data;
@@ -30,17 +40,23 @@ class ExportPopup : public Popup {
         status->limitLabelWidth(300.f, .42f, .20f);
     }
 
-    void write(fs::path path, bool quick) {
+    void write(fs::path path, Destination destination) {
         busy = true;
         message("Saving...");
         writer.spawn(async::runtime().spawnBlocking<wintergmd::Output>(
-            [path = std::move(path), quick, name = stem, bytes = data] {
-                return quick ? wintergmd::quickSave(path, name, *bytes)
-                             : wintergmd::saveAs(path, *bytes);
-            }), [this, quick](wintergmd::Output result) {
+            [path = std::move(path), destination, name = stem, bytes = data] {
+                if (destination == Destination::file) return wintergmd::saveAs(path, *bytes);
+                if (destination == Destination::exports) return wintergmd::quickSave(path, name, *bytes);
+                // The user selected an existing folder. Do not silently create a path
+                // if the Android picker returned an unavailable storage location.
+                std::error_code ec;
+                if (!path.is_absolute() || !fs::is_directory(path, ec))
+                    return wintergmd::Output{{}, "Folder unavailable. Try Quick save."};
+                return wintergmd::saveNew(path / wintergmd::utf8Path(name + ".gmd"), *bytes, true);
+            }), [this](wintergmd::Output result) {
                 busy = false;
                 if (!result.error.empty()) { message(result.error); return; }
-                message((quick ? "Saved to exports: " : "Saved: ") +
+                message("Saved " + std::to_string(data->size()) + " bytes: " +
                     asp::fs::Path::fromStdPath(result.path.filename()).string());
             });
     }
@@ -50,20 +66,34 @@ class ExportPopup : public Popup {
         busy = true;
         message("Choose a destination.");
         file::FilePickOptions options;
+#ifdef GEODE_IS_ANDROID
+        options.defaultPath = asp::fs::Path::fromStdPath(downloadsDir());
+        constexpr auto mode = file::PickMode::OpenFolder;
+        constexpr auto destination = Destination::folder;
+#else
         options.defaultPath = asp::fs::Path::fromStdPath(wintergmd::utf8Path(stem + ".gmd"));
         options.filters.push_back({"Geometry Dash level", {"*.gmd"}});
-        picker.spawn(file::pick(file::PickMode::SaveFile, std::move(options)),
+        constexpr auto mode = file::PickMode::SaveFile;
+        constexpr auto destination = Destination::file;
+#endif
+        picker.spawn(file::pick(mode, std::move(options)),
             [this](file::PickResult result) {
                 busy = false;
-                if (!result) { message("No file selected. Try again or use Quick save."); return; }
+                if (!result) { message("Picker unavailable. Try Quick save."); return; }
                 if (!result.unwrap()) { message("Save cancelled."); return; }
-                write(fs::path(result.unwrap()->native()), false);
+                write(fs::path(result.unwrap()->native()), destination);
             });
     }
 
     void onQuickSave(CCObject*) {
-        if (!busy) write(exportsDir(), true);
+        if (!busy) write(exportsDir(), Destination::exports);
     }
+
+#ifdef GEODE_IS_ANDROID
+    void onDownloads(CCObject*) {
+        if (!busy) write(downloadsDir(), Destination::folder);
+    }
+#endif
 
     void onOpen(CCObject*) {
         if (busy) return;
@@ -71,7 +101,7 @@ class ExportPopup : public Popup {
         std::error_code ec;
         fs::create_directories(dir, ec);
         if (ec || !file::openFolder(asp::fs::Path::fromStdPath(dir)))
-            message("Folder unavailable. Use Save as to choose Downloads.");
+            message("Could not open exports. Choose another destination.");
     }
 
     void addButton(char const* title, float x, float y, SEL_MenuHandler action) {
@@ -89,8 +119,14 @@ class ExportPopup : public Popup {
         filename->setPosition({161, 122});
         filename->limitLabelWidth(290.f, .60f, .22f);
         m_mainLayer->addChild(filename);
+#ifdef GEODE_IS_ANDROID
+        addButton("Downloads", 65, 87, menu_selector(ExportPopup::onDownloads));
+        addButton("Folder...", 163, 87, menu_selector(ExportPopup::onSaveAs));
+        addButton("Quick save", 257, 87, menu_selector(ExportPopup::onQuickSave));
+#else
         addButton("Save as...", 99, 87, menu_selector(ExportPopup::onSaveAs));
         addButton("Quick save", 220, 87, menu_selector(ExportPopup::onQuickSave));
+#endif
         status = CCLabelBMFont::create("", "bigFont.fnt");
         status->setPosition({161, 57});
         m_mainLayer->addChild(status);
