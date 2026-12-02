@@ -1,0 +1,25 @@
+name: Publish signed Winter Chat demo
+on:
+  push:
+    branches: [android/winter-komet]
+    paths: ['.github/workflows/release-winter-chat-demo.yml', '.github/winter-chat-release/**']
+permissions: {contents: write}
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=winter-komet-demo-v0.1.0
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
+          gh release download "$tag" -p candidate.apk -D "$RUNNER_TEMP"
+          apk="$RUNNER_TEMP/WinterChat-Demo-0.1.0.apk"
+          python3 .github/winter-chat-release/signature.py restore "$RUNNER_TEMP/candidate.apk" "$apk" .github/winter-chat-release/signature.zip
+          signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          "$signer" verify --print-certs "$apk"
+          gh release upload "$tag" "$apk#winter-apk|gmd.wintersnow.winterchat|1|0.1.0|Winter Chat · демо" --clobber
+          gh release delete-asset "$tag" candidate.apk --yes
+          gh release edit "$tag" --target "$GITHUB_SHA" --draft=false --latest=false
