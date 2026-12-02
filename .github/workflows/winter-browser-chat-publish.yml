@@ -27,6 +27,13 @@ jobs:
           if [[ -f "$staging/signature.zip" ]]; then
             test "$(gh run view "$run" --json conclusion --jq .conclusion)" = success
             test "$source" = "$(git rev-parse "$tag^{commit}")"
+            paired=$(cat "$staging/paired-run")
+            test "$(gh run view "$paired" --json conclusion --jq .conclusion)" = success
+            pair_source=$(gh run view "$paired" --json headSha --jq .headSha)
+            git diff --exit-code "$source" "$pair_source" -- winter-browser winter-android-common
+            test "$(git show "$pair_source:.github/qa-localmind/revision")" = "$(cat "$staging/localmind-revision")"
+            gh run download "$paired" -n winter-browser-privacy-results -D "$RUNNER_TEMP/results"
+            python "$staging/verified.py" "$RUNNER_TEMP/results"
           fi
           gh run download "$run" --name winter-browser-arm64 --dir "$RUNNER_TEMP/unsigned"
           unsigned="$RUNNER_TEMP/unsigned/app-release-unsigned.apk"
