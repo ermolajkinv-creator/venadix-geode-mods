@@ -1,0 +1,22 @@
+name: Stage the tested offline Winter Chat
+on:
+  push:
+    branches: [android/winter-komet]
+    paths: ['.github/workflows/stage-winter-chat.yml']
+permissions: {contents: write, actions: read}
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=winter-komet-demo-v0.1.0
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
+          for job in 46889957180 46890352528; do gh run watch "$job" --exit-status -i 12 > "$RUNNER_TEMP/check-$job.log"; done
+          gh run download 46889957180 -n winter-chat-samsung -D "$RUNNER_TEMP/apk"
+          gh run download 46889957180 -n winter-chat-screens -D "$RUNNER_TEMP/screens"
+          mv "$RUNNER_TEMP/apk/WinterChat-Demo-0.1.0.apk" "$RUNNER_TEMP/candidate.apk"
+          gh release upload "$tag" "$RUNNER_TEMP/candidate.apk" "$RUNNER_TEMP/screens/chat.png" "$RUNNER_TEMP/screens/inbox.png" --clobber
