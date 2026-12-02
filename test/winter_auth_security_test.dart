@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'package:flutter/services.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:komet/frontend/screens/auth/code_request_details.dart';
 import 'package:flutter/material.dart';
 import 'package:komet/main.dart' as app show api;
 import 'package:komet/frontend/screens/auth/code_confirmation_screen.dart';
@@ -16,6 +20,10 @@ class StubApi extends Fake implements Api {
   StubApi(this.response);
   final Packet response;
   int requests = 0;
+  @override
+  int? get callsSeed => null;
+  @override
+  String? get deviceId => null;
   @override
   SessionState get state => SessionState.online;
   @override
@@ -63,6 +71,104 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await app.api.dispose();
     await tester.pump(const Duration(seconds: 1));
+  });
+
+  test(
+    'code request preserves a server update rejection in both reply formats',
+    () async {
+      for (final cmd in [CmdType.ok, CmdType.error]) {
+        final api = StubApi(
+          Packet(
+            opcode: Opcode.authRequest,
+            cmd: cmd,
+            payload: {
+              'error': 'client.version.unsupported',
+              'localizedMessage': 'Приложение устарело, пожалуйста обновитесь',
+              'token': 'fixture-only',
+            },
+          ),
+        );
+        await expectLater(
+          AccountModule(api).requestCode('000000'),
+          throwsA(
+            isA<PacketError>().having(
+              codeRequestSummary,
+              'report',
+              'result=server_error\nserver_code=client.version.unsupported\nupdate_wording=yes\nretry_requested=no',
+            ),
+          ),
+        );
+        expect(api.requests, 1);
+      }
+    },
+  );
+
+  test(
+    'unrecognized server data and local exception contents stay out of reports',
+    () {
+      final report = codeRequestSummary(
+        const PacketError(
+          'fixture-private-text',
+          errorKey: 'fixture-private-000000',
+          retryAfterSeconds: 30,
+        ),
+      );
+      expect(
+        report,
+        'result=server_error\nserver_code=unavailable\nupdate_wording=no\nretry_requested=yes',
+      );
+      expect(
+        codeRequestSummary(TimeoutException('fixture-private-text')),
+        'result=timeout',
+      );
+      expect(
+        codeRequestSummary(StateError('fixture-private-text')),
+        'result=unclassified_error',
+      );
+    },
+  );
+
+  testWidgets('failure details preview exactly what is copied on demand', (
+    tester,
+  ) async {
+    PackageInfo.setMockInitialValues(
+      appName: 'Client',
+      packageName: 'test.app',
+      version: '0.2.1',
+      buildNumber: '2003',
+      buildSignature: '',
+    );
+    String? copied;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData')
+        copied = call.arguments['text'] as String;
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    const summary =
+        'result=server_error\nserver_code=unavailable\nupdate_wording=yes\nretry_requested=no';
+    const preview = 'Winter MAX 0.2.1 (2003)\nstep=request_code\n$summary';
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: CodeRequestDetails(summary: summary)),
+      ),
+    );
+    await tester.tap(find.text('Error details'));
+    await tester.pumpAndSettle();
+    expect(find.text(preview), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(copied, isNull);
+    await tester.tap(find.text('Error details'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Copy'));
+    await tester.pumpAndSettle();
+    expect(copied, preview);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
   });
 
   test('wrong second factor keeps the challenge open', () {

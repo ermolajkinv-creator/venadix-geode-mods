@@ -52,7 +52,7 @@ jobs:
           set -euo pipefail
           flutter analyze --no-pub --no-fatal-warnings --no-fatal-infos lib/main.dart lib/frontend/screens/auth/login_screen.dart lib/frontend/screens/profile/settings_tab.dart lib/frontend/screens/profile/komet_settings_screen.dart lib/frontend/widgets/adaptive_shell.dart lib/core/config/winter_build.dart lib/winter/chat_journal.dart
           flutter test --no-pub --flavor winter test/winter_auth_security_test.dart
-          flutter build apk --no-pub --release --flavor winter --target-platform "$TARGET" --split-per-abi --build-name=0.2.0 --build-number=2
+          flutter build apk --no-pub --release --flavor winter --target-platform "$TARGET" --split-per-abi --build-name=0.2.1 --build-number=3
           apk="build/app/outputs/flutter-apk/app-${ABI}-winter-release.apk"
           mkdir -p dist
           cp "$apk" dist/client.apk
@@ -112,6 +112,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=winter-max-v0.2.0
+          tag=winter-max-v0.2.1
           test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
           gh release upload "$tag" candidate/client.apk screens/login.png --clobber

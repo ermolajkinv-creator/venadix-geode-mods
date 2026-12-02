@@ -1,4 +1,5 @@
 import 'auth_cooldown.dart';
+import 'code_request_details.dart';
 import 'package:komet/core/config/winter_build.dart';
 import 'dart:async';
 import 'package:flutter/gestures.dart';
@@ -45,6 +46,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _requestCooldown = AuthCooldown();
   bool _isTOSRead = false;
   String? _phoneError;
+  String? _codeRequestSummary;
   Timer? _phoneErrorTimer;
   int _logoTapCount = 0;
   Timer? _logoTapTimer;
@@ -156,6 +158,7 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() {
         _selectedCountry = result;
         _phoneController.clear();
+        _codeRequestSummary = null;
         _isPhoneValid = false;
       });
     }
@@ -487,13 +490,19 @@ class _LoginScreenState extends State<LoginScreen> {
                               '${_selectedCountry.phoneCode}${_phoneController.text}';
 
                           if (!_isOnline) {
+                            if (isWinterMax)
+                              _codeRequestSummary =
+                                  'result=offline_before_request';
                             _showPhoneError(
                               'Нет соединения с сервером. Подождите подключения.',
                             );
                             return;
                           }
 
-                          setState(() => _requestPending = true);
+                          setState(() {
+                            _requestPending = true;
+                            _codeRequestSummary = null;
+                          });
                           try {
                             final result = await accountModule.requestCode(
                               fullPhone,
@@ -514,6 +523,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           } catch (e) {
                             if (!screenContext.mounted) return;
                             _requestCooldown.observe(e, DateTime.now());
+                            if (isWinterMax)
+                              _codeRequestSummary = codeRequestSummary(e);
                             _showPhoneError(
                               isSessionStateError(e)
                                   ? 'Нет соединения с сервером. Попробуйте ещё раз.'
@@ -932,6 +943,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       contentPadding: EdgeInsets.zero,
                                     ),
                                     onChanged: (value) {
+                                      _codeRequestSummary = null;
                                       final digits = value.replaceAll(
                                         RegExp(r'\D'),
                                         '',
@@ -969,6 +981,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                 : const SizedBox.shrink(),
                           ),
                           const SizedBox(height: 16),
+                          if (_codeRequestSummary != null)
+                            CodeRequestDetails(summary: _codeRequestSummary!),
                           if (!isWinterMax)
                             TextButton(
                               onPressed: () => _showOtherLoginMethods(context),

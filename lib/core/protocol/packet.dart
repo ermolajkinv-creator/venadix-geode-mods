@@ -68,6 +68,12 @@ PacketError packetErrorFor(Packet packet, {String? errorKey}) {
   if (isSessionExpiredPayload(payload)) return SessionExpiredException(message);
   final seconds = payload is Map ? payload['retryAfterSeconds'] : null;
   final wait = int.tryParse(seconds?.toString() ?? '');
+  if (errorKey == null &&
+      packet.opcode == Opcode.authRequest &&
+      payload is Map) {
+    final key = payload['error'];
+    if (key is String) errorKey = key;
+  }
   return PacketError(
     message,
     errorKey: errorKey,
