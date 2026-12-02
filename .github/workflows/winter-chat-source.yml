@@ -17,7 +17,7 @@ jobs:
       - run: flutter pub get
       - name: Check client integration
         run: |
-          dart analyze --no-fatal-warnings lib/main.dart lib/backend/modules/messages.dart lib/frontend/screens/profile/komet_settings_screen.dart lib/frontend/screens/chats/chat_screen.dart lib/core/storage/message_revisions.dart lib/winter
+          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings lib/main.dart lib/backend/modules/messages.dart lib/frontend/screens/profile/komet_settings_screen.dart lib/frontend/screens/chats/chat_screen.dart lib/core/storage/message_revisions.dart lib/winter
       - name: Format Winter additions
         run: |
           mkdir -p "$RUNNER_TEMP/formatted/lib/core/storage" "$RUNNER_TEMP/formatted/winter_demo"
