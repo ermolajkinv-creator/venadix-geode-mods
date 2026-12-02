@@ -526,10 +526,11 @@ class _LoginScreenState extends State<LoginScreen> {
                           } catch (e) {
                             if (!screenContext.mounted) return;
                             _requestCooldown.observe(e, DateTime.now());
-                            if (isWinterMax)
+                            if (isWinterMax) {
                               _codeRequestFailure = describeCodeRequestFailure(
                                 e,
                               );
+                            }
                             if (_codeRequestFailure?.requiresUpdate == true) {
                               _showPhoneError(null);
                               return;

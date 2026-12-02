@@ -8,6 +8,7 @@ import 'package:komet/frontend/screens/auth/code_confirmation_screen.dart';
 import 'package:komet/frontend/screens/auth/session_stale_recovery.dart';
 import 'package:komet/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:url_launcher_platform_interface/link.dart' show LinkDelegate;
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:komet/backend/api.dart';
 import 'package:komet/backend/modules/account.dart';
@@ -20,6 +21,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 class RecordingUrlLauncher extends UrlLauncherPlatform {
   String? opened;
   PreferredLaunchMode? mode;
+  @override
+  LinkDelegate? get linkDelegate => null;
   @override
   Future<bool> launchUrl(String url, LaunchOptions options) async {
     opened = url;
