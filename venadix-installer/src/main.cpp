@@ -29,8 +29,8 @@ namespace {
     };
 
     const std::array packages{
-        Package{"editortools.auto-decorator", "Winter Auto Decorator", "39 styles including the Frutiger Aero gallery",
-                {1,32,0}, {6,0,0}, "9e543d836b73af571ce6617acb1545401a13cc41900f73c96ad0ac261da069d7", true, {151, 240, 104}},
+        Package{"editortools.auto-decorator", "Winter Auto Decorator", "39 styles, Frutiger Aero and a Levels gallery",
+                {1,32,1}, {6,0,0}, "9b5b344708e2c909b9426288e2185ea4d863c4630ed30944f79afa56c2e830af", true, {151, 240, 104}},
         Package{"venadix.collab-rooms", "Winter Collab Rooms", "Share objects, backgrounds and colours with eight editors",
                 {1,7,1}, {6,0,0}, "194b6e59ec6c08a07f55d5c50587820b5d2900ced1461f737b1ba28ea28b2982",
                 true, {96, 207, 244}},

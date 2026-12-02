@@ -135,7 +135,7 @@ namespace styles {
         return themes.front();
     }
 
-    enum class Tab { General, Minimalistic, Realistic, Zodiac, Studio, FrutigerAero };
+    enum class Tab { General, Minimalistic, Realistic, Zodiac, Studio, FrutigerAero, Levels };
 
     inline constexpr std::array general{
         Style::Neon, Style::Dark, Style::Glacier, Style::Magma, Style::Stars,
@@ -149,7 +149,17 @@ namespace styles {
 
     inline constexpr std::array studio{Style::NightDesk, Style::AuroraRibbon, Style::AmberGlass, Style::PolarGradient};
     inline constexpr std::array aeroStyles{Style::AeroAquarium, Style::AeroMeadow, Style::AeroOrbit, Style::AeroReef, Style::AeroMetro, Style::AeroCanopy, Style::AeroTide, Style::AeroCirrus, Style::AeroPrism, Style::AeroLagoon};
-    inline constexpr std::array<std::span<Style const>, 6> pages{general, minimalistic, realistic, zodiacStyles, studio, aeroStyles};
+    inline constexpr std::array<Style, 0> levelStyles{};
+    inline constexpr std::array<std::span<Style const>, 7> pages{
+        general, minimalistic, realistic, zodiacStyles, studio, aeroStyles, levelStyles
+    };
+    inline constexpr size_t levelsPerPage = 6;
+    constexpr size_t levelPageCount(size_t count) {
+        return count / levelsPerPage + (count % levelsPerPage != 0);
+    }
+    constexpr bool onLevelPage(size_t index, size_t page) {
+        return index / levelsPerPage == page;
+    }
 
     constexpr Tab tabFor(Style style) {
         for (size_t i = 0; i < pages.size(); ++i)

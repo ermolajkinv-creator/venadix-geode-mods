@@ -25,13 +25,23 @@ int main() {
     for (size_t i=0; i<styles::pages.size(); ++i) {
         auto page=styles::pages[i];
         if (i==static_cast<size_t>(styles::Tab::FrutigerAero)) assert(page.size()==10);
-        else assert(!page.empty() && page.size()<=9);
+        else if (i!=static_cast<size_t>(styles::Tab::Levels)) assert(!page.empty() && page.size()<=9);
         for (auto style:page) {
             assert(styles::tabFor(style)==static_cast<styles::Tab>(i));
             ++visible[static_cast<size_t>(style)];
         }
     }
     for (int count:visible) assert(count==1);
+    assert(styles::pages[static_cast<size_t>(styles::Tab::Levels)].data()==styles::levelStyles.data());
+    for (size_t count : {0u,1u,6u,7u,12u,13u,100u}) {
+        auto n=styles::levelPageCount(count);
+        assert(n==(count+5)/6);
+        for (size_t i=0; i<count; ++i) {
+            size_t matches=0;
+            for (size_t page=0; page<n; ++page) matches+=styles::onLevelPage(i,page);
+            assert(matches==1 && styles::onLevelPage(i,i/6));
+        }
+    }
 
     auto const& winter=styles::resolve("Winter");
     assert(winter.style==styles::Style::Winter && !winter.zodiac() && !winter.realistic());

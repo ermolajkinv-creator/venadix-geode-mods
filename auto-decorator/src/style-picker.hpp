@@ -80,9 +80,18 @@ public:
         std::array<CCMenuItemSpriteExtra*, themes.size()> cards{};
         std::array<ButtonSprite*, pages.size()> tabs{};
         CCNode* underline = nullptr;
-        static constexpr std::array tabNames{"General","Minimalistic","Realistic","Zodiac","Studio","Frutiger Aero"};
-        static constexpr std::array tabX{29.f,83.f,140.f,187.f,232.f,298.f};
-        static constexpr std::array tabWidth{45,62,47,39,39,77};
+        struct TabButton { char const* title; char const* id; float x, y; };
+        static constexpr std::array tabButtons{
+            TabButton{"General","general-tab",52,240}, TabButton{"Minimalistic","minimalistic-tab",133,240},
+            TabButton{"Realistic","realistic-tab",214,240}, TabButton{"Zodiac","zodiac-tab",295,240},
+            TabButton{"Studio","studio-tab",72,208}, TabButton{"Frutiger Aero","frutiger-aero-tab",173,208},
+            TabButton{"Levels","levels-tab",274,208}
+        };
+        static_assert(tabButtons.size()==pages.size());
+        CCLabelTTF* emptyLevels = nullptr;
+        CCLabelBMFont* pageLabel = nullptr;
+        CCMenuItemSpriteExtra *previousPage = nullptr, *nextPage = nullptr, *winterShortcut = nullptr;
+        size_t levelPage = 0;
         Apply applyPrompt;
         std::string promptText;
         bool hasSelection = false;
@@ -95,19 +104,46 @@ public:
             }, promptText, hasSelection);
         }
 
-        void showTab(Tab tab) {
+        void showTab(Tab tab, size_t page = 0) {
             auto const active = static_cast<size_t>(tab);
             for (size_t i = 0; i < tabs.size(); ++i) {
                 tabs[i]->setColor(i == active ? ccWHITE : ccc3(153,157,170));
             }
-            underline->setPositionX(tabX[active]);
+            underline->setPosition({tabButtons[active].x,tabButtons[active].y-15});
+            bool levels = tab == Tab::Levels;
+            auto count = levelPageCount(levelStyles.size());
+            levelPage = count ? std::min(page,count-1) : 0;
+            emptyLevels->setVisible(levels && count==0);
+            winterShortcut->setVisible(!levels);
+            for (auto id : {"glow-deco","trigger-deco"})
+                m_buttonMenu->getChildByID(id)->setVisible(!levels || count>0);
+            previousPage->setVisible(levels && levelPage>0);
+            nextPage->setVisible(levels && levelPage+1<count);
+            pageLabel->setVisible(levels && count>1);
+            if (levels && count>1)
+                pageLabel->setString(fmt::format("{} / {}",levelPage+1,count).c_str());
             for (auto const& theme : themes) {
                 if (theme.style == Style::Winter) continue;
-                bool show = tabFor(theme.style) == tab;
+                auto category = tabFor(theme.style);
+                if (category==Tab::Levels) continue;
+                bool show = category == tab;
                 auto* card = cards[static_cast<size_t>(theme.style)];
                 card->setVisible(show);
                 card->setEnabled(show);
             }
+            for (size_t i=0; i<levelStyles.size(); ++i) {
+                auto card=cards[static_cast<size_t>(levelStyles[i])];
+                bool show=levels && onLevelPage(i,levelPage);
+                card->setVisible(show);
+                card->setEnabled(show);
+            }
+        }
+
+        void changePage(CCObject* sender) {
+            if (sender==nextPage && levelPage+1<levelPageCount(levelStyles.size()))
+                showTab(Tab::Levels, levelPage+1);
+            else if (sender==previousPage && levelPage>0)
+                showTab(Tab::Levels, levelPage-1);
         }
 
         void onTab(CCObject* sender) {
@@ -191,7 +227,7 @@ public:
         }
 
         bool setup(ButtonSprite* label, std::string draft, bool selected, Apply prompt) {
-            if (!Popup::init(346,266,"GJ_square05.png")) return false;
+            if (!Popup::init(346,284,"GJ_square05.png")) return false;
             toolbarLabel = label;
             applyPrompt = std::move(prompt);
             promptText = std::move(draft);
@@ -201,28 +237,58 @@ public:
                 auto button = CCMenuItemSpriteExtra::create(sprite, this, menu_selector(Picker::onPrompt));
                 button->setID("decor-prompt");
                 button->setScale(.8f);
-                button->setPosition({308,248});
+                button->setPosition({308,266});
                 m_buttonMenu->addChild(button);
             }
             setTitle("Decoration Styles","goldFont.fnt",.72f,17.f);
             for (size_t i=0; i<tabs.size(); ++i) {
-                auto* sprite = ButtonSprite::create(tabNames[i],tabWidth[i],0,.49f,true);
+                auto const& tab=tabButtons[i];
+                auto* sprite = ButtonSprite::create(tab.title, i<4 ? 78 : 101,0,.49f,true);
                 auto* button = CCMenuItemSpriteExtra::create(sprite,this,menu_selector(Picker::onTab));
-                button->setID(std::array{"general-tab","minimalistic-tab","realistic-tab","zodiac-tab","studio-tab","frutiger-aero-tab"}[i]);
+                button->setID(tab.id);
                 button->setTag(static_cast<int>(i));
                 button->setScale(.90f);
-                button->setPosition({tabX[i],214});
+                button->setPosition({tab.x,tab.y});
                 m_buttonMenu->addChild(button);
                 tabs[i] = sprite;
             }
             auto* line = CCDrawNode::create();
             line->drawSegment({-25,0},{25,0},.95f,{.60f,.90f,1.f,1});
-            line->setPositionY(197.f);
+
             m_mainLayer->addChild(line,2);
             underline = line;
             auto current = resolve(Mod::get()->getSettingValue<std::string>("style")).style;
-            for (auto page : pages)
-                for (size_t i=0; i<page.size(); ++i) addCard(page[i],i,page.size(),current);
+            // Reuse the same six card positions on each page of level presets.
+            size_t currentPage=0;
+            for (size_t t=0; t<pages.size(); ++t) {
+                auto page=pages[t];
+                for (size_t i=0; i<page.size(); ++i) {
+                    if (static_cast<Tab>(t)==Tab::Levels) {
+                        auto first=i-i%levelsPerPage;
+                        addCard(page[i],i-first,std::min(levelsPerPage,page.size()-first),current);
+                        if (page[i]==current) currentPage=i/levelsPerPage;
+                    } else addCard(page[i],i,page.size(),current);
+                }
+            }
+            emptyLevels=caption("No level presets yet.",14,ccc3(220,230,242));
+            emptyLevels->setID("levels-empty");
+            emptyLevels->setPosition({173,125});
+            m_mainLayer->addChild(emptyLevels);
+            pageLabel=CCLabelBMFont::create("","bigFont.fnt");
+            pageLabel->setScale(.38f);
+            pageLabel->setPosition({173,60});
+            m_mainLayer->addChild(pageLabel);
+            auto pager=[&](char const* text, char const* id, float x) {
+                auto item=CCMenuItemSpriteExtra::create(ButtonSprite::create(text,42,0,.46f,true),
+                                                        this,menu_selector(Picker::changePage));
+                item->setID(id);
+                item->setScale(.75f);
+                item->setPosition({x,60});
+                m_buttonMenu->addChild(item);
+                return item;
+            };
+            previousPage=pager("Prev","levels-previous",117);
+            nextPage=pager("Next","levels-next",229);
             auto* snow = ButtonSprite::create("Winter", 84, 0, .55f, true);
             snow->setColor(current == Style::Winter ? ccc3(225,250,255) : ccc3(134,213,255));
             auto* winter = CCMenuItemSpriteExtra::create(snow,this,menu_selector(Picker::onPick));
@@ -231,9 +297,10 @@ public:
             winter->setScale(.85f);
             winter->setPosition({173,23});
             m_buttonMenu->addChild(winter);
+            winterShortcut=winter;
             addEffect(true);
             addEffect(false);
-            showTab(tabFor(current));
+            showTab(tabFor(current),currentPage);
             return true;
         }
 
