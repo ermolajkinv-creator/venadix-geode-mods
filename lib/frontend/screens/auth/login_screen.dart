@@ -46,7 +46,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _requestCooldown = AuthCooldown();
   bool _isTOSRead = false;
   String? _phoneError;
-  String? _codeRequestSummary;
+  CodeRequestFailure? _codeRequestFailure;
   Timer? _phoneErrorTimer;
   int _logoTapCount = 0;
   Timer? _logoTapTimer;
@@ -158,7 +158,7 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() {
         _selectedCountry = result;
         _phoneController.clear();
-        _codeRequestSummary = null;
+        _codeRequestFailure = null;
         _isPhoneValid = false;
       });
     }
@@ -402,9 +402,10 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  void _showPhoneError(String message) {
+  void _showPhoneError(String? message) {
     _phoneErrorTimer?.cancel();
     setState(() => _phoneError = message);
+    if (message == null) return;
     _phoneErrorTimer = Timer(const Duration(seconds: 4), () {
       if (mounted) setState(() => _phoneError = null);
     });
@@ -491,8 +492,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
                           if (!_isOnline) {
                             if (isWinterMax)
-                              _codeRequestSummary =
-                                  'result=offline_before_request';
+                              _codeRequestFailure = (
+                                summary: 'result=offline_before_request',
+                                requiresUpdate: false,
+                              );
                             _showPhoneError(
                               'Нет соединения с сервером. Подождите подключения.',
                             );
@@ -501,7 +504,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                           setState(() {
                             _requestPending = true;
-                            _codeRequestSummary = null;
+                            _codeRequestFailure = null;
                           });
                           try {
                             final result = await accountModule.requestCode(
@@ -524,7 +527,13 @@ class _LoginScreenState extends State<LoginScreen> {
                             if (!screenContext.mounted) return;
                             _requestCooldown.observe(e, DateTime.now());
                             if (isWinterMax)
-                              _codeRequestSummary = codeRequestSummary(e);
+                              _codeRequestFailure = describeCodeRequestFailure(
+                                e,
+                              );
+                            if (_codeRequestFailure?.requiresUpdate == true) {
+                              _showPhoneError(null);
+                              return;
+                            }
                             _showPhoneError(
                               isSessionStateError(e)
                                   ? 'Нет соединения с сервером. Попробуйте ещё раз.'
@@ -943,7 +952,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       contentPadding: EdgeInsets.zero,
                                     ),
                                     onChanged: (value) {
-                                      _codeRequestSummary = null;
+                                      _codeRequestFailure = null;
                                       final digits = value.replaceAll(
                                         RegExp(r'\D'),
                                         '',
@@ -981,8 +990,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                 : const SizedBox.shrink(),
                           ),
                           const SizedBox(height: 16),
-                          if (_codeRequestSummary != null)
-                            CodeRequestDetails(summary: _codeRequestSummary!),
+                          if (_codeRequestFailure != null)
+                            CodeRequestDetails(failure: _codeRequestFailure!),
                           if (!isWinterMax)
                             TextButton(
                               onPressed: () => _showOtherLoginMethods(context),

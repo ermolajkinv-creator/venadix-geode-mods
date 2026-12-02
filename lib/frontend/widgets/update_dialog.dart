@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/utils/update_checker.dart';
 import '../../core/utils/update_installer.dart';
@@ -7,6 +9,24 @@ import '../../l10n/app_localizations.dart';
 import 'custom_notification.dart';
 import '../../core/config/app_fonts.dart';
 import '../../core/config/app_shape.dart';
+
+Future<void> openWinterReleases(BuildContext context) async {
+  final uri = Uri.https(
+    'github.com',
+    '/ermolajkinv-creator/venadix-geode-mods/releases',
+    {'q': 'winter-max'},
+  );
+  try {
+    if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+  } on PlatformException {
+  } on MissingPluginException {}
+  if (context.mounted) {
+    showCustomNotification(
+      context,
+      AppLocalizations.of(context)!.updateCheckFailed,
+    );
+  }
+}
 
 Future<void> showUpdateDialog(BuildContext context, AppUpdateInfo info) async {
   final l10n = AppLocalizations.of(context)!;

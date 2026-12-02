@@ -1,6 +1,5 @@
 import 'package:komet/core/config/winter_build.dart';
 import 'dart:async';
-import 'package:url_launcher/url_launcher.dart';
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
@@ -205,13 +204,7 @@ class _SettingsTabState extends State<SettingsTab> with SpectrumSurface {
 
   Future<void> _checkForUpdates() async {
     if (isWinterMax) {
-      final opened = await launchUrl(
-        Uri.parse('https://github.com/ermolajkinv-creator/venadix-geode-mods/releases?q=winter-max'),
-        mode: LaunchMode.externalApplication,
-      );
-      if (!opened && mounted) {
-        showCustomNotification(context, AppLocalizations.of(context)!.updateCheckFailed);
-      }
+      await openWinterReleases(context);
       return;
     }
     if (_isCheckingForUpdates) return;

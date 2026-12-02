@@ -8,6 +8,7 @@ import 'package:komet/frontend/screens/auth/code_confirmation_screen.dart';
 import 'package:komet/frontend/screens/auth/session_stale_recovery.dart';
 import 'package:komet/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:komet/backend/api.dart';
 import 'package:komet/backend/modules/account.dart';
 import 'package:komet/core/protocol/opcode_map.dart';
@@ -15,6 +16,17 @@ import 'package:komet/core/protocol/packet.dart';
 import 'package:komet/core/transport/tls_config.dart';
 import 'package:komet/frontend/screens/auth/auth_cooldown.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class RecordingUrlLauncher extends UrlLauncherPlatform {
+  String? opened;
+  PreferredLaunchMode? mode;
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    opened = url;
+    mode = options.mode;
+    return true;
+  }
+}
 
 class StubApi extends Fake implements Api {
   StubApi(this.response);
@@ -93,7 +105,7 @@ void main() {
           account.requestCode('000000'),
           throwsA(
             isA<PacketError>().having(
-              codeRequestSummary,
+              (e) => describeCodeRequestFailure(e).summary,
               'report',
               'result=server_error\nserver_code=client.unsupported-version\nupdate_wording=yes\nretry_requested=no',
             ),
@@ -126,7 +138,7 @@ void main() {
   test(
     'unrecognized server data and local exception contents stay out of reports',
     () {
-      final report = codeRequestSummary(
+      final report = describeCodeRequestFailure(
         const PacketError(
           'fixture-private-text',
           errorKey: 'fixture-private-000000',
@@ -134,15 +146,17 @@ void main() {
         ),
       );
       expect(
-        report,
+        report.summary,
         'result=server_error\nserver_code=unavailable\nupdate_wording=no\nretry_requested=yes',
       );
       expect(
-        codeRequestSummary(TimeoutException('fixture-private-text')),
+        describeCodeRequestFailure(
+          TimeoutException('fixture-private-text'),
+        ).summary,
         'result=timeout',
       );
       expect(
-        codeRequestSummary(StateError('fixture-private-text')),
+        describeCodeRequestFailure(StateError('fixture-private-text')).summary,
         'result=unclassified_error',
       );
     },
@@ -173,15 +187,26 @@ void main() {
     const preview = 'Winter MAX 0.2.1 (2003)\nstep=request_code\n$summary';
     await tester.pumpWidget(
       const MaterialApp(
-        home: Scaffold(body: CodeRequestDetails(summary: summary)),
+        home: Scaffold(
+          body: Column(
+            children: [
+              Text('fixture phone field'),
+              CodeRequestDetails(
+                failure: (summary: summary, requiresUpdate: false),
+              ),
+            ],
+          ),
+        ),
       ),
     );
     await tester.tap(find.text('Error details'));
     await tester.pumpAndSettle();
     expect(find.text(preview), findsOneWidget);
+    expect(find.text('fixture phone field'), findsNothing);
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
     expect(copied, isNull);
+    expect(find.text('fixture phone field'), findsOneWidget);
     await tester.tap(find.text('Error details'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Copy'));
@@ -190,6 +215,50 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
   });
+
+  testWidgets(
+    'only a structured unsupported version offers the Winter release page',
+    (tester) async {
+      final original = UrlLauncherPlatform.instance;
+      final launcher = RecordingUrlLauncher();
+      UrlLauncherPlatform.instance = launcher;
+      addTearDown(() => UrlLauncherPlatform.instance = original);
+      Future<void> show(Object error) => tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: CodeRequestDetails(
+              failure: describeCodeRequestFailure(error),
+            ),
+          ),
+        ),
+      );
+      await show(const PacketError('Please update'));
+      expect(find.text('Updates on GitHub'), findsNothing);
+      await show(
+        const PacketError(
+          'Test response',
+          errorKey: 'client.unsupported-version',
+        ),
+      );
+      await tester.pump(const Duration(seconds: 8));
+      expect(
+        find.text(
+          'MAX declined the code request for this version of Winter MAX.',
+        ),
+        findsOneWidget,
+      );
+      expect(launcher.opened, isNull);
+      await tester.tap(find.text('Updates on GitHub'));
+      await tester.pumpAndSettle();
+      expect(launcher.mode, PreferredLaunchMode.externalApplication);
+      expect(
+        launcher.opened,
+        'https://github.com/ermolajkinv-creator/venadix-geode-mods/releases?q=winter-max',
+      );
+    },
+  );
 
   test('wrong second factor keeps the challenge open', () {
     final response = Packet(
