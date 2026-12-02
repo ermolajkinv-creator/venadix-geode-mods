@@ -1,3 +1,4 @@
+import '../config/winter_build.dart';
 import 'dart:convert';
 import 'dart:math';
 
@@ -121,6 +122,7 @@ class SpoofingService {
   static Future<Map<String, dynamic>?> getSpoofedSessionData({
     String? scope,
   }) async {
+    if (isWinterMax) return null;
     final prefs = await SharedPreferences.getInstance();
     final profile = await _read(prefs, scope ?? await activeScope());
     if (profile == null || !profile.enabled) return null;

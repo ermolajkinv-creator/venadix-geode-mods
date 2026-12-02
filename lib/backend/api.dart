@@ -1,6 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show PlatformDispatcher;
+
+import 'package:package_info_plus/package_info_plus.dart';
+import '../core/config/winter_build.dart';
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -406,6 +410,16 @@ class Api {
       androidManufacturer = androidInfo.manufacturer;
       androidModel = androidInfo.model;
       androidSdkInt = androidInfo.version.sdkInt;
+      if (isWinterMax) {
+        final info = await PackageInfo.fromPlatform();
+        appVersion = info.version;
+        buildNumber = int.parse(info.buildNumber);
+        architecture = androidInfo.supportedAbis.firstOrNull ?? 'unknown';
+        locale = PlatformDispatcher.instance.locale.toLanguageTag();
+        final display = PlatformDispatcher.instance.views.first.display;
+        final dpi = (display.devicePixelRatio * 160).round();
+        screen = '${dpi}dpi ${dpi}dpi ${display.size.width.round()}x${display.size.height.round()}';
+      }
     } else if (Platform.isWindows) {
       final windowsInfo = await deviceInfo.windowsInfo;
       osVersion = windowsInfo.productName;

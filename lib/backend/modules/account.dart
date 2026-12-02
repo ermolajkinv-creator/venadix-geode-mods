@@ -1,3 +1,4 @@
+import '../../core/config/winter_build.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -324,10 +325,12 @@ class AccountModule {
       _sessions.authorizeWebQrLogin(qrLink);
 
   Future<void> beginAddAccount() async {
-    final existing = await AppDatabase.loadAllProfiles();
-    await SpoofingService.prepareNewAccountSpoof(
-      existing.map((p) => p.id).toList(growable: false),
-    );
+    if (!isWinterMax) {
+      final existing = await AppDatabase.loadAllProfiles();
+      await SpoofingService.prepareNewAccountSpoof(
+        existing.map((p) => p.id).toList(growable: false),
+      );
+    }
 
     try {
       await _api.disconnect();

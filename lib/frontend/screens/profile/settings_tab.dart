@@ -515,7 +515,7 @@ class _SettingsTabState extends State<SettingsTab> with SpectrumSurface {
                             );
                           },
                         ),
-                        _SettingsItem(
+                        if (!isWinterMax) _SettingsItem(
                           icon: Symbols.shield_lock,
                           label: AppLocalizations.of(context)!.profileMenuSpoof,
                           onTap: () {
