@@ -1,7 +1,13 @@
 name: Check Winter MAX login protections
 on:
   push:
-    branches: [security/winter-max-auth]
+    branches: [security/winter-max-auth, android/winter-max]
+    paths:
+      - 'lib/**'
+      - 'test/winter_auth_security_test.dart'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/winter-auth-security.yml'
 permissions: {contents: read}
 jobs:
   verify:

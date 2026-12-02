@@ -82,24 +82,44 @@ void main() {
             opcode: Opcode.authRequest,
             cmd: cmd,
             payload: {
-              'error': 'client.version.unsupported',
+              'error': 'client.unsupported-version',
               'localizedMessage': 'Приложение устарело, пожалуйста обновитесь',
               'token': 'fixture-only',
             },
           ),
         );
+        final account = AccountModule(api);
         await expectLater(
-          AccountModule(api).requestCode('000000'),
+          account.requestCode('000000'),
           throwsA(
             isA<PacketError>().having(
               codeRequestSummary,
               'report',
-              'result=server_error\nserver_code=client.version.unsupported\nupdate_wording=yes\nretry_requested=no',
+              'result=server_error\nserver_code=client.unsupported-version\nupdate_wording=yes\nretry_requested=no',
             ),
           ),
         );
         expect(api.requests, 1);
+        expect(account.isLoggedIn, isFalse);
       }
+    },
+  );
+
+  test(
+    'an accepted code request returns the challenge without starting a session',
+    () async {
+      final api = StubApi(
+        Packet(
+          cmd: CmdType.ok,
+          opcode: Opcode.authRequest,
+          payload: {'token': 'fixture-only'},
+        ),
+      );
+      final account = AccountModule(api);
+      final result = await account.requestCode('000000');
+      expect(result.token, 'fixture-only');
+      expect(account.isLoggedIn, isFalse);
+      expect(api.requests, 1);
     },
   );
 
