@@ -1,0 +1,56 @@
+name: Publish signed Winter Browser chat
+on:
+  push:
+    branches: [release/winter-browser-1.5]
+    paths: ['.github/browser-chat-release/**', '.github/workflows/winter-browser-chat-publish.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.event.repository.private
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Stage the unsigned file or publish its signed update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=winter-browser-v1.5.0
+          staging=.github/browser-chat-release
+          run=$(cat "$staging/run")
+          source=$(gh run view "$run" --json headSha --jq .headSha)
+          git diff --exit-code "$source" HEAD -- winter-browser winter-android-common
+          if [[ -f "$staging/signature.zip" ]]; then
+            test "$(gh run view "$run" --json conclusion --jq .conclusion)" = success
+            test "$source" = "$(git rev-parse "$tag^{commit}")"
+            paired=$(cat "$staging/paired-run")
+            test "$(gh run view "$paired" --json conclusion --jq .conclusion)" = success
+            pair_source=$(gh run view "$paired" --json headSha --jq .headSha)
+            git diff --exit-code "$source" "$pair_source" -- winter-browser winter-android-common
+            test "$(git show "$pair_source:.github/qa-localmind/revision")" = "$(cat "$staging/localmind-revision")"
+            gh run download "$paired" -n winter-browser-privacy-results -D "$RUNNER_TEMP/results"
+            python "$staging/verified.py" "$RUNNER_TEMP/results"
+          fi
+          for i in {1..60}; do
+            if gh run download "$run" --name winter-browser-arm64 --dir "$RUNNER_TEMP/unsigned"; then break; fi
+            sleep 15
+          done
+          unsigned="$RUNNER_TEMP/unsigned/app-release-unsigned.apk"
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
+          if [[ ! -f "$staging/signature.zip" ]]; then
+            gh release upload "$tag" "$unsigned" --clobber
+            exit 0
+          fi
+          apk="$RUNNER_TEMP/WinterBrowser-1.5.0-arm64.apk"
+          src="$RUNNER_TEMP/WinterBrowser-1.5.0-source.zip"
+          python wintert-margyt/publish/signed_apk.py restore "$RUNNER_TEMP/unsigned/app-release-unsigned.apk" "$apk" "$staging/signature.zip"
+          signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          "$signer" verify --print-certs "$apk"
+          git archive --format=zip -o "$src" "$tag" winter-browser winter-android-common
+          gh release upload "$tag" "$apk" "$src" --clobber
+          gh release delete-asset "$tag" app-release-unsigned.apk --yes
+          gh release edit "$tag" --draft=false --latest=false
