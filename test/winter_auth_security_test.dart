@@ -118,6 +118,39 @@ void main() {
     expect(account.isLoggedIn, isFalse);
     expect(api.requests, 1);
   });
+  test(
+    'an embedded rejection and its wait take precedence over other fields',
+    () async {
+      final api = StubApi(
+        Packet(
+          cmd: CmdType.ok,
+          payload: {
+            'error': 'limited',
+            'localizedMessage': 'Подождите',
+            'retryAfterSeconds': 80,
+            'accountId': 7,
+            'tokenAttrs': {
+              'LOGIN': {'token': 'fixture-only'},
+            },
+          },
+        ),
+      );
+      final account = AccountModule(api);
+      await expectLater(
+        account.verifyCode('000000', 'test'),
+        throwsA(
+          isA<PacketError>().having(
+            (e) => e.retryAfterSeconds,
+            'server wait',
+            80,
+          ),
+        ),
+      );
+      expect(account.isLoggedIn, isFalse);
+      expect(api.requests, 1);
+    },
+  );
+
   test('an incomplete verification response fails closed', () async {
     final api = StubApi(Packet(cmd: CmdType.ok, payload: {}));
     await expectLater(

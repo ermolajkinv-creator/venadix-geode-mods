@@ -179,7 +179,7 @@ class AccountModule {
 
     final packet = await _api.sendRequest(Opcode.auth, payload);
 
-    final data = _requireMapPayload(packet, 'verifyCode');
+    final data = _authResponse(packet, 'verifyCode');
 
     final result = VerifyCodeResult(payload: data.cast<dynamic, dynamic>());
 
@@ -489,11 +489,7 @@ class AccountModule {
       payload,
     );
 
-    final data = _requireMapPayload(packet, 'checkPassword');
-
-    if (data['error'] != null) {
-      throw const WrongPasswordException();
-    }
+    final data = _authResponse(packet, 'checkPassword');
 
     final tokenAttrs = data['tokenAttrs'];
     if (tokenAttrs is! Map) {
@@ -769,7 +765,7 @@ class AccountModule {
 
     final packet = await _api.sendRequest(Opcode.authRequest, payload);
 
-    final data = _requireMapPayload(packet, 'requestCode');
+    final data = _authResponse(packet, 'requestCode');
 
     final token = data['token'];
     if (token is! String || token.isEmpty) {
@@ -786,6 +782,12 @@ class AccountModule {
         'AccountModule: сессия не онлайн (текущее состояние: ${_api.state.name})',
       );
     }
+  }
+
+  Map _authResponse(Packet packet, String method) {
+    final payload = _requireMapPayload(packet, method);
+    if (!packet.isOk || payload['error'] != null) throw packetErrorFor(packet);
+    return payload;
   }
 
   Map _requireMapPayload(Packet packet, String method) {
