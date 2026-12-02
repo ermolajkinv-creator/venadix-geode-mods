@@ -23,6 +23,7 @@ inline constexpr std::array slots{
     Slot{"venadix.winter-type/type-menu",111,124},
     Slot{"venadix.winter-beat/beat-menu",179,124},
     Slot{"venadix.winter-beat/studio-menu",42,111,true},
+    Slot{"venadix.winter-beat/bpm-layout-menu",47,136,true},
     Slot{"venadix.winter-rainbow/rainbow-menu",111,147},
     Slot{"venadix.winter-dash-orb/dash-menu",43,124},
     Slot{"venadix.winter-move-player/lift-menu",179,147}
@@ -114,13 +115,14 @@ inline void add(EditorUI* ui,CCMenu* menu) {
     constexpr char id[]="venadix/editor-shortcut-layout";
     constexpr char schema[]="venadix/layout-has-type-slot";
     if (auto previous=ui->getChildByID(id)) {
-        if(previous->getUserObject("venadix/layout-has-motion-slots")) return;
+        if(previous->getUserObject("venadix/layout-has-bpm-layout")) return;
         previous->removeFromParentAndCleanup(true);
     }
     auto watcher=new LayoutWatcher;
     if (!watcher->init()) { delete watcher; return; }
     watcher->autorelease();
     watcher->setID(id);
+    watcher->setUserObject("venadix/layout-has-bpm-layout",CCBool::create(true));
     watcher->setUserObject("venadix/layout-has-motion-slots",CCBool::create(true));
     watcher->setUserObject("venadix/layout-has-studio-slot",CCBool::create(true));
     watcher->setUserObject("venadix/layout-has-rainbow-slot",CCBool::create(true));

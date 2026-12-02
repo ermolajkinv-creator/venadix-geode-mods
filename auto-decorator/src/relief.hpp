@@ -24,6 +24,10 @@ namespace relief {
 
     inline Stone material(styles::Style style) {
         using enum styles::Style;
+        if (style>=AeroAquarium && style<=AeroLagoon) {
+            auto const& theme=styles::themes[int(style)];
+            return {theme.face,theme.secondary,theme.glow,.55f};
+        }
         switch (style) {
             case NightDesk: case AuroraRibbon: case AmberGlass: case PolarGradient: case ZodiacCobalt: case ZodiacNeon: case ZodiacRuins: case ZodiacEmber: case Foundry: case Dusk: case Noir: return {styles::themes[int(style)].face,styles::themes[int(style)].secondary,styles::themes[int(style)].glow,.55f};
             case Depressed: return {"-145a0.38a-0.78a1a1","-147a0.28a-0.56a1a1","-152a0.14a-0.36a1a1",.55f};

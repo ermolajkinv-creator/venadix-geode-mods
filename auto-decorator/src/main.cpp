@@ -5,6 +5,7 @@
 #include "decoration-batches.hpp"
 #include "structure.hpp"
 #include "styles.hpp"
+#include "aero.hpp"
 #include "relief.hpp"
 #include "scenery.hpp"
 #include "accents.hpp"
@@ -2557,6 +2558,7 @@ namespace {
             y0=std::min(y0,p.y); y1=std::max(y1,p.y);
         }
         LandscapeCanvas whole{brush,triangle,light.halo,light.strip,outline,x0,y0,x1-x0,y1-y0};
+        if(t.aero()) { styles::drawAero(whole,t); return; }
         if(t.style==Style::PolarGradient) { gradient.draw(whole,perimeter); return; }
         if (t.studio()) {
             whole.box(0,0,1,1,t.face,0);
@@ -3045,7 +3047,7 @@ namespace {
                 facets.index(object,Membership(object).signature(),true);
                 return;
             }
-            if (theme.realistic() || theme.zodiac() || theme.studio()) {
+            if (theme.realistic() || theme.zodiac() || theme.studio() || theme.aero()) {
                 if (onDecorationLayer && object->m_zOrder>=frameOrder && object->m_zOrder<=frameOrder+7 &&
                     (object->m_objectID==panelID || object->m_objectID==circleID || object->m_objectID==slopePanelID || object->m_objectID==haloID || object->m_objectID==glowID || (theme.zodiac() && object->m_objectID==1292)))
                     facets.index(object,Membership(object).signature(),theme.style==Style::PolarGradient &&
@@ -3149,7 +3151,7 @@ namespace {
             std::string motif;
             appendEffects(motif,block,position,geometry,slope,spike,trim,rail,hasPanels);
             if(rail || trim.kind!=TrimKind::None)return batches.append(motif);
-            if (theme.realistic() || theme.zodiac() || theme.studio()) {
+            if (theme.realistic() || theme.zodiac() || theme.studio() || theme.aero()) {
                 Membership groups(block);
                 auto ids=groups.serialize();
                 DetailBrush brush{motif,block,position,theme,facets,panelWidth,circleWidth,frameOrder,ids,groups.signature()};

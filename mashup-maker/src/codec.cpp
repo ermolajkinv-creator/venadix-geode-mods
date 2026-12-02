@@ -1,3 +1,4 @@
+#include "../third_party/signalsmith/signalsmith-stretch.h"
 // miniaudio 0.11.24 and stb_vorbis, licensed as noted in the vendored files.
 #define MA_NO_DEVICE_IO
 #define MA_NO_ENGINE
@@ -55,12 +56,118 @@ struct Track {
         return res==MA_SUCCESS || res==MA_AT_END;
     }
 };
+
+// Compare pitch-class profiles across the recording rather than trusting filenames.
+struct Profile {
+    std::array<double,12> notes{};
+    double rms = 0;
+};
+bool analyze(std::filesystem::path const& path, Profile& profile, std::atomic_bool const& cancelled) {
+    Track track;
+    if (!track.load(path,0,0)) return false;
+    constexpr int notes = 48, count = 2048, stride = 4;
+    std::array<double,notes> coefficient{};
+    std::array<double,count> window{};
+    for (int k=0;k<notes;++k)
+        coefficient[k]=2*std::cos(2*3.141592653589793*65.40639*std::exp2(k/12.)*stride/rate);
+    for (int j=0;j<count;++j) window[j]=.5-.5*std::cos(2*3.141592653589793*j/(count-1));
+    Buffer pcm{};
+    std::array<double,count> mono{};
+    double energy=0;
+    int sampled=0;
+    auto windows=std::clamp<int>(int(track.length/(count*stride)),1,24);
+    for (int w=0;w<windows;++w) {
+        if (cancelled) return false;
+        Frame begin=std::max<Frame>(0, track.length-count*stride)*(2*w+1)/(2*windows);
+        if (ma_decoder_seek_to_pcm_frame(&track.decoder,begin)!=MA_SUCCESS) return false;
+        int used=0;
+        for (int section=0;section<stride;++section) {
+            Frame pos=begin+section*block;
+            int n=int(std::clamp<Frame>(track.length-pos,0,block));
+            if (!track.read(pos,n,pcm)) return false;
+            for (int j=0;j+stride<=n;j+=stride) {
+                double sum=0;
+                for (int h=0;h<stride*2;++h) {
+                    double v=pcm[2*j+h];
+                    if (!std::isfinite(v)) return false;
+                    sum+=v;
+                    energy+=v*v/(2*stride);
+                }
+                mono[used]=sum/(2*stride)*window[used];
+                ++used;
+            }
+        }
+        sampled+=used;
+        for (int k=0;k<notes;++k) {
+            double q1=0,q2=0;
+            for (int j=0;j<used;++j) {
+                double q0=mono[j]+coefficient[k]*q1-q2;
+                q2=q1; q1=q0;
+            }
+            profile.notes[k%12]+=std::sqrt(std::max(0.,q1*q1+q2*q2-coefficient[k]*q1*q2));
+        }
+    }
+    profile.rms=std::sqrt(energy/std::max(1,sampled));
+    return true;
+}
+
+struct PitchReader {
+    signalsmith::stretch::SignalsmithStretch<float> dsp{42};
+    std::array<std::array<float,block>,2> input{}, output{};
+    int latency=0;
+    void configure(int semitones) {
+        dsp.presetDefault(channels,rate);
+        dsp.setTransposeSemitones(float(semitones));
+        latency=dsp.inputLatency()+dsp.outputLatency();
+    }
+    bool read(Track& track, Frame pos, int n, Buffer& data) {
+        if (!track.read(pos+latency,n,data)) return false;
+        for (int j=0;j<n;++j) for (int c=0;c<channels;++c) input[c][j]=data[2*j+c];
+        dsp.process(input,n,output,n);
+        for (int j=0;j<n;++j) {
+            bool active=pos+j>=std::max(Frame(0),track.begin) && pos+j<track.begin+track.length;
+            for (int c=0;c<channels;++c) data[j*2+c]=active ? output[c][j] : 0;
+        }
+        return true;
+    }
+};
+}
+
+std::string match(std::filesystem::path const& a, std::filesystem::path const& b,
+                  Balance& result, std::atomic_bool const& cancelled) {
+    Profile left,right;
+    if (!analyze(a,left,cancelled) || !analyze(b,right,cancelled))
+        return cancelled ? "Cancelled." : "Could not analyze both recordings.";
+    result={};
+    if (std::min(left.rms,right.rms)<.0001)
+        return "Too little audio to match. Use the manual controls.";
+    result.gainA=float(std::clamp(right.rms/(left.rms+right.rms),.03,.97));
+    result.gainB=1-result.gainA;
+    auto center=[](auto& notes) {
+        double mean=0, power=0;
+        for (auto v:notes) mean+=v/12;
+        for (auto& v:notes) { v-=mean; power+=v*v; }
+        return std::sqrt(power);
+    };
+    double norm=center(left.notes)*center(right.notes);
+    if (norm<=1e-8) return {};
+    double best=-2,runnerUp=-2;
+    int shift=0;
+    for (int k=-5;k<=6;++k) {
+        double score=0;
+        for (int n=0;n<12;++n) score+=left.notes[(n+k+12)%12]*right.notes[n]/norm;
+        if (score>best) { runnerUp=best; best=score; shift=k; }
+        else runnerUp=std::max(runnerUp,score);
+    }
+    result.tonalMatch=best>.55 && best-runnerUp>.08;
+    result.pitchB=result.tonalMatch ? shift : 0;
+    return {};
 }
 
 std::string render(Mix const& mix, std::filesystem::path const& output,
                    Frame startMs, int previewMs, std::atomic_bool const& cancelled) {
     if (!std::isfinite(mix.gainA) || !std::isfinite(mix.gainB) ||
-        mix.gainA<0 || mix.gainA>1 || mix.gainB<0 || mix.gainB>1 ||
+        mix.pitchB < -12 || mix.pitchB > 12 || mix.gainA<0 || mix.gainA>1 || mix.gainB<0 || mix.gainB>1 ||
         startMs < -86400000 || startMs>86400000 || mix.offsetMs < -86400000 ||
         mix.offsetMs>86400000 || previewMs<0 || (!previewMs && startMs)) return "Invalid mix settings.";
     if (cancelled) return "Cancelled.";
@@ -68,12 +175,28 @@ std::string render(Mix const& mix, std::filesystem::path const& output,
     Frame start = frames(startMs);
     auto a = std::make_unique<Track>(), b = std::make_unique<Track>();
     if (!a->load(mix.a,0,std::max<Frame>(0,start))) return "Cannot read track A. Choose MP3, WAV, FLAC or Ogg Vorbis.";
-    if (!b->load(mix.b,frames(mix.offsetMs),std::max<Frame>(0,start))) return "Cannot read track B. Choose MP3, WAV, FLAC or Ogg Vorbis.";
+    std::unique_ptr<PitchReader> pitch;
+    Frame warm=start;
+    if (mix.pitchB) {
+        pitch=std::make_unique<PitchReader>();
+        pitch->configure(mix.pitchB);
+        warm=start-2*pitch->latency;
+    }
+    auto readFrom=std::max<Frame>(0,warm+(pitch ? pitch->latency : 0));
+    if (!b->load(mix.b,frames(mix.offsetMs),readFrom)) return "Cannot read track B. Choose MP3, WAV, FLAC or Ogg Vorbis.";
     Frame end = std::max(a->length,b->begin+b->length);
     if (start>=end) return "Preview starts after the end of the mix.";
     if (previewMs) end=std::min<Frame>(end,start+frames(previewMs));
     if (end-start>(UINT32_MAX-64)/(channels*2)) return "Mix is too long for a WAV file.";
 
+    if (pitch) {
+        Buffer discarded{};
+        for (Frame pos=warm;pos<start;pos+=block) {
+            if (cancelled) return "Cancelled.";
+            if (!pitch->read(*b,pos,int(std::min<Frame>(block,start-pos)),discarded))
+                return "Could not prepare pitched audio.";
+        }
+    }
     auto cfg = ma_encoder_config_init(ma_encoding_format_wav,ma_format_s16,channels,rate);
     ma_encoder enc{};
 #ifdef _WIN32
@@ -88,7 +211,7 @@ std::string render(Mix const& mix, std::filesystem::path const& output,
     for (Frame pos=start; pos<end; pos+=block) {
         int n = static_cast<int>(std::min<Frame>(block,end-pos));
         if (cancelled) { error="Cancelled."; break; }
-        if (!a->read(pos,n,left) || !b->read(pos,n,right)) { error="Could not decode the audio."; break; }
+        if (!a->read(pos,n,left) || !(pitch ? pitch->read(*b,pos,n,right) : b->read(pos,n,right))) { error="Could not decode the audio."; break; }
         for (int i=0; i<n*channels; i+=channels) {
             float l=left[i]*mix.gainA+right[i]*mix.gainB;
             float r=left[i+1]*mix.gainA+right[i+1]*mix.gainB;

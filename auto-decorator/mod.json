@@ -6,9 +6,9 @@
   },
   "id": "editortools.auto-decorator",
   "name": "Winter Auto Decorator",
-  "version": "v1.31.1",
+  "version": "v1.32.0",
   "developer": "WinterSnowGMD",
-  "description": "Decorates blocks, slopes, spikes, spike strips, orbs, saws and portals with permanent glow, detailed inlays and optional pulses.",
+  "description": "Decorate selections with 39 presets including ten Frutiger Aero landscapes, gradients and glow.",
   "settings": {
     "style": {
       "name": "Decoration style",
@@ -43,7 +43,17 @@
         "Night Desk",
         "Aurora Ribbon",
         "Amber Glass",
-        "Polar Gradient"
+        "Polar Gradient",
+        "Aqua Bubbles",
+        "Vista Meadow",
+        "Orbital Glass",
+        "Coral Reef",
+        "Glass Metro",
+        "Mint Canopy",
+        "Deep Tide",
+        "Cloud Nine",
+        "Pearl Prism",
+        "Lime Lagoon"
       ],
       "description": "Select the preset applied by the Decor button."
     },

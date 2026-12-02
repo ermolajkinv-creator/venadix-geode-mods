@@ -80,6 +80,9 @@ public:
         std::array<CCMenuItemSpriteExtra*, themes.size()> cards{};
         std::array<ButtonSprite*, pages.size()> tabs{};
         CCNode* underline = nullptr;
+        static constexpr std::array tabNames{"General","Minimalistic","Realistic","Zodiac","Studio","Frutiger Aero"};
+        static constexpr std::array tabX{29.f,83.f,140.f,187.f,232.f,298.f};
+        static constexpr std::array tabWidth{45,62,47,39,39,77};
         Apply applyPrompt;
         std::string promptText;
         bool hasSelection = false;
@@ -97,7 +100,7 @@ public:
             for (size_t i = 0; i < tabs.size(); ++i) {
                 tabs[i]->setColor(i == active ? ccWHITE : ccc3(153,157,170));
             }
-            underline->setPositionX(37.f+68.f*active);
+            underline->setPositionX(tabX[active]);
             for (auto const& theme : themes) {
                 if (theme.style == Style::Winter) continue;
                 bool show = tabFor(theme.style) == tab;
@@ -176,6 +179,11 @@ public:
             size_t columns = std::min<size_t>(3,count-(index/3)*3);
             float x = 173.f + (float(index%3)-.5f*float(columns-1))*109.f;
             button->setPosition({x, 166.f-float(index/3)*52.f});
+            if (theme.aero()) {
+                auto rowSize=std::min<size_t>(4,count-(index/4)*4);
+                button->setScale(.79f);
+                button->setPosition({173.f+(float(index%4)-.5f*float(rowSize-1))*82.f,164.f-float(index/4)*48.f});
+            }
             if (count == 4)
                 button->setPosition({173.f + (float(index%2)-.5f)*112.f, 157.f-float(index/2)*61.f});
             m_buttonMenu->addChild(button);
@@ -198,12 +206,12 @@ public:
             }
             setTitle("Decoration Styles","goldFont.fnt",.72f,17.f);
             for (size_t i=0; i<tabs.size(); ++i) {
-                auto* sprite = ButtonSprite::create(std::array{"General","Minimalistic","Realistic","Zodiac","Studio"}[i],65,0,.49f,true);
+                auto* sprite = ButtonSprite::create(tabNames[i],tabWidth[i],0,.49f,true);
                 auto* button = CCMenuItemSpriteExtra::create(sprite,this,menu_selector(Picker::onTab));
-                button->setID(std::array{"general-tab","minimalistic-tab","realistic-tab","zodiac-tab","studio-tab"}[i]);
+                button->setID(std::array{"general-tab","minimalistic-tab","realistic-tab","zodiac-tab","studio-tab","frutiger-aero-tab"}[i]);
                 button->setTag(static_cast<int>(i));
                 button->setScale(.90f);
-                button->setPosition({37.f+68.f*i,214});
+                button->setPosition({tabX[i],214});
                 m_buttonMenu->addChild(button);
                 tabs[i] = sprite;
             }

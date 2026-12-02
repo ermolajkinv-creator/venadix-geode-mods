@@ -1,7 +1,7 @@
-name: Release WinterMod draw update
+name: Release WinterMod catalogue
 on:
   push:
-    tags: ['v3.11.0']
+    tags: ['v3.12.0']
 permissions:
   contents: write
 jobs:
@@ -10,8 +10,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          g++ -std=c++23 winter-dash-orb/tests/movement.cpp -o "$RUNNER_TEMP/movement"
-          "$RUNNER_TEMP/movement"
+          g++ -std=c++23 winter-beat/tests/layout.cpp -o "$RUNNER_TEMP/bpm"
+          "$RUNNER_TEMP/bpm"
+          g++ -std=c++23 -Istructure-library auto-decorator/tests/zodiac.cpp -o "$RUNNER_TEMP/styles"
+          "$RUNNER_TEMP/styles"
+          g++ -std=c++23 -O1 mashup-maker/tests/render.cpp mashup-maker/src/codec.cpp -o "$RUNNER_TEMP/mix"
+          python3 mashup-maker/tests/test_mix.py "$RUNNER_TEMP/mix"
           python3 tools/check_packages.py packages/venadix.installer.geode
       - name: Publish catalogue
         env:
@@ -19,7 +23,17 @@ jobs:
         run: |
           out="$RUNNER_TEMP/catalog"
           mkdir "$out"
-          gh release download v3.10.5 -D "$out" -p 'hjfod.*' -p 'BetterEdit-*-source.zip'
+          gh release download v3.11.0 -D "$out" -p 'hjfod.*' -p 'BetterEdit-*-source.zip'
           cp packages/{venadix.installer.geode,Material-Winter.zip,Winter-Glow.zip} "$out"
+          cp auto-decorator/docs/frutiger-aero.png "$out"
           for file in venadix-installer/packages/*.bundle; do cp "$file" "$out/$(basename "$file" .bundle).geode"; done
-          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.11.0 · Draw' --notes-file venadix-installer/about.md
+          cat > "$RUNNER_TEMP/notes" <<'NOTES'
+          Для Geometry Dash 2.2091 и Geode 6 на Android и Windows.
+
+          - **Mashup Maker 1.3.0**. Выбери обе песни в Jukebox → Mix. Автоподбор выставит громкость и предложит сдвиг второй дорожки по полутонам, сохранив темп. При неясной тональности питч остаётся исходным.
+          - **Auto Decorator 1.32.0**. Открой Styles → Frutiger Aero. В галерее десять пресетов с отдельными рисунками и палитрами.
+          - **WinterBeat 1.2.0**. В пустом классическом уровне открой BPM Layout. Введи или настучи темп, задай число тактов и время первого удара в песне, затем нажми Generate. Одно Undo убирает вставку.
+
+          Для установки комплекта выбери venadix.installer.geode. Три обновления также доступны отдельными файлами.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.12.0 · Frutiger Aero, Auto Mix и BPM Layout' --notes-file "$RUNNER_TEMP/notes"

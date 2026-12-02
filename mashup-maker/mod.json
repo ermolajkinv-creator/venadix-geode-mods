@@ -3,8 +3,9 @@
   "gd": {"win": "2.2091", "android": "2.2091"},
   "id": "venadix.mashup-maker",
   "name": "Winter Mashup Maker",
-  "version": "v1.2.1",
+  "version": "v1.3.0",
   "developer": "WinterSnowGMD",
-  "description": "Mix two songs, offset the second track, preview a section and add the mix to Jukebox.",
+  "description": "Auto-match pitch and volume, fine-tune the second track and save the mix to Jukebox.",
+  "resources": {"files": ["third_party/signalsmith/NOTICE.txt"]},
   "dependencies": {"fleym.nongd": ">=v3.9.0"}
 }

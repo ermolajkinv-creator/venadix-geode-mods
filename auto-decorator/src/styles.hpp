@@ -6,7 +6,7 @@
 #include <string_view>
 
 namespace styles {
-    enum class Style { Neon, Dark, Glacier, Magma, Stars, Synthwave, Copper, Classic, Inferno, Solar, Bloom, Prism, Mint, Lime, Depressed, Harbor, Canyon, Foundry, Dusk, Noir, ZodiacCobalt, ZodiacNeon, ZodiacRuins, ZodiacEmber, Winter, NightDesk, AuroraRibbon, AmberGlass, PolarGradient };
+    enum class Style { Neon, Dark, Glacier, Magma, Stars, Synthwave, Copper, Classic, Inferno, Solar, Bloom, Prism, Mint, Lime, Depressed, Harbor, Canyon, Foundry, Dusk, Noir, ZodiacCobalt, ZodiacNeon, ZodiacRuins, ZodiacEmber, Winter, NightDesk, AuroraRibbon, AmberGlass, PolarGradient, AeroAquarium, AeroMeadow, AeroOrbit, AeroReef, AeroMetro, AeroCanopy, AeroTide, AeroCirrus, AeroPrism, AeroLagoon };
 
     struct Theme {
         Style style;
@@ -14,6 +14,8 @@ namespace styles {
         int frameOrder, detailOrder;
         float rim, depth;
         std::string_view frame, face, glow, accent, secondary;
+
+        constexpr bool aero() const { return style >= Style::AeroAquarium && style <= Style::AeroLagoon; }
 
         constexpr bool studio() const { return style >= Style::NightDesk && style <= Style::PolarGradient; }
 
@@ -26,6 +28,7 @@ namespace styles {
         constexpr int spikeOrder() const { return realistic() ? frameOrder : 420 + 5 * static_cast<int>(style); }
         constexpr int accentOrder() const { return 500 + 4 * static_cast<int>(style); }
         constexpr int effectOrder() const {
+            if (aero()) return 1660 + 10 * (int(style) - int(Style::AeroAquarium));
             if (studio()) return 1300 + 10 * (int(style) - int(Style::NightDesk));
             if (style == Style::Winter) return 890;
             if (zodiac()) return 840 + 10 * (int(style)-int(Style::ZodiacCobalt));
@@ -104,7 +107,27 @@ namespace styles {
         Theme{Style::AmberGlass, "Amber Glass", 1220, 1227, .03f, .14f,
               "17a0.79a-0.47a1a1","11a0.78a-0.89a1a1","43a0.71a-0.05a1a1","35a0.40a-0.03a1a1","8a0.73a-0.34a1a1"},
         Theme{Style::PolarGradient, "Polar Gradient", 1230, 1237, .025f, .12f,
-              "-141a0.55a-0.55a1a1","-130a0.84a-0.79a1a1","170a0.59a-0.11a1a1","174a0.21a0a1a1","-131a0.59a-0.28a1a1"}
+              "-141a0.55a-0.55a1a1","-130a0.84a-0.79a1a1","170a0.59a-0.11a1a1","174a0.21a0a1a1","-131a0.59a-0.28a1a1"},
+        Theme{Style::AeroAquarium, "Aqua Bubbles", 1450, 1457, .025f, .08f,
+              "-154.7a0.853a-0.412a1a1", "-171.4a0.686a-0.325a1a1", "-174.5a0.513a-0.075a1a1", "-180.0a0.063a0.000a1a1", "179.0a0.257a-0.039a1a1"},
+        Theme{Style::AeroMeadow, "Vista Meadow", 1460, 1467, .025f, .08f,
+              "176.2a0.744a-0.494a1a1", "-165.6a0.542a-0.153a1a1", "85.8a0.363a-0.071a1a1", "55.4a0.310a0.000a1a1", "105.5a0.644a-0.318a1a1"},
+        Theme{Style::AeroOrbit, "Orbital Glass", 1470, 1477, .025f, .08f,
+              "-116.0a0.550a-0.573a1a1", "-120.7a0.461a-0.302a1a1", "-119.3a0.349a-0.090a1a1", "29.0a0.122a0.000a1a1", "-124.6a0.208a-0.020a1a1"},
+        Theme{Style::AeroReef, "Coral Reef", 1480, 1487, .025f, .08f,
+              "-172.8a0.926a-0.576a1a1", "-180.0a0.882a-0.400a1a1", "169.4a0.543a-0.141a1a1", "22.0a0.161a0.000a1a1", "11.8a0.580a0.000a1a1"},
+        Theme{Style::AeroMetro, "Glass Metro", 1490, 1497, .025f, .08f,
+              "-147.0a0.661a-0.525a1a1", "-155.3a0.613a-0.271a1a1", "-167.0a0.311a-0.129a1a1", "70.4a0.183a-0.012a1a1", "-157.7a0.278a-0.012a1a1"},
+        Theme{Style::AeroCanopy, "Mint Canopy", 1500, 1507, .025f, .08f,
+              "159.3a0.692a-0.541a1a1", "159.6a0.478a-0.204a1a1", "153.4a0.379a-0.090a1a1", "107.5a0.094a0.000a1a1", "147.5a0.604a-0.376a1a1"},
+        Theme{Style::AeroTide, "Deep Tide", 1510, 1517, .025f, .08f,
+              "-146.5a0.841a-0.557a1a1", "-154.5a0.769a-0.388a1a1", "-164.0a0.659a-0.196a1a1", "-174.0a0.196a0.000a1a1", "-180.0a0.515a-0.102a1a1"},
+        Theme{Style::AeroCirrus, "Cloud Nine", 1520, 1527, .025f, .08f,
+              "-148.3a0.518a-0.341a1a1", "-159.1a0.475a-0.125a1a1", "-162.0a0.250a-0.059a1a1", "60.0a0.027a0.000a1a1", "-158.0a0.118a0.000a1a1"},
+        Theme{Style::AeroPrism, "Pearl Prism", 1530, 1537, .025f, .08f,
+              "-108.2a0.418a-0.380a1a1", "-120.0a0.270a-0.173a1a1", "-117.1a0.173a-0.047a1a1", "-27.3a0.086a0.000a1a1", "160.4a0.224a-0.035a1a1"},
+        Theme{Style::AeroLagoon, "Lime Lagoon", 1540, 1547, .025f, .08f,
+              "175.9a0.541a-0.573a1a1", "170.5a0.415a-0.282a1a1", "94.1a0.459a-0.129a1a1", "69.1a0.259a0.000a1a1", "110.6a0.558a-0.325a1a1"}
     };
 
     inline constexpr Theme const& resolve(std::string_view name) {
@@ -112,7 +135,7 @@ namespace styles {
         return themes.front();
     }
 
-    enum class Tab { General, Minimalistic, Realistic, Zodiac, Studio };
+    enum class Tab { General, Minimalistic, Realistic, Zodiac, Studio, FrutigerAero };
 
     inline constexpr std::array general{
         Style::Neon, Style::Dark, Style::Glacier, Style::Magma, Style::Stars,
@@ -125,7 +148,8 @@ namespace styles {
     inline constexpr std::array zodiacStyles{Style::ZodiacCobalt, Style::ZodiacNeon, Style::ZodiacRuins, Style::ZodiacEmber};
 
     inline constexpr std::array studio{Style::NightDesk, Style::AuroraRibbon, Style::AmberGlass, Style::PolarGradient};
-    inline constexpr std::array<std::span<Style const>, 5> pages{general, minimalistic, realistic, zodiacStyles, studio};
+    inline constexpr std::array aeroStyles{Style::AeroAquarium, Style::AeroMeadow, Style::AeroOrbit, Style::AeroReef, Style::AeroMetro, Style::AeroCanopy, Style::AeroTide, Style::AeroCirrus, Style::AeroPrism, Style::AeroLagoon};
+    inline constexpr std::array<std::span<Style const>, 6> pages{general, minimalistic, realistic, zodiacStyles, studio, aeroStyles};
 
     constexpr Tab tabFor(Style style) {
         for (size_t i = 0; i < pages.size(); ++i)

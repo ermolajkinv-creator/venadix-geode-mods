@@ -188,6 +188,8 @@ class Mixer : public Popup {
     FMOD::Sound* sound=nullptr;
     std::vector<FMOD::Channel*> paused;
     bool busy=false;
+    int pitchB=0;
+    CCLabelBMFont* pitchLabel=nullptr;
     std::shared_ptr<std::atomic_bool> cancellation;
     async::TaskHolder<file::PickResult> picker;
     async::TaskHolder<std::string> worker;
@@ -257,7 +259,8 @@ class Mixer : public Popup {
         t.name=std::move(name);
         t.label->setString(t.name.c_str());
         t.label->limitLabelWidth(170,.42f,.2f);
-        message("Choose Preview to hear the mix.");
+        if (tracks[0].audio && tracks[1].audio) onMatch(nullptr);
+        else message("Choose the other track for Auto Mix.");
     }
     void loadID(int index,int id) {
         auto manager=MusicDownloadManager::sharedState();
@@ -339,6 +342,39 @@ class Mixer : public Popup {
         for (auto& t:tracks) if (t.gain && t.percent)
             t.percent->setString(fmt::format("{}%",std::lround(100*t.gain->getValue())).c_str());
     }
+    void showPitch() {
+        pitchLabel->setString(fmt::format("B pitch {:+d}",pitchB).c_str());
+    }
+    void onPitch(CCObject* sender) {
+        settingsChanged();
+        pitchB=std::clamp(pitchB+static_cast<CCNode*>(sender)->getTag(),-12,12);
+        showPitch();
+    }
+    void onMatch(CCObject*) {
+        if (busy) return;
+        auto a=tracks[0].audio,b=tracks[1].audio;
+        if (!a || !b) { message("Choose both tracks first."); return; }
+        stop(); busy=true;
+        auto cancel=std::make_shared<std::atomic_bool>(false);
+        cancellation=cancel;
+        auto result=std::make_shared<mashup::Balance>();
+        message("Matching track levels and pitch...");
+        worker.spawn(async::runtime().spawnBlocking<std::string>([a,b,result,cancel] {
+            return mashup::match(a->path,b->path,*result,*cancel);
+        }),[this,result,cancel](std::string error) {
+            busy=false; cancellation.reset();
+            if (*cancel) { message("Manual settings kept."); return; }
+            if (!error.empty()) { message(error); return; }
+            for (int i=0;i<2;++i) {
+                tracks[i].gain->setValue(i ? result->gainB : result->gainA);
+                tracks[i].gain->updateBar();
+            }
+            onVolume(nullptr);
+            pitchB=result->pitchB; showPitch();
+            message(result->tonalMatch ? "Pitch and levels matched. Tap Preview." :
+                    "Levels matched. Key unclear; B pitch is 0.");
+        });
+    }
     static std::optional<int> millis(TextInput* input,bool signedValue) {
         auto text=input->getString();
         if (text.empty()) return 0;
@@ -390,7 +426,7 @@ class Mixer : public Popup {
         offset->unfocus(); listenFrom->unfocus(); levelStart->unfocus();
         auto cancel=std::make_shared<std::atomic_bool>(false);
         cancellation=cancel; busy=true;
-        mashup::Mix mix{a->path,b->path,tracks[0].gain->getValue(),tracks[1].gain->getValue(),times->trackB};
+        mashup::Mix mix{a->path,b->path,tracks[0].gain->getValue(),tracks[1].gain->getValue(),times->trackB,pitchB};
         message(preview ? "Preparing preview..." : "Rendering full mix...");
         worker.spawn(async::runtime().spawnBlocking<std::string>([a,b,out,mix,start=preview ? times->preview : 0,preview,cancel] {
             return mashup::render(mix,out->path,start,preview ? 12000 : 0,*cancel);
@@ -408,22 +444,26 @@ class Mixer : public Popup {
         settingsChanged(); picker.cancel(); worker.cancel(); Popup::onExit();
     }
     bool setup(CCMenuItemSpriteExtra* plus) {
-        if (!Popup::init(370,265,"GJ_square05.png")) return false;
+        if (!Popup::init(370,287,"GJ_square05.png")) return false;
         nativeAdd=plus;
         setTitle("Winter Mashup Maker","goldFont.fnt",.7f,12.f);
         for (int i=0;i<2;++i) {
             float x=94.f+182*i;
             auto& t=tracks[i];
-            label(i?"Track B":"Track A",x,222,.53f);
-            t.label=label("Choose a song",x,203,.38f);
-            button("File",x-61,178,.69f,menu_selector(Mixer::onFile),i);
-            t.id=field(x-5,178,82,"Song ID","0123456789");
-            button("Load ID",x+61,178,.64f,menu_selector(Mixer::onID),i);
+            label(i?"Track B":"Track A",x,248,.53f);
+            t.label=label("Choose a song",x,228,.38f);
+            button("File",x-61,206,.69f,menu_selector(Mixer::onFile),i);
+            t.id=field(x-5,206,82,"Song ID","0123456789");
+            button("Load ID",x+61,206,.64f,menu_selector(Mixer::onID),i);
             t.gain=Slider::create(this,menu_selector(Mixer::onVolume),.63f);
-            t.gain->setPosition({x-13,149}); m_mainLayer->addChild(t.gain);
+            t.gain->setPosition({x-13,178}); m_mainLayer->addChild(t.gain);
             t.gain->setValue(.5f); t.gain->updateBar();
-            t.percent=label("50%",x+65,149,.36f);
+            t.percent=label("50%",x+65,178,.36f);
         }
+        button("Auto Mix",94,150,.71f,menu_selector(Mixer::onMatch));
+        pitchLabel=label("B pitch +0",272,150,.38f);
+        button("-",215,150,.60f,menu_selector(Mixer::onPitch),-1);
+        button("+",332,150,.60f,menu_selector(Mixer::onPitch),1);
         label("Start B in level (s)",103,122,.37f);
         label("Preview level time (s)",272,122,.37f);
         offset=field(103,102,105,"0.000","-0123456789.");

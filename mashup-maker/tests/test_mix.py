@@ -85,6 +85,29 @@ class MixTests(unittest.TestCase):
         self.assertFalse(any(preview[:2 * (RATE // 4)]))
         self.assertAlmostEqual(preview[2 * (RATE // 4 + 5)], 2000, delta=2)
 
+    def test_auto_match_and_pitch_preserve_time(self):
+        import math
+        def tone(path, hz, amplitude):
+            write(path, [round(amplitude * math.sin(2*math.pi*hz*i/RATE))
+                         for i in range(2*RATE)], channels=1)
+        tone(self.a, 440, 6000)
+        tone(self.b, 440 * 2 ** (3/12), 12000)
+        gains = subprocess.check_output([RENDER, "match", self.a, self.b],text=True).split()
+        self.assertAlmostEqual(float(gains[0]), 2/3, delta=.02)
+        self.assertAlmostEqual(float(gains[1]), 1/3, delta=.02)
+        self.assertEqual(gains[2:], ["-3","1"])
+        def pitched(start, length):
+            subprocess.run([RENDER,self.a,self.b,self.out,"0","1","250",str(start),str(length),"0","-3"],check=True)
+            return read(self.out)
+        full = pitched(0,0)
+        self.assertEqual(len(full), 2 * round(2.25*RATE))
+        self.assertFalse(any(full[:2*round(.25*RATE)]))
+        for mono in (full[2*RATE:4*RATE:2], pitched(750,1000)[::2]):
+            crossings=sum(x<0<=y for x,y in zip(mono,mono[1:]))
+            self.assertAlmostEqual(crossings,440,delta=2)
+        write(self.b,[0]*RATE,channels=1)
+        self.assertNotEqual(subprocess.run([RENDER,"match",self.a,self.b]).returncode,0)
+
     def test_formats_rates_and_failure(self):
         mono = self.dir / "mono.wav"
         write(mono, [1000]*11025, rate=22050, channels=1)

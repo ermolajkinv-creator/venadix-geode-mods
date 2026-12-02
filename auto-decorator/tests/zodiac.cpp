@@ -24,7 +24,8 @@ int main() {
     ++visible[static_cast<size_t>(styles::Style::Winter)]; // pinned outside the grid
     for (size_t i=0; i<styles::pages.size(); ++i) {
         auto page=styles::pages[i];
-        assert(!page.empty() && page.size()<=9);
+        if (i==static_cast<size_t>(styles::Tab::FrutigerAero)) assert(page.size()==10);
+        else assert(!page.empty() && page.size()<=9);
         for (auto style:page) {
             assert(styles::tabFor(style)==static_cast<styles::Tab>(i));
             ++visible[static_cast<size_t>(style)];

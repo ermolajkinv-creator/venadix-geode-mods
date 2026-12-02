@@ -29,9 +29,8 @@ namespace {
     };
 
     const std::array packages{
-        Package{"editortools.auto-decorator", "Winter Auto Decorator", "29 styles, gradients and offline decor prompts",
-                {1,31,1}, {6,0,0}, "48772b7552c6cd70bfc643c159f1a6bc9a4b4c2d1b48c456602a93c40ec9499b",
-                false, {151, 240, 104}},
+        Package{"editortools.auto-decorator", "Winter Auto Decorator", "39 styles including the Frutiger Aero gallery",
+                {1,32,0}, {6,0,0}, "9e543d836b73af571ce6617acb1545401a13cc41900f73c96ad0ac261da069d7", true, {151, 240, 104}},
         Package{"venadix.collab-rooms", "Winter Collab Rooms", "Share objects, backgrounds and colours with eight editors",
                 {1,7,1}, {6,0,0}, "194b6e59ec6c08a07f55d5c50587820b5d2900ced1461f737b1ba28ea28b2982",
                 true, {96, 207, 244}},
@@ -53,12 +52,12 @@ namespace {
                 {1,4,0}, {6,0,0}, "18a6fac68085cb76758d820efb1ce08967b7224d05bdd2c96d63c3910b86ee89", true, {170,216,155}},
         Package{"venadix.jukebox-helper", "Winter Jukebox Helper", "Video audio from Termux into Jukebox",
                 {1,2,1}, {6,0,0}, "f5b18aa48fa3fc39495a17234c095e3c23a99fcaaeb35c27e54f15636a084128", true, {247,161,119}},
-        Package{"venadix.mashup-maker", "Winter Mashup Maker", "Mix two tracks and preview the result",
-                {1,2,1}, {6,0,0}, "1adfd8c19caeea40528ed4b48e2ddbd2ab272c7f44341c480535adad76ffdf6d", true, {191,156,248}},
+        Package{"venadix.mashup-maker", "Winter Mashup Maker", "Match pitch and levels, preview and save a mashup",
+                {1,3,0}, {6,0,0}, "71637674b8d29272889b236d0e56f456e7fe3e41304dbbdc6dfd5fbd64bf7aaa", true, {191,156,248}},
         Package{"venadix.winter-type", "WinterType", "Google Fonts lettering with editable gradients",
                 {1,0,0}, {6,0,0}, "ce4eafedf27e898d34ae79939067898072cf7d5b15a07c03e92df2580af50748", true, {132,211,254}},
-        Package{"venadix.winter-beat", "WinterBeat", "Beat, Motion, Light, Brush and Wave editor tools",
-                {1,1,1}, {6,0,0}, "acc287fbddb02bb84cb9bce1be6dfc1eee61eefc3fd6d6bb1b8b91b984e7f3ad", true, {120,220,255}},
+        Package{"venadix.winter-beat", "WinterBeat", "Generate BPM layouts, record beat taps and animate selections",
+                {1,2,0}, {6,0,0}, "9bccd04a7f64fa4fcfd54bc982f64654a6dc2b4bd38ab0957a9f880a47f0b886", true, {120,220,255}},
         Package{"venadix.winter-rainbow", "WinterRainbow", "Rainbow and custom gradients with native Area Tint triggers",
                 {1,0,1}, {6,0,0}, "d45b00ee6b64f1b75227c515609ff04fb2da3961b49480bc43c857a081f3cfdf", true, {104,201,254}},
         Package{"venadix.winter-dash-orb", "WinterDashOrb", "Draw a curved flight path at normal dash orb speed",

@@ -1,4 +1,5 @@
 #include "insert.hpp"
+#include "bpm-popup.hpp"
 #include "studio-popup.hpp"
 #include "../../editor-layout/editor-menu.hpp"
 #include <Geode/modify/EditorUI.hpp>
@@ -354,14 +355,29 @@ class $modify(WinterBeatEditor, EditorUI) {
         entry->setScale(.82f);
         studio->addChild(entry);
         venadix::editor_menu::add(this, studio);
+        auto layout = CCMenu::create();
+        layout->setID("bpm-layout-menu"_spr);
+        auto generator = CCMenuItemSpriteExtra::create(ButtonSprite::create("BPM Layout", .48f), this,
+                                                       menu_selector(WinterBeatEditor::openLayout));
+        generator->setScale(.82f);
+        layout->addChild(generator);
+        venadix::editor_menu::add(this, layout);
         return true;
     }
     void showUI(bool show) {
         EditorUI::showUI(show);
+        if (auto n = getChildByID("bpm-layout-menu"_spr))
+            n->setVisible(show);
         if (auto n = getChildByID("studio-menu"_spr))
             n->setVisible(show);
         if (auto n = getChildByID("beat-menu"_spr))
             n->setVisible(show);
+    }
+    void openLayout(CCObject*) {
+        if (m_editorLayer && m_editorLayer->m_levelSettings && !m_isPaused &&
+            m_editorLayer->m_playbackMode == PlaybackMode::Not && !m_isPlayingMusic)
+            winterbeat::BPMPopup::open(m_editorLayer);
+        else Notification::create("Stop editor playback first.",NotificationIcon::Info)->show();
     }
     void openStudio(CCObject*) {
         auto ed = m_editorLayer;
