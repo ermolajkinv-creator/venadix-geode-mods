@@ -1,13 +1,13 @@
 Package: dev.winter.home
-Version: 1.1.0
+Version: 1.2.0
 Architecture: iphoneos-arm64
 Maintainer: WinterRepo
 Depends: firmware (>= 16.0), firmware (<< 17.0), preferenceloader, mobilesubstrate | ellekit
-Filename: debs/dev.winter.home_1.1.0_iphoneos-arm64.deb
-Size: 726720
-MD5sum: ac8ed8bd4ef45a11f6d28f4ad0410523
-SHA1: 5087efdb1d35d5d7f7f60f7705b3a1db6d549de3
-SHA256: 2c19a4c2e3527f059a5d18fb1c413286d657a799d87506de10dc2b6102dfc021
+Filename: debs/dev.winter.home_1.2.0_iphoneos-arm64.deb
+Size: 727740
+MD5sum: 0c25c5a77163fe2516f77b42e59d6c3c
+SHA1: a8d617561c7889d40da1a2b7f6b37e527d4bb8df
+SHA256: f04964a9e355d2e8a6d68bb9514726fbd33cbcc8330c02d5fe44604ea56745e7
 Section: Tweaks
 Description: Home and lock screen, folders, badges, dock gestures, notification cards, Control Center and profiles.
 Tag: role::enduser

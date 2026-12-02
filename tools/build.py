@@ -19,7 +19,7 @@ from settings import plist, write_settings
 ROOT=Path(__file__).resolve().parents[1]
 BUILD=Path(os.environ.get("WINTER_BUILD",ROOT/"build")).resolve()
 OUTPUT=ROOT/"repo"
-VERSION="1.1.0"
+VERSION="1.2.0"
 THEME_VERSION="1.0.0"
 ARCH="iphoneos-arm64"
 
@@ -108,7 +108,7 @@ def main():
     plist(inject/"WinterHome.plist",dict(Filter=dict(Bundles=["com.apple.springboard"])))
     plist(bundle/"Info.plist",dict(CFBundleName="WinterHomePrefs",CFBundleDisplayName="Winter Home",
           CFBundleIdentifier="dev.winter.home.prefs",CFBundleExecutable="WinterHomePrefs",
-          CFBundlePackageType="BNDL",CFBundleVersion="2",CFBundleShortVersionString=VERSION,
+          CFBundlePackageType="BNDL",CFBundleVersion="3",CFBundleShortVersionString=VERSION,
           NSPrincipalClass="WinterHomePrefs"))
     plist(lib/"PreferenceLoader/Preferences/WinterHome.plist",dict(entry=dict(
           cell="PSLinkCell",bundle="WinterHomePrefs",detail="WinterHomePrefs",label="Winter Home",

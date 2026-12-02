@@ -97,7 +97,7 @@ def main():
                         pages[page]=plistlib.loads(contents(b+page+".plist"))["items"]
                 settings={c["key"]:c for items in pages.values() for c in items if "key" in c}
                 search=plistlib.loads(contents(b+"Search.plist"))
-                check(len(pages)==11 and len(settings)==len(search)==54,"settings and search")
+                check(len(pages)==11 and len(settings)==len(search)==58,"settings and search")
                 for e in search:
                     cell=next(c for c in pages[e["page"]] if c.get("id")==e["key"])
                     check((cell["key"],cell["label"],cell["default"])==(e["key"],e["label"],e["default"]),"search target")
@@ -107,7 +107,7 @@ def main():
                     check(len(preset["settings"])==16 and "dockGesture" not in preset["settings"],"visual preset scope")
                     for key,v in preset["settings"].items():
                         if "validValues" in settings[key]: check(v in settings[key]["validValues"],key)
-                check(fields["Version"]=="1.1.0","upgrade version")
+                check(fields["Version"]=="1.2.0","upgrade version")
                 payload=contents(t+".dylib")
                 for key in settings: check(key.encode()+b"\0" in payload, "no native implementation for "+key)
                 gallery=plistlib.loads(contents(b+"Wallpapers.plist"))
@@ -122,6 +122,6 @@ def main():
                     img=Image.open(io.BytesIO(contents(name)))
                     check(img.size==(180,180) and name.endswith("-large.png"),name)
                     img.verify()
-    print("Verified 5 packages, 4 × 32 icons, 8 wallpapers, 54 controls in 11 sections, 6 presets and both signed Mach-O slices.")
+    print("Verified 5 packages, 4 × 32 icons, 8 wallpapers, 58 controls in 11 sections, 6 presets and both signed Mach-O slices.")
 
 if __name__=="__main__": main()
