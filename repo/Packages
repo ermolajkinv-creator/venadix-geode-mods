@@ -1,0 +1,76 @@
+Package: dev.winter.home
+Version: 1.0.0
+Architecture: iphoneos-arm64
+Maintainer: WinterRepo
+Depends: firmware (>= 16.0), firmware (<< 17.0), preferenceloader, mobilesubstrate | ellekit
+Filename: debs/dev.winter.home_1.0.0_iphoneos-arm64.deb
+Size: 694812
+MD5sum: a53f89700bf720416b9f9db032c66c8f
+SHA1: b76eff7944343cba63518ced1a775cd78538cc1a
+SHA256: 2d1bfe974eb138916995b25e62a4d6ca981c97bf31ac2a937e5f423c1d200d77
+Section: Tweaks
+Description: Winter dock, icon labels, page indicators, six presets and a wallpaper gallery. Settings in Russian.
+Tag: role::enduser
+Author: WinterRepo
+Name: Winter Home
+
+Package: dev.winter.icons.amethyst
+Version: 1.0.0
+Architecture: iphoneos-arm64
+Maintainer: WinterRepo
+Depends: firmware (>= 16.0), com.spark.snowboard
+Filename: debs/dev.winter.icons.amethyst_1.0.0_iphoneos-arm64.deb
+Size: 508524
+MD5sum: f84a6ea466c9737426c9413c87cf3512
+SHA1: b20ac76244b710c69aced52f90bba7fef351f363
+SHA256: 2bac9cfeb2fcd0da9924b0c1ed97b3e89c821fdf46cfeea9024d3552a033ed3e
+Section: Themes (SpringBoard)
+Description: 32 original Amethyst icon designs for SnowBoard.
+Author: WinterRepo
+Name: Winter Amethyst Icons
+
+Package: dev.winter.icons.aurora
+Version: 1.0.0
+Architecture: iphoneos-arm64
+Maintainer: WinterRepo
+Depends: firmware (>= 16.0), com.spark.snowboard
+Filename: debs/dev.winter.icons.aurora_1.0.0_iphoneos-arm64.deb
+Size: 462448
+MD5sum: 7fa72bebfe9281d41a02a7750daf5a5d
+SHA1: d316949348b45559896404b82794640ac4271b4d
+SHA256: c9f208389f4a53cbc692fd1d8ca9c07bf124094c1e13ba907900c5847b395f9a
+Section: Themes (SpringBoard)
+Description: 32 original Aurora icon designs for SnowBoard.
+Author: WinterRepo
+Name: Winter Aurora Icons
+
+Package: dev.winter.icons.glacier
+Version: 1.0.0
+Architecture: iphoneos-arm64
+Maintainer: WinterRepo
+Depends: firmware (>= 16.0), com.spark.snowboard
+Filename: debs/dev.winter.icons.glacier_1.0.0_iphoneos-arm64.deb
+Size: 516696
+MD5sum: 6a4fe2d6dd1105f4902f144ccf27f529
+SHA1: 4c213c24fcb55483f2c6ae21443fbf443691a431
+SHA256: 4cd138433398cc35b9fac883462bfae1a6489b025cc39dc476d901df7d89de37
+Section: Themes (SpringBoard)
+Description: 32 original Glacier icon designs for SnowBoard.
+Author: WinterRepo
+Name: Winter Glacier Icons
+
+Package: dev.winter.icons.graphite
+Version: 1.0.0
+Architecture: iphoneos-arm64
+Maintainer: WinterRepo
+Depends: firmware (>= 16.0), com.spark.snowboard
+Filename: debs/dev.winter.icons.graphite_1.0.0_iphoneos-arm64.deb
+Size: 478020
+MD5sum: 65d8cbb4065b25dd47fdb7b1de5b7b8e
+SHA1: aee3e339757aa4ec1291333f899c1d2ab658a3ed
+SHA256: 181f30c40f6525b7785e74603765bae368b7895dcdded966fd96cf835c79ff51
+Section: Themes (SpringBoard)
+Description: 32 original Graphite icon designs for SnowBoard.
+Author: WinterRepo
+Name: Winter Graphite Icons
+

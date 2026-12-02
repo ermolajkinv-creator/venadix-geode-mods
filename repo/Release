@@ -1,0 +1,13 @@
+Origin: WinterRepo
+Label: WinterRepo
+Suite: stable
+Codename: winter
+Version: 1.0
+Architectures: iphoneos-arm64
+Components: main
+Description: Winter Home and Winter themes for Sileo.
+Date: Wed, 02 Dec 2026 08:44:53 GMT
+SHA256:
+ 8f0b203d0cfcce99bac641750bbe0675229b788bd84d48ab8acba9578fc4cc66             2714 Packages
+ 86d96a8372fb2eb5a14b9dd117cb5cf5b8d74fb935c44139d44aca3e0526acc2             1130 Packages.bz2
+ 2901458fbccbc6c118c444a34e2f56c986bf355ceb98a8df1355435feb980622              992 Packages.gz
