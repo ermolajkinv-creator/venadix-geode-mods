@@ -28,6 +28,7 @@ final class Browser {
     static final class Tab {
         final String contextId;
         String url, title;
+        ChatSession chat;
         GeckoSession session;
         boolean back, forward, failed, loading;
         int progress;
@@ -38,7 +39,7 @@ final class Browser {
             this.title = title;
         }
         boolean isPrivate() { return contextId != null; }
-        String label() { return !title.isEmpty() ? title : url.isEmpty() ? "Новая вкладка" : Address.host(url); }
+        String label() { if (chat != null) return "ИИ"; return !title.isEmpty() ? title : url.isEmpty() ? "Новая вкладка" : Address.host(url); }
     }
 
     static final class Visit {
@@ -68,7 +69,11 @@ final class Browser {
                 JSONObject t = tabs.optJSONObject(i);
                 if (t == null) continue;
                 String url = t.optString("url");
-                if (url.isEmpty() || Address.web(url)) normal.add(new Tab(null, url, t.optString("title")));
+                if (t.optBoolean("chat")) {
+                    Tab tab = new Tab(null,"","");
+                    tab.chat = new ChatSession();
+                    normal.add(tab);
+                } else if (url.isEmpty() || Address.web(url)) normal.add(new Tab(null, url, t.optString("title")));
             }
             JSONArray visits = data.optJSONArray("history");
             if (visits != null) for (int i = 0; i < Math.min(visits.length(), HISTORY_LIMIT); i++) {
@@ -84,7 +89,7 @@ final class Browser {
     private void saveOrdinary() {
         try {
             JSONArray tabs = new JSONArray(), visits = new JSONArray();
-            for (Tab t : normal) tabs.put(new JSONObject().put("url",t.url).put("title",t.title));
+            for (Tab t : normal) tabs.put(new JSONObject().put("url",t.url).put("title",t.title).put("chat",t.chat!=null));
             for (Visit v : history) visits.put(new JSONObject().put("url",v.url).put("title",v.title));
             JSONObject data = new JSONObject().put("tabs",tabs).put("history",visits)
                     .put("selected", Math.max(0,normal.indexOf(normalReturn)));
@@ -149,7 +154,34 @@ final class Browser {
         tabs().add(tab);
         select(tab);
     }
+    private Tab normalPage, privatePage;
+
+    void openChat() {
+        if (current.chat != null) return;
+        if (isPrivate()) privatePage = current; else normalPage = current;
+        for (Tab tab : tabs()) {
+            if (tab.chat != null) { select(tab); return; }
+        }
+        Tab tab = new Tab(privateContext,"","");
+        tab.chat = new ChatSession();
+        tabs().add(tab);
+        select(tab);
+    }
+
+    void returnToPages() {
+        if (current.chat == null) return;
+        Tab previous = isPrivate() ? privatePage : normalPage;
+        if (previous != null && tabs().contains(previous)) { select(previous); return; }
+        for (Tab tab : tabs()) {
+            if (tab.chat == null) { select(tab); return; }
+        }
+        newTab();
+    }
+
     private void closeSession(Tab t) {
+        if (t == normalPage) normalPage = null;
+        if (t == privatePage) privatePage = null;
+        if (t.chat != null) t.chat.clear();
         GeckoSession s = t.session;
         t.session = null;
         if (s != null && s.isOpen()) {
@@ -176,6 +208,7 @@ final class Browser {
 
     void navigate(String url) {
         if (!Address.web(url)) return;
+        if (current.chat != null) newTab();
         Tab t = current;
         t.failed = false; t.loading = true; t.progress = 0;
         if (t.session == null) {

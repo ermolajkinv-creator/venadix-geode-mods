@@ -39,7 +39,9 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
     private static final int ICE=0xFFB1E4F8, IRIS=0xFFD4C8FD;
     private Browser browser;
     private LinearLayout shell, mast, modeBar, addressRow, rail;
-    private TextView ordinary, incognito, counter, brand;
+    private TextView ordinary, incognito, ai, counter, brand;
+    private ChatPanel chatPanel;
+    private ChatSession shownChat;
     private EditText address;
     private FrameLayout stage;
     private GeckoView web;
@@ -94,7 +96,8 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
         out.clear();
     }
     @Override public void onBackPressed() {
-        if (address.hasFocus()) { finishInput(); refresh(); }
+        if (browser.current.chat != null) { hideInput(); browser.returnToPages(); }
+        else if (address.hasFocus()) { finishInput(); refresh(); }
         else if (browser.current.back && browser.current.session != null) browser.current.session.goBack();
         else if (browser.tabs().size()>1) browser.close(browser.current);
         else if (browser.isPrivate()) switchMode(false);
@@ -153,6 +156,8 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
         modeBar=row();pad(modeBar,3,3);
         LinearLayout.LayoutParams m=new LinearLayout.LayoutParams(-1,dp(46));m.setMargins(dp(12),0,dp(12),dp(8));
         shell.addView(modeBar,m);ordinary=segment("Обычный",false);incognito=segment("Инкогнито",true);
+        ai=text("ИИ",14);ai.setGravity(Gravity.CENTER);ai.setTypeface(Typeface.create("sans-serif-medium",0));
+        clickable(ai,"ИИ",this::openChat);modeBar.addView(ai,fill());
         addressRow=row();pad(addressRow,4,0);
         LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,dp(47));ap.setMargins(dp(12),0,dp(12),dp(6));
         shell.addView(addressRow,ap);
@@ -203,12 +208,38 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
         if(url==null){focusAddress();return;}
         finishInput();browser.navigate(url);
     }
+    private void hideInput(){
+        ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(shell.getWindowToken(),0);
+        shell.requestFocus();
+    }
+    private void openChat(){
+        if (!WinterIntegration.embeddedChat(this)) {
+            showDialog(new AlertDialog.Builder(this).setTitle("Включить чат на устройстве?")
+                .setMessage("Сообщения обрабатывает встроенная модель Qwen2.5.")
+                .setPositiveButton("Включить",(d,w)->{WinterIntegration.setEmbeddedChat(this,true);openChat();})
+                .setNegativeButton("Отмена",null).create());
+            return;
+        }
+        if(browser.current.chat==null){hideInput();browser.openChat();}
+    }
+    private void updateChatSetting(){
+        if(!WinterIntegration.embeddedChat(this)){
+            for(Browser.Tab tab:new ArrayList<>(browser.normal))if(tab.chat!=null)tab.chat.clear();
+            for(Browser.Tab tab:new ArrayList<>(browser.hidden))if(tab.chat!=null)tab.chat.clear();
+            browser.returnToPages();
+        }
+        refresh();
+    }
     private void switchMode(boolean wantPrivate) {
-        if(wantPrivate==browser.isPrivate())return;
+        if(wantPrivate==browser.isPrivate()){
+            if(browser.current.chat!=null){hideInput();browser.returnToPages();}
+            return;
+        }
         ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(shell.getWindowToken(),0);
         finishInput();
         if(wantPrivate) privacyWindow(true);
         browser.mode(wantPrivate);
+        browser.returnToPages();
         if(!wantPrivate) {
             // Keep the old compositor frame out of system previews until the ordinary UI has drawn.
             shell.postOnAnimation(()->shell.postOnAnimation(()->{if(!browser.isPrivate())privacyWindow(false);}));
@@ -219,7 +250,13 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
         if(Build.VERSION.SDK_INT>=33)setRecentsScreenshotEnabled(!privateMode);
     }
+    private void detachChat(){
+        if(chatPanel!=null){
+            chatPanel.disconnect();stage.removeView(chatPanel);chatPanel=null;shownChat=null;
+        }
+    }
     @Override public void detachPage() {
+        detachChat();
         web.coverUntilFirstPaint(bg());
         if(web.getSession()!=null)web.releaseSession();
         web.setVisibility(View.INVISIBLE);
@@ -234,11 +271,7 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
                 |(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));
         brand.setTextColor(fg());counter.setTextColor(fg());counter.setBackground(shape(panel(),14));
         modeBar.setBackground(shape(panel(),18));
-        for (TextView t : new TextView[]{ordinary,incognito}) {
-            boolean chosen=(t==incognito)==p;
-            t.setSelected(chosen);t.setTextColor(chosen?BLACK:muted());
-            t.setBackground(shape(chosen?accent():0,15));
-        }
+        for (TextView tab : new TextView[]{ordinary,incognito,ai}) tab.setBackground(null);
         addressRow.setBackground(shape(darkChrome()?0xFF242E42:0xFFFFFFFF,17));
         address.setTextColor(fg());address.setHintTextColor(muted());progress.setProgressTintList(ColorStateList.valueOf(darkChrome()?IRIS:0xFF216D8A));
         mast.invalidate();rail.invalidate();
@@ -259,6 +292,32 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
             else shell.postOnAnimation(()->shell.postOnAnimation(()->{if(!browser.isPrivate())privacyWindow(false);}));
         }
         Browser.Tab tab=browser.current;
+        boolean chat = tab.chat != null;
+        if(chat && !WinterIntegration.embeddedChat(this)){browser.returnToPages();return;}
+        TextView active = chat ? ai : p ? incognito : ordinary;
+        for (TextView t : new TextView[]{ordinary,incognito,ai}) {
+            if (t.getBackground()==null || t.isSelected()!=(t==active) || t.getCurrentTextColor()!=(t==active?BLACK:muted())) {
+                t.setSelected(t==active);t.setTextColor(t==active?BLACK:muted());
+                t.setBackground(shape(t==active?accent():0,15));
+            }
+        }
+        addressRow.setVisibility(chat?View.GONE:View.VISIBLE);
+        rail.setVisibility(chat?View.GONE:View.VISIBLE);
+        counter.setText(Integer.toString(browser.tabs().size()));
+        counter.setContentDescription("Вкладки: "+browser.tabs().size());
+        if(chat){
+            if (landingLayer!=null){stage.removeView(landingLayer);landingLayer=null;homeTab=null;}
+            progress.setVisibility(View.GONE);
+            web.setVisibility(View.GONE);
+            if(shownChat!=tab.chat){
+                detachChat();
+                chatPanel=new ChatPanel(this,tab.chat,darkChrome(),p);
+                stage.addView(chatPanel,new FrameLayout.LayoutParams(-1,-1));
+                shownChat=tab.chat;
+            }
+            return;
+        }
+        detachChat();
         boolean page=tab.session!=null && !tab.failed;
         if(web.getSession()!=tab.session) {
             if(web.getSession()!=null)web.releaseSession();
@@ -267,8 +326,6 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
         if(tab.session!=null && tab.session.isOpen() && web.getVisibility()!=View.VISIBLE && foreground && page)tab.session.setActive(true);
         web.setVisibility(page?View.VISIBLE:View.GONE);
         if(!address.hasFocus() && !address.getText().toString().equals(tab.url))address.setText(tab.url);
-        counter.setText(Integer.toString(browser.tabs().size()));
-        counter.setContentDescription("Вкладки: "+browser.tabs().size());
         back.setEnabled(tab.back);forward.setEnabled(tab.forward);reload.setEnabled(!tab.url.isEmpty());
         back.setAlpha(tab.back?1f:.3f);forward.setAlpha(tab.forward?1f:.3f);reload.setAlpha(tab.url.isEmpty()?.3f:1f);
         reload.icon=tab.loading?"stop":"reload";reload.invalidate();reload.setContentDescription(tab.loading?"Остановить":"Обновить");
@@ -341,14 +398,14 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
         AlertDialog d=new AlertDialog.Builder(this).setItems(items,(dialog,i)->{
             if(i==0)tabsDialog();
             else if(i==3) WinterIntegration.menu(this,browser.isPrivate() ? "" : browser.current.title,
-                    () -> { homeTab=null; paint(); refresh(); });
+                    () -> { homeTab=null; detachChat(); paint(); refresh(); },this::updateChatSetting);
             else if(i==2)about();
             else if(browser.isPrivate())switchMode(false);
             else history();
         }).create();showDialog(d);
     }
     private void about() {
-        AlertDialog d=new AlertDialog.Builder(this).setTitle("Winter Browser 1.1")
+        AlertDialog d=new AlertDialog.Builder(this).setTitle("Winter Browser 1.3")
                 .setMessage("Движок Mozilla GeckoView 161.0 предоставлен по лицензии MPL 2.0.")
                 .setNegativeButton("Готово",null)
                 .setPositiveButton("Исходники Gecko",(dialog,w)->{

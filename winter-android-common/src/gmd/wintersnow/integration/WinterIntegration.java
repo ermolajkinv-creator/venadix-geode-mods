@@ -55,10 +55,26 @@ public final class WinterIntegration {
         return shape;
     }
     public static void menu(Activity a, String draft, Runnable repaint) {
+        menu(a,draft,repaint,null);
+    }
+    public static boolean embeddedChat(Context c) {
+        return prefs(c).getBoolean("embeddedChat",!prefs(c).contains("engine") || prefs(c).getInt("engine",0)!=0);
+    }
+    public static void setEmbeddedChat(Context c,boolean value) { prefs(c).edit().putBoolean("embeddedChat",value).apply(); }
+    public static void menu(Activity a,String draft,Runnable repaint,Runnable updateChat) {
         int engine = prefs(a).getInt("engine",0);
         String[] items = engine == 0 ? new String[]{"Тема · " + MODES[mode(a)], "Стиль · " + style(a), "ИИ · " + ENGINES[0]}
                 : new String[]{"Тема · " + MODES[mode(a)], "Стиль · " + style(a), "ИИ · " + ENGINES[engine], "Открыть чат LocalMind"};
+        int chatRow = items.length;
+        if (updateChat != null) {
+            items = java.util.Arrays.copyOf(items,chatRow+1);
+            items[2] = "Внешний LocalMind · " + ENGINES[engine];
+            items[chatRow] = "Встроенный чат · " + (embeddedChat(a) ? "включён" : "выключен");
+        }
         dialog(a).setTitle("Оформление и ИИ").setItems(items,(d,i)->{
+            if (updateChat != null && i==chatRow) {
+                setEmbeddedChat(a,!embeddedChat(a)); updateChat.run(); return;
+            }
             if (i==3) { compose(a,engine,draft); return; }
             String[] options = i==0 ? MODES : i==1 ? STYLES : ENGINES;
             int checked = i==0 ? mode(a) : i==1 ? java.util.Arrays.asList(STYLES).indexOf(style(a)) : engine;
@@ -68,7 +84,7 @@ public final class WinterIntegration {
                     else if (i==1) prefs(a).edit().putString("style",STYLES[index]).apply();
                     else prefs(a).edit().putInt("engine",index).apply();
                     choice.dismiss();
-                    if (i<2) repaint.run(); else menu(a,draft,repaint);
+                    if (i<2) repaint.run(); else menu(a,draft,repaint,updateChat);
                 }).setNegativeButton("Отмена",null).show();
         }).setNegativeButton("Готово",null).show();
     }

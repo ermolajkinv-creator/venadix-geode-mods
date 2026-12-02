@@ -1,0 +1,83 @@
+package gmd.wintersnow.browser;
+
+import android.content.Context;
+import android.os.SystemClock;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.widget.EditText;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import java.util.ArrayList;
+import java.util.concurrent.atomic.AtomicReference;
+import static org.junit.Assert.*;
+
+@RunWith(AndroidJUnit4.class)
+public class EmbeddedChatTest {
+    private static View find(View view,String label){
+        if(label.contentEquals(view.getContentDescription()==null?"":view.getContentDescription())) return view;
+        if(view instanceof ViewGroup){
+            ViewGroup group=(ViewGroup)view;
+            for(int i=0;i<group.getChildCount();i++){
+                View found=find(group.getChildAt(i),label);
+                if(found!=null)return found;
+            }
+        }
+        return null;
+    }
+    private static View control(BrowserActivity a,String label){
+        View view=find(a.getWindow().getDecorView(),label);assertNotNull(label,view);return view;
+    }
+    private static void tap(BrowserActivity a,String label){assertTrue(control(a,label).performClick());}
+    private static Browser browser(BrowserActivity a){return ((WinterApp)a.getApplication()).browser();}
+
+    @Test public void actualOfflineAnswerAndPrivateSessionLifetime() throws Exception {
+        Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        try(ActivityScenario<BrowserActivity> scenario=ActivityScenario.launch(BrowserActivity.class)){
+            AtomicReference<ChatSession> normal=new AtomicReference<>(),secret=new AtomicReference<>();
+            scenario.onActivity(a->{
+                tap(a,"ИИ");normal.set(browser(a).current.chat);
+                ((EditText)control(a,"Сообщение")).setText("What is 2 + 2? Reply with only one digit.");
+                tap(a,"Отправить");
+                assertTrue(normal.get().busy());
+            });
+            scenario.recreate();
+            long until=SystemClock.elapsedRealtime()+180000;
+            AtomicReference<Boolean> waiting=new AtomicReference<>(true);
+            do{
+                scenario.onActivity(a->waiting.set(normal.get().busy()));
+                if(waiting.get()) Thread.sleep(150);
+            }while(waiting.get() && SystemClock.elapsedRealtime()<until);
+            try {
+                scenario.onActivity(a->{
+                    assertSame(normal.get(),browser(a).current.chat);
+                    assertFalse("Inference timeout",normal.get().busy());
+                    ChatSession.Turn answer=normal.get().turns.get(0);
+                    assertTrue(normal.get().status,answer.complete);
+                    assertTrue("Unexpected model answer: "+answer.answer,answer.answer.contains("4"));
+                    tap(a,"Инкогнито");tap(a,"ИИ");secret.set(browser(a).current.chat);
+                    assertNotSame(normal.get(),secret.get());
+                    assertTrue(secret.get().turns.isEmpty());
+                    assertNotEquals(0,a.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE);
+                    ((EditText)control(a,"Сообщение")).setText("private-chat-marker");
+                    tap(a,"Отправить");tap(a,"Обычный");
+                    assertFalse(secret.get().busy());assertTrue(secret.get().turns.isEmpty());
+                    tap(a,"ИИ");assertSame(normal.get(),browser(a).current.chat);
+                    tap(a,"Инкогнито");tap(a,"ИИ");assertTrue(browser(a).current.chat.turns.isEmpty());
+                    tap(a,"Обычный");
+                    String prefs=context.getSharedPreferences("ordinary-browser",0).getString("state","");
+                    assertFalse(prefs.contains("private-chat-marker"));assertFalse(prefs.contains("one digit"));
+                });
+            } finally {
+                scenario.onActivity(a->{
+                    Browser b=browser(a);
+                    if(b.isPrivate()) b.mode(false);
+                    for(Browser.Tab tab:new ArrayList<>(b.normal))if(tab.chat!=null)b.close(tab);
+                });
+            }
+        }
+    }
+}
