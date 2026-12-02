@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:komet/main.dart' as app show api;
 import 'package:komet/frontend/screens/auth/code_confirmation_screen.dart';
 import 'package:komet/frontend/screens/auth/session_stale_recovery.dart';
 import 'package:komet/l10n/app_localizations.dart';
@@ -60,6 +61,7 @@ void main() {
     state.recoverStaleSession();
     expect(state.recovering, isFalse);
     await tester.pumpWidget(const SizedBox.shrink());
+    await app.api.dispose();
     await tester.pump(const Duration(seconds: 1));
   });
 
