@@ -19,7 +19,8 @@ from settings import plist, write_settings
 ROOT=Path(__file__).resolve().parents[1]
 BUILD=Path(os.environ.get("WINTER_BUILD",ROOT/"build")).resolve()
 OUTPUT=ROOT/"repo"
-VERSION="1.0.0"
+VERSION="1.1.0"
+THEME_VERSION="1.0.0"
 ARCH="iphoneos-arm64"
 
 
@@ -42,18 +43,22 @@ def native(bundle, inject):
                           ("WinterHomePrefs","Preferences.m",bundle/"WinterHomePrefs")]:
         parts=[]
         for arch in ("arm64","arm64e"):
-            obj=BUILD/(name+"."+arch+".o")
+            sources=[src,"QuickTools.m","LockInfo.m"] if src=="Appearance.m" else [src]
             part=BUILD/(name+"."+arch)
             flags=["-target",arch+"-apple-ios16.0","-isysroot",sdk]
-            run(headers,*flags,"-fobjc-arc","-fblocks","-Os","-Wall","-Wextra","-Werror",
-                "-Wno-unused-parameter","-c",ROOT/"native"/src,"-o",obj)
+            objects=[]
+            for unit in sources:
+                obj=BUILD/(Path(unit).stem+"."+arch+".o")
+                run(headers,*flags,"-fobjc-arc","-fblocks","-Os","-Wall","-Wextra","-Werror",
+                    "-Wno-unused-parameter","-c",ROOT/"native"/unit,"-o",obj)
+                objects.append(obj)
             args=["-framework","UIKit","-framework","Foundation","-framework","QuartzCore","-framework","CoreGraphics"]
             if src=="Appearance.m":
                 args+=["-dynamiclib","-Wl,-install_name,@rpath/WinterHome.dylib",substrate,
                        "-Wl,-rpath,/var/jb/Library/Frameworks","-Wl,-rpath,@loader_path/.jbroot/Library/Frameworks"]
             else:
                 args+=["-bundle","-F"+str(Path(sdk)/"System/Library/PrivateFrameworks"),"-framework","Preferences"]
-            run(linker,*flags,obj,*args,"-o",part)
+            run(linker,*flags,*objects,*args,"-o",part)
             parts.append(part)
         run(lipo,"-create",*parts,"-output",dest)
         run(ldid,"-S",dest)
@@ -70,10 +75,10 @@ def mark(path):
     im.resize((120,120),Image.Resampling.LANCZOS).save(path)
 
 
-def pack(stage,identifier,title,section,depends,description):
+def pack(stage,identifier,title,section,depends,description,version=VERSION):
     control=stage/"DEBIAN/control"
     control.parent.mkdir(exist_ok=True)
-    metadata={"Package":identifier,"Name":title,"Version":VERSION,"Architecture":ARCH,
+    metadata={"Package":identifier,"Name":title,"Version":version,"Architecture":ARCH,
               "Maintainer":"WinterRepo","Author":"WinterRepo","Section":section,"Depends":depends,
               "Description":description}
     if identifier=="dev.winter.home":
@@ -82,7 +87,7 @@ def pack(stage,identifier,title,section,depends,description):
     for path in [stage,*stage.rglob("*")]:
         if path.is_dir(): path.chmod(0o755)
         elif path.name not in {"WinterHome.dylib","WinterHomePrefs"}: path.chmod(0o644)
-    name=identifier+"_"+VERSION+"_"+ARCH+".deb"
+    name=identifier+"_"+version+"_"+ARCH+".deb"
     run("dpkg-deb","--root-owner-group","-Zxz","-z6","--build",stage,OUTPUT/"debs"/name)
 
 
@@ -103,7 +108,7 @@ def main():
     plist(inject/"WinterHome.plist",dict(Filter=dict(Bundles=["com.apple.springboard"])))
     plist(bundle/"Info.plist",dict(CFBundleName="WinterHomePrefs",CFBundleDisplayName="Winter Home",
           CFBundleIdentifier="dev.winter.home.prefs",CFBundleExecutable="WinterHomePrefs",
-          CFBundlePackageType="BNDL",CFBundleVersion="1",CFBundleShortVersionString=VERSION,
+          CFBundlePackageType="BNDL",CFBundleVersion="2",CFBundleShortVersionString=VERSION,
           NSPrincipalClass="WinterHomePrefs"))
     plist(lib/"PreferenceLoader/Preferences/WinterHome.plist",dict(entry=dict(
           cell="PSLinkCell",bundle="WinterHomePrefs",detail="WinterHomePrefs",label="Winter Home",
@@ -113,7 +118,7 @@ def main():
     wallpapers(bundle)
     pack(stage,"dev.winter.home","Winter Home","Tweaks",
          "firmware (>= 16.0), firmware (<< 17.0), preferenceloader, mobilesubstrate | ellekit",
-         "Winter dock, icon labels, page indicators, six presets and a wallpaper gallery. Settings in Russian.")
+         "Home and lock screen, folders, badges, dock gestures, notification cards, Control Center and profiles.")
     theme_output=stages/"art"
     icons(theme_output)
     for name in PALETTES:
@@ -121,11 +126,14 @@ def main():
         where=theme/"var/jb/Library/Themes"
         where.mkdir(parents=True)
         shutil.move(theme_output/f"Winter {name}.theme",where)
+        # Versioned icon packages are immutable. Reuse earlier builds when updating only the tweak.
+        if (OUTPUT/"debs"/f"dev.winter.icons.{name.lower()}_{THEME_VERSION}_{ARCH}.deb").is_file():
+            continue
         pack(theme,"dev.winter.icons."+name.lower(),"Winter "+name+" Icons","Themes (SpringBoard)",
-             "firmware (>= 16.0), com.spark.snowboard","32 original "+name+" icon designs for SnowBoard.")
+             "firmware (>= 16.0), com.spark.snowboard","32 original "+name+" icon designs for SnowBoard.", THEME_VERSION)
     packages=OUTPUT/"Packages"
     with packages.open("wb") as fd:
-        run("dpkg-scanpackages","--multiversion","debs","/dev/null",cwd=OUTPUT,stdout=fd)
+        run("dpkg-scanpackages","debs","/dev/null",cwd=OUTPUT,stdout=fd)
     index=packages.read_bytes()
     (OUTPUT/"Packages.gz").write_bytes(gzip.compress(index,mtime=0))
     (OUTPUT/"Packages.bz2").write_bytes(bz2.compress(index))

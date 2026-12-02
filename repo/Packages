@@ -1,15 +1,15 @@
 Package: dev.winter.home
-Version: 1.0.0
+Version: 1.1.0
 Architecture: iphoneos-arm64
 Maintainer: WinterRepo
 Depends: firmware (>= 16.0), firmware (<< 17.0), preferenceloader, mobilesubstrate | ellekit
-Filename: debs/dev.winter.home_1.0.0_iphoneos-arm64.deb
-Size: 694812
-MD5sum: a53f89700bf720416b9f9db032c66c8f
-SHA1: b76eff7944343cba63518ced1a775cd78538cc1a
-SHA256: 2d1bfe974eb138916995b25e62a4d6ca981c97bf31ac2a937e5f423c1d200d77
+Filename: debs/dev.winter.home_1.1.0_iphoneos-arm64.deb
+Size: 726720
+MD5sum: ac8ed8bd4ef45a11f6d28f4ad0410523
+SHA1: 5087efdb1d35d5d7f7f60f7705b3a1db6d549de3
+SHA256: 2c19a4c2e3527f059a5d18fb1c413286d657a799d87506de10dc2b6102dfc021
 Section: Tweaks
-Description: Winter dock, icon labels, page indicators, six presets and a wallpaper gallery. Settings in Russian.
+Description: Home and lock screen, folders, badges, dock gestures, notification cards, Control Center and profiles.
 Tag: role::enduser
 Author: WinterRepo
 Name: Winter Home
