@@ -1,3 +1,4 @@
+import 'package:komet/core/config/winter_build.dart';
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -57,7 +58,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
   }
 
   Future<void> _maybeCheckUpdate() async {
-    if (DebugTest.enabled) return;
+    if (isWinterMax || DebugTest.enabled) return;
     final update = await UpdateChecker.check();
     if (update == null || !mounted) return;
     await showUpdateDialog(context, update);

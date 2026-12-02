@@ -1,5 +1,4 @@
-import 'winter/entry.dart' show WinterChatApp;
-import 'winter/demo_store.dart';
+import 'package:komet/core/config/winter_build.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -182,12 +181,6 @@ void _installLogCapture() {
 }
 
 Future<void> main(List<String> args) async {
-  WidgetsFlutterBinding.ensureInitialized();
-  final store = await DemoStore.load();
-  runApp(WinterChatApp(store: store, onOpenKomet: () => _startOnline(args)));
-}
-
-Future<void> _startOnline(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   await initKolibri();
   DebugTest.parse(args);
@@ -1004,7 +997,7 @@ class KometAppState extends State<KometApp>
               lightBase = lightDynamic;
               darkBase = darkDynamic;
             } else {
-              final s = _schemesForSeed(_fallbackSeed);
+              final s = _schemesForSeed(isWinterMax ? const Color(0xFF5072AD) : _fallbackSeed);
               lightBase = lightDynamic ?? s.light;
               darkBase = darkDynamic ?? s.dark;
             }
@@ -1015,7 +1008,7 @@ class KometAppState extends State<KometApp>
             _rebuildThemesIfNeeded(lightScheme, darkScheme);
 
             return MaterialApp(
-              title: 'Komet',
+              title: isWinterMax ? 'Winter MAX' : 'Komet',
               debugShowCheckedModeBanner: false,
               locale: _locale,
               themeMode: _effectiveThemeMode,

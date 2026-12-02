@@ -1,0 +1,86 @@
+name: Winter MAX Android
+on:
+  push:
+    branches: [android/winter-max]
+    paths: ['lib/**', 'android/**', '.github/workflows/winter-max.yml', 'winter_android/**']
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  build:
+    name: Build ${{ matrix.arch }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: arm64-v8a, platform: android-arm64, rust: aarch64-linux-android}
+          - {arch: x86_64, platform: android-x64, rust: x86_64-linux-android}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Reserve space for Flutter, CMake and the Android NDK
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/system-images /usr/local/share/boost /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h .
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.3'
+          channel: stable
+          cache: true
+      - uses: ./.github/actions/setup-rust
+        with:
+          targets: ${{ matrix.rust }}
+      - run: flutter pub get
+      - name: Verify client UI and compile the complete client
+        env:
+          TARGET: ${{ matrix.platform }}
+          ABI: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          flutter analyze --no-pub --no-fatal-warnings --no-fatal-infos lib/main.dart lib/frontend/screens/auth/login_screen.dart lib/frontend/screens/profile/settings_tab.dart lib/frontend/screens/profile/komet_settings_screen.dart lib/frontend/widgets/adaptive_shell.dart lib/core/config/winter_build.dart lib/winter/chat_journal.dart
+          flutter build apk --release --flavor winter --target-platform "$TARGET" --split-per-abi --build-name=0.2.0 --build-number=2
+          apk="build/app/outputs/flutter-apk/app-${ABI}-winter-release.apk"
+          mkdir -p dist
+          cp "$apk" dist/client.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
+          "$aapt" dump badging "$apk" > dist/badging.txt
+          grep -F "package: name='gmd.wintersnow.wintermax'" dist/badging.txt
+          grep -F "android.permission.INTERNET" dist/badging.txt
+          grep -F "application-label:'Winter MAX'" dist/badging.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: winter-max-${{ matrix.arch }}
+          path: dist/client.apk
+          retention-days: 7
+  login:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: winter-max-x86_64
+          path: dist
+      - name: Enable the Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: default
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: python3 winter_android/check_login.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: winter-max-login
+          path: dist/login*.png

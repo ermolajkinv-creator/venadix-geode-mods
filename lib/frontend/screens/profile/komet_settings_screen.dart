@@ -1,3 +1,4 @@
+import 'package:komet/core/config/winter_build.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -18,7 +19,7 @@ class KometSettingsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: cs.surface,
       appBar: ConnectionTitleBar(
-        titleText: 'Komet',
+        titleText: isWinterMax ? 'Winter MAX' : 'Komet',
         backgroundColor: cs.surface,
       ),
       body: SafeArea(

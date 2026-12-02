@@ -1,3 +1,4 @@
+import 'package:komet/core/config/winter_build.dart';
 import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -762,7 +763,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  IconButton(
+                                  if (!isWinterMax) IconButton(
                                     onPressed: () =>
                                         _showSecurityOptions(context),
                                     icon: Icon(
@@ -787,7 +788,18 @@ class _LoginScreenState extends State<LoginScreen> {
                           Center(
                             child: Column(
                               children: [
-                                GestureDetector(
+                                if (isWinterMax)
+                                  Container(
+                                    width: 76,
+                                    height: 76,
+                                    decoration: BoxDecoration(
+                                      color: cs.primaryContainer,
+                                      borderRadius: BorderRadius.circular(26),
+                                    ),
+                                    child: Icon(Icons.ac_unit_rounded,
+                                        color: cs.onPrimaryContainer, size: 42),
+                                  )
+                                else GestureDetector(
                                   behavior: HitTestBehavior.opaque,
                                   onTap: _onLogoTap,
                                   child: Image.asset(
@@ -798,7 +810,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                                 const SizedBox(height: 16),
                                 Text(
-                                  l10n.loginTitle,
+                                  isWinterMax ? 'Winter MAX' : l10n.loginTitle,
                                   style: TextStyle(
                                     color: cs.onSurface,
                                     fontSize: 32,
@@ -807,7 +819,11 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                                 const SizedBox(height: 8),
                                 Text(
-                                  l10n.loginSubtitle,
+                                  isWinterMax
+                                      ? (Localizations.localeOf(context).languageCode == 'ru'
+                                          ? 'Войдите по номеру своего аккаунта MAX'
+                                          : 'Sign in with your MAX phone number')
+                                      : l10n.loginSubtitle,
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     color: cs.onSurfaceVariant,
@@ -929,7 +945,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 : const SizedBox.shrink(),
                           ),
                           const SizedBox(height: 16),
-                          TextButton(
+                          if (!isWinterMax) TextButton(
                             onPressed: () => _showOtherLoginMethods(context),
                             child: Text(
                               l10n.loginOtherSignInMethods,

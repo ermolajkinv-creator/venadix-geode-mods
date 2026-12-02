@@ -1,0 +1,34 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove"/>
+    <application
+        android:label="Winter MAX"
+        android:icon="@drawable/winter_icon"
+        android:allowBackup="false"
+        tools:replace="android:label,android:icon,android:allowBackup">
+        <activity android:name="ru.komet.app.MainActivity" android:label="Winter MAX"
+            android:icon="@drawable/winter_icon" tools:replace="android:label,android:icon"/>
+        <activity-alias android:name="ru.komet.app.MinimalIcon" android:label="Winter MAX"
+            android:targetActivity="ru.komet.app.MainActivity" tools:replace="android:label"/>
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false"/>
+        <meta-data android:name="firebase_analytics_collection_deactivated" android:value="true"/>
+        <service android:name="ru.komet.app.KometFcmService" tools:node="remove"/>
+        <provider
+            android:name="com.google.firebase.provider.FirebaseInitProvider"
+            android:authorities="${applicationId}.firebaseinitprovider"
+            tools:node="remove" />
+        <provider
+            android:name="io.flutter.plugins.firebase.messaging.FlutterFirebaseMessagingInitProvider"
+            android:authorities="${applicationId}.flutterfirebasemessaginginitprovider"
+            tools:node="remove" />
+        <service
+            android:name="com.google.firebase.messaging.FirebaseMessagingService"
+            tools:node="remove" />
+        <service
+            android:name="io.flutter.plugins.firebase.messaging.FlutterFirebaseMessagingService"
+            tools:node="remove" />
+        <receiver
+            android:name="io.flutter.plugins.firebase.messaging.FlutterFirebaseMessagingReceiver"
+            tools:node="remove" />
+    </application>
+</manifest>

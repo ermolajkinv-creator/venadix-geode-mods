@@ -59,6 +59,10 @@ android {
             isDefault = true
             applicationId = "ru.komet.app"
         }
+        create("winter") {
+            dimension = "distribution"
+            applicationId = "gmd.wintersnow.wintermax"
+        }
         create("oneme") {
             dimension = "distribution"
             applicationId = "ru.oneme.app"
@@ -90,6 +94,12 @@ android {
         jniLibs {
             useLegacyPackaging = true
         }
+    }
+}
+
+tasks.configureEach {
+    if (name.startsWith("processWinter") && name.endsWith("GoogleServices")) {
+        enabled = false
     }
 }
 
