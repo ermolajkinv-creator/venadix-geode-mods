@@ -1,7 +1,7 @@
 name: Release WinterMod catalogue
 on:
   push:
-    tags: ['v3.13.0']
+    tags: ['v3.13.1']
 permissions:
   contents: write
 jobs:
@@ -25,15 +25,16 @@ jobs:
         run: |
           out="$RUNNER_TEMP/catalog"
           mkdir "$out"
-          gh release download v3.12.1 -D "$out" -p 'hjfod.*' -p 'BetterEdit-*-source.zip'
+          gh release download v3.13.0 -D "$out" -p 'hjfod.*' -p 'BetterEdit-*-source.zip'
           cp packages/{venadix.installer.geode,Material-Winter.zip,Winter-Glow.zip} "$out"
           cp auto-decorator/docs/frutiger-aero.png "$out"
+          cp auto-decorator/previews/style-39.png "$out/black-blizzard.png"
           for file in venadix-installer/packages/*.bundle; do cp "$file" "$out/$(basename "$file" .bundle).geode"; done
           cat > "$RUNNER_TEMP/notes" <<'NOTES'
           Для Geometry Dash 2.2091 и Geode 6 на Android и Windows.
 
-          Winter GMD Export сохраняет свои и скачанные уровни в обычный файл .gmd. Открой карточку уровня и нажми GMD. Save as позволяет выбрать место, Quick save сохраняет в папку exports мода.
+          В Auto Decorator 1.33.0 открой Styles → Levels → Black Blizzard, выдели блоки и нажми Decor. Палитра и расположение угловых бликов взяты из Black Blizzard 2.
 
-          Установи venadix.gmd-export.geode отдельно или выбери Winter GMD Export в каталоге WinterMod.
+          Для обновления декоратора скачай editortools.auto-decorator.geode. Полный каталог доступен в venadix.installer.geode.
           NOTES
-          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.13.0 · GMD Export' --notes-file "$RUNNER_TEMP/notes"
+          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.13.1 · Black Blizzard' --notes-file "$RUNNER_TEMP/notes"

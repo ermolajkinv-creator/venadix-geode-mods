@@ -6,7 +6,7 @@
 #include <string_view>
 
 namespace styles {
-    enum class Style { Neon, Dark, Glacier, Magma, Stars, Synthwave, Copper, Classic, Inferno, Solar, Bloom, Prism, Mint, Lime, Depressed, Harbor, Canyon, Foundry, Dusk, Noir, ZodiacCobalt, ZodiacNeon, ZodiacRuins, ZodiacEmber, Winter, NightDesk, AuroraRibbon, AmberGlass, PolarGradient, AeroAquarium, AeroMeadow, AeroOrbit, AeroReef, AeroMetro, AeroCanopy, AeroTide, AeroCirrus, AeroPrism, AeroLagoon };
+    enum class Style { Neon, Dark, Glacier, Magma, Stars, Synthwave, Copper, Classic, Inferno, Solar, Bloom, Prism, Mint, Lime, Depressed, Harbor, Canyon, Foundry, Dusk, Noir, ZodiacCobalt, ZodiacNeon, ZodiacRuins, ZodiacEmber, Winter, NightDesk, AuroraRibbon, AmberGlass, PolarGradient, AeroAquarium, AeroMeadow, AeroOrbit, AeroReef, AeroMetro, AeroCanopy, AeroTide, AeroCirrus, AeroPrism, AeroLagoon, BlackBlizzard };
 
     struct Theme {
         Style style;
@@ -16,6 +16,10 @@ namespace styles {
         std::string_view frame, face, glow, accent, secondary;
 
         constexpr bool aero() const { return style >= Style::AeroAquarium && style <= Style::AeroLagoon; }
+
+        constexpr bool usesLandscape() const {
+            return realistic() || zodiac() || studio() || aero() || style == Style::BlackBlizzard;
+        }
 
         constexpr bool studio() const { return style >= Style::NightDesk && style <= Style::PolarGradient; }
 
@@ -28,6 +32,7 @@ namespace styles {
         constexpr int spikeOrder() const { return realistic() ? frameOrder : 420 + 5 * static_cast<int>(style); }
         constexpr int accentOrder() const { return 500 + 4 * static_cast<int>(style); }
         constexpr int effectOrder() const {
+            if (style == Style::BlackBlizzard) return 1810;
             if (aero()) return 1660 + 10 * (int(style) - int(Style::AeroAquarium));
             if (studio()) return 1300 + 10 * (int(style) - int(Style::NightDesk));
             if (style == Style::Winter) return 890;
@@ -127,7 +132,9 @@ namespace styles {
         Theme{Style::AeroPrism, "Pearl Prism", 1530, 1537, .025f, .08f,
               "-108.2a0.418a-0.380a1a1", "-120.0a0.270a-0.173a1a1", "-117.1a0.173a-0.047a1a1", "-27.3a0.086a0.000a1a1", "160.4a0.224a-0.035a1a1"},
         Theme{Style::AeroLagoon, "Lime Lagoon", 1540, 1547, .025f, .08f,
-              "175.9a0.541a-0.573a1a1", "170.5a0.415a-0.282a1a1", "94.1a0.459a-0.129a1a1", "69.1a0.259a0.000a1a1", "110.6a0.558a-0.325a1a1"}
+              "175.9a0.541a-0.573a1a1", "170.5a0.415a-0.282a1a1", "94.1a0.459a-0.129a1a1", "69.1a0.259a0.000a1a1", "110.6a0.558a-0.325a1a1"},
+        Theme{Style::BlackBlizzard, "Black Blizzard", 1770, 1777, .025f, .08f,
+              "0a0.0222a-0.8235a1a1", "0a0.0000a-0.9490a1a1", "0a0.0185a-0.3647a1a1", "0a0.0195a-0.1961a1a1", "0a0.0196a-0.6000a1a1"}
     };
 
     inline constexpr Theme const& resolve(std::string_view name) {
@@ -149,7 +156,7 @@ namespace styles {
 
     inline constexpr std::array studio{Style::NightDesk, Style::AuroraRibbon, Style::AmberGlass, Style::PolarGradient};
     inline constexpr std::array aeroStyles{Style::AeroAquarium, Style::AeroMeadow, Style::AeroOrbit, Style::AeroReef, Style::AeroMetro, Style::AeroCanopy, Style::AeroTide, Style::AeroCirrus, Style::AeroPrism, Style::AeroLagoon};
-    inline constexpr std::array<Style, 0> levelStyles{};
+    inline constexpr std::array levelStyles{Style::BlackBlizzard};
     inline constexpr std::array<std::span<Style const>, 7> pages{
         general, minimalistic, realistic, zodiacStyles, studio, aeroStyles, levelStyles
     };

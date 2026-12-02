@@ -6,6 +6,7 @@
 #include "structure.hpp"
 #include "styles.hpp"
 #include "aero.hpp"
+#include "black-blizzard.hpp"
 #include "relief.hpp"
 #include "scenery.hpp"
 #include "accents.hpp"
@@ -1899,6 +1900,12 @@ namespace {
                     if(hi>lo)brush.sprite(glowID,tex.strip,point((lo+hi)*.5f,inset+depth*.5f),hi-lo,depth,angle,tint,layer);
                 };
                 float middle=float((span.from+span.to)*.5), width=float(span.to-span.from);
+                if (t.style == Style::BlackBlizzard) {
+                    // The source uses 1.5-unit silver strips around its black panels.
+                    band(0, .05f * unit, t.accent, 2);
+                    band(.05f * unit, (extra ? .21f : .10f) * unit, t.glow, 3);
+                    continue;
+                }
                 if(!t.zodiac()) {
                     float depth=unit*(t.realistic() ? .18f : .26f);
                     auto tint=t.realistic()?t.frame:t.secondary;
@@ -1947,6 +1954,7 @@ namespace {
             auto center=ramp?g.offset(g.width*.5f-r,r-g.height*.5f):CCPoint{0,0};
             brush.sprite(haloID,tex.halo,center,unit*.32f,unit*.32f,0,t.secondary,1);
         }
+        if (t.style == Style::BlackBlizzard) return;
         insetLight(brush,g,ramp,tex,noise);
         if(!extra || noise%3 != 0)return;
         float radius=ramp?g.width*g.height/(g.width+g.height+std::hypot(g.width,g.height)):unit*.5f;
@@ -2558,6 +2566,20 @@ namespace {
             y0=std::min(y0,p.y); y1=std::max(y1,p.y);
         }
         LandscapeCanvas whole{brush,triangle,light.halo,light.strip,outline,x0,y0,x1-x0,y1-y0};
+        if (t.style == Style::BlackBlizzard) {
+            auto patch = styles::blizzard::patchIndex(std::llround(brush.saved.x / 30.f),
+                                                      std::llround(brush.saved.y / 30.f));
+            auto cornerLight = [&](float x, float y, float diameter, float turn, auto tint, int layer) {
+                auto p = whole.at(x, y);
+                float size = diameter * std::min(whole.width, whole.height);
+                float r = size * .5f;
+                if (whole.inside({p.x-r,p.y-r}) && whole.inside({p.x+r,p.y-r}) &&
+                    whole.inside({p.x-r,p.y+r}) && whole.inside({p.x+r,p.y+r}))
+                    brush.sprite(cornerGlowID, light.corner, {p.x,p.y}, size, size, turn, tint, layer);
+            };
+            styles::blizzard::draw(whole, t, patch, cornerLight);
+            return;
+        }
         if(t.aero()) { styles::drawAero(whole,t); return; }
         if(t.style==Style::PolarGradient) { gradient.draw(whole,perimeter); return; }
         if (t.studio()) {
@@ -3047,9 +3069,10 @@ namespace {
                 facets.index(object,Membership(object).signature(),true);
                 return;
             }
-            if (theme.realistic() || theme.zodiac() || theme.studio() || theme.aero()) {
+            if (theme.usesLandscape()) {
                 if (onDecorationLayer && object->m_zOrder>=frameOrder && object->m_zOrder<=frameOrder+7 &&
-                    (object->m_objectID==panelID || object->m_objectID==circleID || object->m_objectID==slopePanelID || object->m_objectID==haloID || object->m_objectID==glowID || (theme.zodiac() && object->m_objectID==1292)))
+                    (object->m_objectID==panelID || object->m_objectID==circleID || object->m_objectID==slopePanelID || object->m_objectID==haloID || object->m_objectID==glowID || (theme.zodiac() && object->m_objectID==1292) ||
+                     (theme.style==Style::BlackBlizzard && object->m_objectID==cornerGlowID)))
                     facets.index(object,Membership(object).signature(),theme.style==Style::PolarGradient &&
                         (object->m_zOrder==frameOrder+1 || object->m_zOrder==frameOrder+4));
                 return;
@@ -3151,7 +3174,7 @@ namespace {
             std::string motif;
             appendEffects(motif,block,position,geometry,slope,spike,trim,rail,hasPanels);
             if(rail || trim.kind!=TrimKind::None)return batches.append(motif);
-            if (theme.realistic() || theme.zodiac() || theme.studio() || theme.aero()) {
+            if (theme.usesLandscape()) {
                 Membership groups(block);
                 auto ids=groups.serialize();
                 DetailBrush brush{motif,block,position,theme,facets,panelWidth,circleWidth,frameOrder,ids,groups.signature()};

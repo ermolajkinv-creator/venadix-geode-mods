@@ -6,9 +6,9 @@
   },
   "id": "editortools.auto-decorator",
   "name": "Winter Auto Decorator",
-  "version": "v1.32.1",
+  "version": "v1.33.0",
   "developer": "WinterSnowGMD",
-  "description": "Decorate selections with 39 presets including ten Frutiger Aero landscapes, gradients and glow.",
+  "description": "Decorate selections with 40 styles including Black Blizzard, Frutiger Aero and Zodiac.",
   "settings": {
     "style": {
       "name": "Decoration style",
@@ -53,7 +53,8 @@
         "Deep Tide",
         "Cloud Nine",
         "Pearl Prism",
-        "Lime Lagoon"
+        "Lime Lagoon",
+        "Black Blizzard"
       ],
       "description": "Select the preset applied by the Decor button."
     },

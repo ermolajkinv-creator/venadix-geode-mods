@@ -1,4 +1,5 @@
 #include "../src/relief.hpp"
+#include "../src/black-blizzard.hpp"
 #include <cassert>
 
 int main() {
@@ -40,6 +41,25 @@ int main() {
             size_t matches=0;
             for (size_t page=0; page<n; ++page) matches+=styles::onLevelPage(i,page);
             assert(matches==1 && styles::onLevelPage(i,i/6));
+        }
+    }
+
+    auto const& blizzard=styles::resolve("Black Blizzard");
+    assert(blizzard.style==styles::Style::BlackBlizzard && blizzard.usesLandscape());
+    assert(styles::tabFor(blizzard.style)==styles::Tab::Levels);
+    assert(styles::themes[static_cast<size_t>(blizzard.style)].name==blizzard.name);
+    assert(!relief::material(blizzard.style).body.empty());
+    for (int x=-6; x<=6; ++x) for (int y=-6; y<=6; ++y) {
+        int i=styles::blizzard::patchIndex(x,y);
+        assert(i>=0 && i<3 && styles::blizzard::patchIndex(x+3,y)==i);
+        assert(styles::blizzard::patchIndex(x+1,y)!=i);
+    }
+    for (auto patch:styles::blizzard::patches) {
+        bool seen[4][8]{};
+        for (auto glint:patch) {
+            assert(glint.col>=0 && glint.col<8 && glint.row>=0 && glint.row<4);
+            assert(glint.turns>=0 && glint.turns<4 && !seen[glint.row][glint.col]);
+            seen[glint.row][glint.col]=true;
         }
     }
 
