@@ -38,8 +38,8 @@ class KometSettingsScreen extends StatelessWidget {
                   valueListenable: KometSettings.viewDeleted,
                   builder: (context, value, _) => SettingsToggleTile(
                     icon: Symbols.delete_history,
-                    label: 'View deleted message',
-                    subtitle: 'Показывать удалённые сообщения',
+                    label: 'Удалённые сообщения',
+                    subtitle: 'Сохранять локальную копию доставленного текста после удаления',
                     value: value,
                     onChanged: KometSettings.setViewDeleted,
                   ),
@@ -48,8 +48,8 @@ class KometSettingsScreen extends StatelessWidget {
                   valueListenable: KometSettings.viewRedacted,
                   builder: (context, value, _) => SettingsToggleTile(
                     icon: Symbols.history_edu,
-                    label: 'View redacted message history',
-                    subtitle: 'Показывать историю у редактированных сообщений',
+                    label: 'История правок',
+                    subtitle: 'Открывать прежние версии через меню сообщения',
                     value: value,
                     onChanged: KometSettings.setViewRedacted,
                   ),
@@ -58,7 +58,7 @@ class KometSettingsScreen extends StatelessWidget {
                   valueListenable: KometSettings.fullTimestamp,
                   builder: (context, value, _) => SettingsToggleTile(
                     icon: Symbols.schedule,
-                    label: 'View full timestamp',
+                    label: 'Точное время',
                     subtitle: 'Показывать время в секундах у сообщений',
                     value: value,
                     onChanged: KometSettings.setFullTimestamp,

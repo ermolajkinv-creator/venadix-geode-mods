@@ -1,3 +1,5 @@
+import 'winter/entry.dart' show WinterChatApp;
+import 'winter/demo_store.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -179,7 +181,13 @@ void _installLogCapture() {
   };
 }
 
-void main(List<String> args) async {
+Future<void> main(List<String> args) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final store = await DemoStore.load();
+  runApp(WinterChatApp(store: store, onOpenKomet: () => _startOnline(args)));
+}
+
+Future<void> _startOnline(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   await initKolibri();
   DebugTest.parse(args);

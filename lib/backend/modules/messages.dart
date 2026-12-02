@@ -1,3 +1,4 @@
+import '../../core/storage/message_revisions.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
@@ -554,16 +555,7 @@ class CachedMessage {
     List<Map<String, dynamic>>? current,
     String? oldText,
     int time,
-  ) {
-    final list = current != null
-        ? List<Map<String, dynamic>>.from(current)
-        : <Map<String, dynamic>>[];
-    if (list.isNotEmpty && (list.last['text'] as String?) == oldText) {
-      return list;
-    }
-    list.add({'text': oldText, 'time': time});
-    return list;
-  }
+  ) => appendMessageRevision(current, oldText, time);
 
   static (List<MessageAttachment>?, bool) parseAttachments(
     Map<String, dynamic> map,
