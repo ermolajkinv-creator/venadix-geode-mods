@@ -163,6 +163,8 @@ public class LauncherTest {
                 .getWindow()
                 .getDecorView()
                 .findViewsWithText(found, title, View.FIND_VIEWS_WITH_TEXT);
+        found.removeIf(view -> !(view instanceof android.widget.TextView)
+                || !title.contentEquals(((android.widget.TextView)view).getText()));
         assertFalse(title, found.isEmpty());
         View v = found.get(0);
         while (!v.isClickable() && v.getParent() instanceof View) v = (View) v.getParent();
