@@ -62,7 +62,33 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/localmind"
           unzip -q .github/qa-localmind/source.zip -d "$RUNNER_TEMP/localmind"
-          cd "$RUNNER_TEMP/localmind" && bash gradlew :app:assembleDebug --max-workers=2
+          cd "$RUNNER_TEMP/localmind"
+          sed -i "s/abiFilters 'arm64-v8a', 'x86_64'/abiFilters 'x86_64'/" app/build.gradle
+          bash gradlew :app:assembleDebug --max-workers=2
+      - name: Save signed test apps
+        run: |
+          mkdir -p "$RUNNER_TEMP/peers"
+          cp "$RUNNER_TEMP/localmind/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP/peers/localmind.apk"
+          cp winter-browser/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/peers/browser.apk"
+          cp winter-browser/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$RUNNER_TEMP/peers/test.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paired-test-apks
+          path: ${{ runner.temp }}/peers
+          compression-level: 0
+          retention-days: 2
+  device:
+    needs: privacy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: paired-test-apks
+          path: ${{ runner.temp }}/peers
+      - name: Fetch fixture model
+        run: |
           curl --retry 3 -fLs 'https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/09816acd5d99df7be770d85ea30822623dab342c/SmolLM2-135M-Instruct-Q2_K.gguf' -o "$RUNNER_TEMP/smoke.gguf"
           echo "741ad12b64088fedc17c33aacb22e48be1972ef36a39f03666dd68bd15614fb9  $RUNNER_TEMP/smoke.gguf" | sha256sum -c
       - name: Enable KVM
@@ -77,12 +103,12 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: true
-          disk-size: 6G
-          ram-size: 4096M
-          heap-size: 512M
-          script: bash winter-browser/tools/test-chat.sh
+          disk-size: 4G
+          ram-size: 2560M
+          heap-size: 384M
+          script: bash .github/qa-localmind/device.sh
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: winter-browser-privacy-results
-          path: winter-browser/app/build/outputs/androidTest-results
+          path: ${{ runner.temp }}/results
