@@ -1,0 +1,57 @@
+name: Package signed Winter app updates
+on:
+  push:
+    branches: [release/winter-app-polish]
+    paths: ['.github/winter-update/**', '.github/workflows/winter-app-update-publish.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.event.repository.private
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=winter-apps-dec02
+          run=$(cat .github/winter-update/run)
+          source=$(gh run view "$run" --json headSha --jq .headSha)
+          git diff --exit-code "$source" HEAD -- winter-android-common winter-island winter-launcher winter-tube wintert-margyt
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
+          mkdir -p "$RUNNER_TEMP/unsigned" "$RUNNER_TEMP/signed"
+          for project in winter-launcher winter-island winter-tube; do
+            for i in {1..60}; do
+              if gh run download "$run" -n "$project-release-apk" -D "$RUNNER_TEMP/build-$project"; then break; fi
+              sleep 15
+            done
+            cp "$RUNNER_TEMP/build-$project/app-release-unsigned.apk" "$RUNNER_TEMP/unsigned/$project.apk"
+          done
+          if [[ ! -f .github/winter-update/wintert.zip ]]; then
+            gh release upload "$tag" "$RUNNER_TEMP"/unsigned/*.apk --clobber
+            exit 0
+          fi
+          test "$(gh run view "$run" --json conclusion --jq .conclusion)" = success
+          gh release download wintert-v3.0.0 -p 'WinterT-3.0.0.apk' -D "$RUNNER_TEMP"
+          cp "$RUNNER_TEMP/WinterT-3.0.0.apk" "$RUNNER_TEMP/unsigned/wintert.apk"
+          signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          cert() { "$signer" verify --print-certs "$1" | sed -n 's/^.*certificate SHA-256 digest: //p' | head -1; }
+          while read -r project file oldtag oldfile; do
+            apk="$RUNNER_TEMP/signed/$file"
+            python wintert-margyt/publish/signed_apk.py restore "$RUNNER_TEMP/unsigned/$project.apk" "$apk" ".github/winter-update/$project.zip"
+            if [[ "$project" != wintert ]]; then gh release download "$oldtag" -p "$oldfile" -D "$RUNNER_TEMP"; fi
+            test "$(cert "$apk")" = "$(cert "$RUNNER_TEMP/$oldfile")"
+          done <<'PACKAGES'
+          winter-launcher Winter-Launcher-1.3.1.apk winter-launcher-v1.1.0 Winter-Launcher-1.1.0.apk
+          winter-island Winter-Island-1.2.1.apk winter-island-v1.0.0 Winter-Island-1.0.0.apk
+          winter-tube WinterTube-1.4.1.apk wintertube-v1.2.1 WinterTube-1.2.1.apk
+          wintert WinterT-3.1.apk wintert-v3.0.0 WinterT-3.0.0.apk
+          PACKAGES
+          git archive --format=zip -o "$RUNNER_TEMP/signed/WinterApps-source.zip" "$source" winter-island winter-launcher winter-tube wintert-margyt winter-android-common
+          gh release upload "$tag" "$RUNNER_TEMP"/signed/* --clobber
+          for project in winter-launcher winter-island winter-tube; do gh release delete-asset "$tag" "$project.apk" --yes; done
+          gh release edit "$tag" --draft=false --latest=false
