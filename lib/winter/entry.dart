@@ -14,15 +14,26 @@ class WinterChatApp extends StatelessWidget {
   final VoidCallback? onOpenKomet;
 
   ThemeData theme(Brightness brightness) {
-    final scheme = ColorScheme.fromSeed(seedColor: const Color(0xff465d9e), brightness: brightness);
-    return ThemeData(useMaterial3: true, colorScheme: scheme, scaffoldBackgroundColor: scheme.surface,
-      inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()));
+    final scheme = ColorScheme.fromSeed(
+      seedColor: const Color(0xff465d9e),
+      brightness: brightness,
+    );
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: scheme.surface,
+      inputDecorationTheme: const InputDecorationTheme(
+        border: OutlineInputBorder(),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Winter Chat', debugShowCheckedModeBanner: false,
-    theme: theme(Brightness.light), darkTheme: theme(Brightness.dark),
+    title: 'Winter Chat',
+    debugShowCheckedModeBanner: false,
+    theme: theme(Brightness.light),
+    darkTheme: theme(Brightness.dark),
     home: DemoInbox(store: store, onOpenKomet: onOpenKomet),
   );
 }

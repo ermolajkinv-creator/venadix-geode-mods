@@ -25,7 +25,9 @@ void main() {
     await restored.remember(restored.rooms.first, false);
     expect((await DemoStore.load()).rooms.first.messages, isEmpty);
   });
-  testWidgets('a user can send, edit, inspect the previous text and delete', (tester) async {
+  testWidgets('a user can send, edit, inspect the previous text and delete', (
+    tester,
+  ) async {
     final store = await DemoStore.load();
     await tester.pumpWidget(WinterChatApp(store: store));
     await tester.tap(find.text('Метель'));
