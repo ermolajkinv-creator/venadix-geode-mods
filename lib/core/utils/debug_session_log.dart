@@ -1,3 +1,4 @@
+import 'package:komet/core/config/winter_build.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -127,6 +128,7 @@ class DebugSessionLog {
   Timer? _flushTimer;
 
   Future<void> init() async {
+    if (isWinterMax) return;
     if (_initialized) return;
     _initialized = true;
     _currentStart = DateTime.now();
@@ -147,6 +149,7 @@ class DebugSessionLog {
   }
 
   void recordLogLine(String line) {
+    if (isWinterMax) return;
     final clean = line.replaceAll(_ansiEscape, '');
     _logLines.add(clean);
     if (_logLines.length > _maxLogLinesPerSession) {
@@ -157,6 +160,7 @@ class DebugSessionLog {
   }
 
   void recordRequest(int opcode, int seq, dynamic payload) {
+    if (isWinterMax) return;
     _entries.add(
       _LogEntry(
         opcode: opcode,
@@ -173,6 +177,7 @@ class DebugSessionLog {
   }
 
   void recordResponse(int seq, int cmd, dynamic payload) {
+    if (isWinterMax) return;
     final entry = _findPending(seq);
     if (entry == null) return;
     entry.responseTime = DateTime.now();
@@ -182,6 +187,7 @@ class DebugSessionLog {
   }
 
   void recordError(int seq, Object error) {
+    if (isWinterMax) return;
     final entry = _findPending(seq);
     if (entry == null) return;
     entry.responseTime = DateTime.now();

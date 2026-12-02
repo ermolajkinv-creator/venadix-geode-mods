@@ -41,4 +41,6 @@ tap(fields[-1])
 adb("shell", "input", "text", "123")
 assert "123" in ET.tostring(screen(), encoding="unicode"), "Phone field did not accept input"
 assert adb("shell", "pidof", PACKAGE)
+logs = adb("logcat", "-d", "-s", "flutter:I")
+print("Server handshake observed:", "хэндшейк ок" in logs)
 print("MAX phone login opens and accepts input. No verification code requested.")
