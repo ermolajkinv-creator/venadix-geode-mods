@@ -1,7 +1,7 @@
 name: Release WinterMod catalogue
 on:
   push:
-    tags: ['v3.13.3']
+    tags: ['v3.14.0']
 permissions:
   contents: write
 jobs:
@@ -25,17 +25,17 @@ jobs:
         run: |
           out="$RUNNER_TEMP/catalog"
           mkdir "$out"
-          gh release download v3.13.2 -D "$out" -p 'hjfod.*' -p 'BetterEdit-*-source.zip'
+          gh release download v3.13.3 -D "$out" -p 'hjfod.*' -p 'BetterEdit-*-source.zip'
           cp packages/{venadix.installer.geode,Material-Winter.zip,Winter-Glow.zip} "$out"
-          cp auto-decorator/docs/frutiger-aero.png "$out"
+          cp auto-decorator/docs/{frutiger-aero.png,platform-decor.png} "$out"
           cp auto-decorator/previews/style-39.png "$out/black-blizzard.png"
           cp auto-decorator/previews/style-40.png "$out/tabby.png"
           for file in venadix-installer/packages/*.bundle; do cp "$file" "$out/$(basename "$file" .bundle).geode"; done
           cat > "$RUNNER_TEMP/notes" <<'NOTES'
           Для Geometry Dash 2.2091 и Geode 6 на Android и Windows.
 
-          В Winter GMD Export 1.0.1 на Android кнопка Downloads сохраняет в «Загрузки», а Folder... открывает выбор папки. После экспорта мод сверяет файл с данными уровня и показывает количество сохранённых байтов.
+          Auto Decorator 1.35.0 оформляет соседние прямоугольные блоки общей композицией. Обновлены десять стилей Frutiger Aero, Black Blizzard и Tabby. Выдели платформу целиком и нажми Decor. На platform-decor.png можно сравнить предыдущий и новый рисунки.
 
-          Для обновления экспортёра скачай venadix.gmd-export.geode. Полный каталог доступен в venadix.installer.geode.
+          Для обновления декоратора скачай editortools.auto-decorator.geode. Полный каталог доступен в venadix.installer.geode.
           NOTES
-          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.13.3 · GMD Export' --notes-file "$RUNNER_TEMP/notes"
+          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.14.0 · Platform decor' --notes-file "$RUNNER_TEMP/notes"

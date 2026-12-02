@@ -17,6 +17,8 @@ namespace styles {
 
         constexpr bool aero() const { return style >= Style::AeroAquarium && style <= Style::AeroLagoon; }
 
+        constexpr bool platformScene() const { return aero() || style==Style::BlackBlizzard || style==Style::Tabby; }
+
         constexpr bool usesLandscape() const {
             return realistic() || zodiac() || studio() || aero() || style == Style::BlackBlizzard || style == Style::Tabby;
         }

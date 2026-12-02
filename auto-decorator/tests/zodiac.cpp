@@ -1,6 +1,7 @@
 #include "../src/relief.hpp"
 #include "../src/black-blizzard.hpp"
 #include "../src/tabby.hpp"
+#include "../src/panels.hpp"
 #include <cassert>
 
 int main() {
@@ -44,6 +45,27 @@ int main() {
             assert(matches==1 && styles::onLevelPage(i,i/6));
         }
     }
+
+    styles::Panels<int> panels;
+    // In reverse selection order two rows become one panel. Gaps, separately
+    // animated groups and editor layers must not bridge to that panel.
+    for(int y=1;y>=0;--y) for(int x=2;x>=0;--x)
+        panels.add(3*y+x,{30.f*x,30.f*y,30.f*x+30,30.f*y+30},0,0,42);
+    panels.add(6,{90,0,120,30},0,0,43);
+    panels.add(7,{-30,0,0,30},1,0,42);
+    panels.add(8,{120,0,150,30},0,0,42);
+    panels.finish();
+    assert(panels.get(0)->left==0 && panels.get(0)->right==90 && panels.get(0)->top==60);
+    for(int i=1;i<6;++i) assert(panels.get(i)->right==panels.get(i)->left);
+    for(int i=6;i<9;++i) assert(panels.get(i)->right-panels.get(i)->left==30);
+    assert(!panels.get(9));
+    styles::Panels<int> step;
+    step.add(0,{-30,-30,0,0},0,0,0);
+    step.add(1,{0,-30,30,0},0,0,0);
+    step.add(2,{-30,0,0,30},0,0,0);
+    step.finish();
+    assert(step.get(0)->right==30 && step.get(0)->top==0);
+    assert(step.get(2)->right==0 && step.get(2)->top==30);
 
     auto const& tabby=styles::resolve("Tabby");
     assert(tabby.style==styles::Style::Tabby && tabby.usesLandscape());

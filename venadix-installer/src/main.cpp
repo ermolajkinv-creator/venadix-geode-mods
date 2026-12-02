@@ -30,7 +30,7 @@ namespace {
 
     const std::array packages{
         Package{"editortools.auto-decorator", "Winter Auto Decorator", "41 styles including Tabby and Black Blizzard",
-                {1,34,0}, {6,0,0}, "aaea6d39f4d1d6766e08035fa8e564c74c1df52c7723b0c07824db174e443103", true, {151, 240, 104}},
+                {1,35,0}, {6,0,0}, "a8c7cb6e72f882fc3b5ef655964409f8befd8893965e7b0b045fd97936083cb5", true, {151, 240, 104}},
         Package{"venadix.collab-rooms", "Winter Collab Rooms", "Share objects, backgrounds and colours with eight editors",
                 {1,7,1}, {6,0,0}, "194b6e59ec6c08a07f55d5c50587820b5d2900ced1461f737b1ba28ea28b2982",
                 true, {96, 207, 244}},

@@ -6,6 +6,7 @@
 #include "structure.hpp"
 #include "styles.hpp"
 #include "aero.hpp"
+#include "panels.hpp"
 #include "black-blizzard.hpp"
 #include "tabby.hpp"
 #include "relief.hpp"
@@ -1901,15 +1902,20 @@ namespace {
                     if(hi>lo)brush.sprite(glowID,tex.strip,point((lo+hi)*.5f,inset+depth*.5f),hi-lo,depth,angle,tint,layer);
                 };
                 float middle=float((span.from+span.to)*.5), width=float(span.to-span.from);
+                if (t.aero()) {
+                    band(0,.040f*unit,t.accent,2);
+                    band(.033f*unit,(extra?.12f:.055f)*unit,t.glow,3);
+                    continue;
+                }
                 if (t.style == Style::Tabby) {
-                    band(0, .05f * unit, t.accent, 2);
-                    band(.05f * unit, (extra ? .22f : .07f) * unit, t.glow, 3);
+                    band(0, .022f * unit, t.frame, 2);
+                    band(.022f * unit, (extra ? .10f : .03f) * unit, t.glow, 3);
                     continue;
                 }
                 if (t.style == Style::BlackBlizzard) {
-                    // The source uses 1.5-unit silver strips around its black panels.
-                    band(0, .05f * unit, t.accent, 2);
-                    band(.05f * unit, (extra ? .21f : .10f) * unit, t.glow, 3);
+                    // Silver trim only on the exposed contour of the black casing.
+                    band(0, .025f * unit, t.accent, 2);
+                    band(.025f * unit, (extra ? .12f : .045f) * unit, t.secondary, 3);
                     continue;
                 }
                 if(!t.zodiac()) {
@@ -1960,7 +1966,7 @@ namespace {
             auto center=ramp?g.offset(g.width*.5f-r,r-g.height*.5f):CCPoint{0,0};
             brush.sprite(haloID,tex.halo,center,unit*.32f,unit*.32f,0,t.secondary,1);
         }
-        if (t.style == Style::BlackBlizzard || t.style == Style::Tabby) return;
+        if (t.platformScene()) return;
         insetLight(brush,g,ramp,tex,noise);
         if(!extra || noise%3 != 0)return;
         float radius=ramp?g.width*g.height/(g.width+g.height+std::hypot(g.width,g.height)):unit*.5f;
@@ -2114,6 +2120,21 @@ namespace {
         }
         void stroke(float x,float y,float u,float v,float thickness,std::string_view color,int layer) {
             segment(at(x,y),at(u,v),thickness*std::min(width,height),color,layer);
+        }
+        void ellipse(float x,float y,float w,float h,std::string_view color,int layer) {
+            auto p=at(x,y);
+            float rx=w*width*.5f, ry=h*height*.5f;
+            if(inside({p.x-rx,p.y-ry}) && inside({p.x+rx,p.y-ry}) &&
+               inside({p.x+rx,p.y+ry}) && inside({p.x-rx,p.y+ry})) {
+                brush.place(circleID,{p.x,p.y},2*rx,2*ry,0,color,layer);
+            } else {
+                relief::Polygon rim;
+                for(int i=0;i<16;++i) {
+                    float a=i*std::numbers::pi_v<float>/8;
+                    rim.push_back({p.x+rx*std::cos(a),p.y+ry*std::sin(a)});
+                }
+                fill(std::move(rim),color,layer);
+            }
         }
         void dot(float x,float y,float d,std::string_view color,int layer) {
             auto p=at(x,y);
@@ -2552,7 +2573,7 @@ namespace {
         }
     };
 
-    void landscape(DetailBrush brush,Slope g,bool ramp,bool spike,classic::Edges const& perimeter,CCSize triangle,LightSprites const& light,bool strongGlow, GradientPaint const& gradient) {
+    void landscape(DetailBrush brush,Slope g,bool ramp,bool spike,classic::Edges const& perimeter,CCSize triangle,LightSprites const& light,bool strongGlow, GradientPaint const& gradient, styles::Panels<GameObject*>::Bounds const* panel) {
         if (std::min(g.width,g.height)<.05f) return;
         auto const& t=brush.theme;
         brush.baseOrder=t.frameOrder;
@@ -2572,6 +2593,14 @@ namespace {
             y0=std::min(y0,p.y); y1=std::max(y1,p.y);
         }
         LandscapeCanvas whole{brush,triangle,light.halo,light.strip,outline,x0,y0,x1-x0,y1-y0};
+        if (panel) {
+            if (panel->right<=panel->left) return; // Another selected block owns the mural.
+            auto origin=brush.source->getPosition();
+            whole.left=panel->left-origin.x; whole.bottom=panel->bottom-origin.y;
+            whole.width=panel->right-panel->left; whole.height=panel->top-panel->bottom;
+            x0=whole.left; x1=x0+whole.width; y0=whole.bottom; y1=y0+whole.height;
+            outline={{x0,y0},{x1,y0},{x1,y1},{x0,y1}};
+        }
         if (t.style == Style::Tabby) {
             // Both native stamps are decorative. Keep each complete sprite inside
             // the selected silhouette, including on mirrored and rotated slopes.
@@ -2869,6 +2898,8 @@ namespace {
         std::unordered_set<GameObject*> replacementSet;
         Ref<CCArray> added = CCArray::create();
         structure::Selection structureSelection;
+        styles::Panels<GameObject*> panels;
+        std::set<PanelKey> mappedPanels;
         classic::Edges perimeter;
 
         enum class Phase { Index, Outline, Groups, Decorate, Rollback, Done };
@@ -3135,6 +3166,17 @@ namespace {
             if (ridges::isPit(block->m_objectID)) pitBackings.select(block,theme);
             if(triggerDeco)planLamp(block);
             bool const slope = block->m_objectType == GameObjectType::Slope;
+            if(theme.platformScene() && !slope && !isSpike(block) && isBlockSource(block) &&
+               objectTrim(block).kind==TrimKind::None && std::abs(std::remainder(block->getRotation(),90.f))<.001f) {
+                auto g=classicGeometry(block,false);
+                auto center=block->getPosition();
+                if(!isThinRail(g) && mappedPanels.insert(panelKey(panelID,block,center)).second) {
+                    auto diagonal=g.offset(g.width*.5f,g.height*.5f);
+                    float dx=std::abs(diagonal.x),dy=std::abs(diagonal.y);
+                    panels.add(block,{center.x-dx,center.y-dy,center.x+dx,center.y+dy},
+                               block->m_editorLayer,block->m_editorLayer2,Membership(block).signature());
+                }
+            }
             if(theme.style==Style::PolarGradient && (slope || isSpike(block) || isBlockSource(block))) {
                 bool spike=isSpike(block);
                 auto g=sourceGeometry(block,objectTrim(block),slope,spike);
@@ -3207,7 +3249,7 @@ namespace {
                 Membership groups(block);
                 auto ids=groups.serialize();
                 DetailBrush brush{motif,block,position,theme,facets,panelWidth,circleWidth,frameOrder,ids,groups.signature()};
-                landscape(brush,geometry,slope,spike,perimeter,triangleSize,lightSprites,heavyGlow,gradient);
+                landscape(brush,geometry,slope,spike,perimeter,triangleSize,lightSprites,heavyGlow,gradient,panels.get(block));
                 return batches.append(motif);
             }
             finishes.hasPanel = hasPanels;
@@ -3519,6 +3561,7 @@ namespace {
                             mapStructure(static_cast<GameObject*>(selection->objectAtIndex(cursor++)));
                         } else {
                             perimeter.merge();
+                            if(theme.platformScene()) panels.finish();
                             cursor = 0;
                             nextZone=zones.begin();
                             phase = zones.empty()?Phase::Decorate:Phase::Groups;
