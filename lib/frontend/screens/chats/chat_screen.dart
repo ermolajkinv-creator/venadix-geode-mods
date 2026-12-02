@@ -1,3 +1,4 @@
+import '../../../winter/chat_journal.dart';
 import 'dart:async';
 import 'dart:convert' show base64Encode;
 import 'dart:io' show File;
@@ -3330,6 +3331,20 @@ class _ChatScreenState extends State<ChatScreen>
           onTap: _toggleChatMute,
         ),
         ChatMenuItem(icon: Symbols.search, label: 'Поиск', onTap: _openSearch),
+        ChatMenuItem(icon: Symbols.history, label: 'Журнал чата', onTap: () {
+          final showDeleted = KometSettings.viewDeleted.value;
+          final showEdits = KometSettings.viewRedacted.value;
+          final records = <JournalEntry>[];
+          for (final msg in _messages) {
+            if (msg.deleted && !showDeleted) continue;
+            final previous = showEdits
+                ? (msg.editHistory ?? []).map((r) => r['text']).whereType<String>().toList()
+                : <String>[];
+            if (!msg.deleted && previous.isEmpty) continue;
+            records.add(JournalEntry(msg.text ?? 'Вложение', msg.deleted, msg.time, previous));
+          }
+          Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ChatJournal(entries: records, room: _headerName())));
+        }),
         ChatMenuItem(
           icon: Symbols.wallpaper,
           label: 'Изменить обои',

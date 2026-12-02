@@ -56,5 +56,10 @@ void main() {
     await tester.tap(find.text('Удалить сообщение'));
     await tester.pumpAndSettle();
     expect(find.text('Удалено'), findsOneWidget);
+    await tester.tap(find.byTooltip('Журнал чата'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Удаления'));
+    await tester.pumpAndSettle();
+    expect(find.text('Раньше · До правки'), findsOneWidget);
   });
 }

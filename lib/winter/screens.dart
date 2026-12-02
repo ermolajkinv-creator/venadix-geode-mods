@@ -1,3 +1,4 @@
+import 'chat_journal.dart';
 import 'package:flutter/material.dart';
 import '../frontend/widgets/springy_tap.dart';
 import 'demo_store.dart';
@@ -147,7 +148,11 @@ class _DemoChatState extends State<DemoChat> {
     return Scaffold(appBar: AppBar(titleSpacing: 0, title: Row(children: [
       RoomIcon(notes: room == widget.store.rooms.last, size: 36), const SizedBox(width: 10),
       Flexible(child: Text(room.name, overflow: TextOverflow.ellipsis))]),
-      actions: [IconButton(onPressed: options, tooltip: 'Настройки чата', icon: const Icon(Icons.tune_rounded))]),
+      actions: [IconButton(tooltip: 'Журнал чата', icon: const Icon(Icons.history), onPressed: () {
+        final records = room.messages.where((m) => m.deleted || m.history.isNotEmpty)
+            .map((m) => JournalEntry(m.text, m.deleted, m.sent, m.history.map((v) => v['text'] as String).toList())).toList();
+        Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ChatJournal(entries: records, room: room.name)));
+      }), IconButton(onPressed: options, tooltip: 'Настройки чата', icon: const Icon(Icons.tune_rounded))]),
       body: SafeArea(top: false, child: Column(children: [
         Expanded(child: ListenableBuilder(listenable: widget.store, builder: (_, child) => room.messages.isEmpty
           ? const Center(child: Text('Пока нет сообщений'))
