@@ -1,3 +1,7 @@
+import 'package:flutter/material.dart';
+import 'package:komet/frontend/screens/auth/code_confirmation_screen.dart';
+import 'package:komet/frontend/screens/auth/session_stale_recovery.dart';
+import 'package:komet/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:komet/backend/api.dart';
 import 'package:komet/backend/modules/account.dart';
@@ -28,6 +32,36 @@ class StubApi extends Fake implements Api {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('a dropped login session waits for an explicit resend', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: CodeConfirmationScreen(
+          phoneNumber: 'test',
+          rawPhone: '',
+          token: 'test',
+        ),
+      ),
+    );
+    final state =
+        tester.state(find.byType(CodeConfirmationScreen))
+            as SessionStaleRecovery;
+    state.recoverStaleSession();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(
+      find.text('Сессия входа завершилась. Запросите новый код вручную.'),
+      findsOneWidget,
+    );
+    expect(state.recovering, isFalse);
+    state.recoverStaleSession();
+    expect(state.recovering, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
 
   test('wrong second factor keeps the challenge open', () {
     final response = Packet(
