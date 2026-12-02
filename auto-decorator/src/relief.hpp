@@ -24,7 +24,7 @@ namespace relief {
 
     inline Stone material(styles::Style style) {
         using enum styles::Style;
-        if (style==BlackBlizzard || (style>=AeroAquarium && style<=AeroLagoon)) {
+        if (style==Tabby || style==BlackBlizzard || (style>=AeroAquarium && style<=AeroLagoon)) {
             auto const& theme=styles::themes[int(style)];
             return {theme.face,theme.secondary,theme.glow,.55f};
         }

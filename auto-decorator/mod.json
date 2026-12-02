@@ -6,9 +6,9 @@
   },
   "id": "editortools.auto-decorator",
   "name": "Winter Auto Decorator",
-  "version": "v1.33.0",
+  "version": "v1.34.0",
   "developer": "WinterSnowGMD",
-  "description": "Decorate selections with 40 styles including Black Blizzard, Frutiger Aero and Zodiac.",
+  "description": "Decorate selections with 41 styles including Tabby, Black Blizzard, Frutiger Aero and Zodiac.",
   "settings": {
     "style": {
       "name": "Decoration style",
@@ -54,7 +54,8 @@
         "Cloud Nine",
         "Pearl Prism",
         "Lime Lagoon",
-        "Black Blizzard"
+        "Black Blizzard",
+        "Tabby"
       ],
       "description": "Select the preset applied by the Decor button."
     },

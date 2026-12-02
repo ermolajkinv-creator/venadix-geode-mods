@@ -7,6 +7,7 @@
 #include "styles.hpp"
 #include "aero.hpp"
 #include "black-blizzard.hpp"
+#include "tabby.hpp"
 #include "relief.hpp"
 #include "scenery.hpp"
 #include "accents.hpp"
@@ -1486,14 +1487,14 @@ namespace {
         uint64_t groupKey=0;
         bool retireOnly=false;
 
-        void sprite(int id,CCSize native,CCPoint p,float w,float h,float turn,std::string_view tint,int layer) {
+        void sprite(int id,CCSize native,CCPoint p,float w,float h,float turn,std::string_view tint,int layer,bool flipX=false) {
             if (w < .018f || h < .018f) return;
             int order=(baseOrder?baseOrder:theme.accentOrder())+layer;
             bool zodiacRim=theme.zodiac() && baseOrder==theme.zodiacHaloOrder();
             bool effect=baseOrder==theme.effectOrder() && layer<=6;
             auto retire=[&] {
                 pieces.retire(order,positionKey(source,source->getPosition()+p),
-                              {w/native.width,h/native.height,turn,false,id,groupKey},tint);
+                              {w/native.width,h/native.height,turn,flipX,id,groupKey},tint);
             };
             if((effect || zodiacRim) && (id==1011 || id==glowID || id==cornerGlowID || id==haloID || id==flareID)) {
                 retire();
@@ -1509,8 +1510,8 @@ namespace {
             }
             if(retireOnly) {retire();return;}
             CCSize scale{w/native.width,h/native.height};
-            if (!pieces.claim(order,positionKey(source,source->getPosition()+p),{scale.width,scale.height,turn,false,id,groupKey})) return;
-            appendDecoration(out,source,id,saved+p,1.f,order,tint,scale,turn,false,false,groupList);
+            if (!pieces.claim(order,positionKey(source,source->getPosition()+p),{scale.width,scale.height,turn,flipX,id,groupKey})) return;
+            appendDecoration(out,source,id,saved+p,1.f,order,tint,scale,turn,flipX,false,groupList);
         }
         void place(int id,CCPoint p,float w,float h,float turn,std::string_view tint,int layer) {
             float size=id==circleID?circle:square;
@@ -1900,6 +1901,11 @@ namespace {
                     if(hi>lo)brush.sprite(glowID,tex.strip,point((lo+hi)*.5f,inset+depth*.5f),hi-lo,depth,angle,tint,layer);
                 };
                 float middle=float((span.from+span.to)*.5), width=float(span.to-span.from);
+                if (t.style == Style::Tabby) {
+                    band(0, .05f * unit, t.accent, 2);
+                    band(.05f * unit, (extra ? .22f : .07f) * unit, t.glow, 3);
+                    continue;
+                }
                 if (t.style == Style::BlackBlizzard) {
                     // The source uses 1.5-unit silver strips around its black panels.
                     band(0, .05f * unit, t.accent, 2);
@@ -1954,7 +1960,7 @@ namespace {
             auto center=ramp?g.offset(g.width*.5f-r,r-g.height*.5f):CCPoint{0,0};
             brush.sprite(haloID,tex.halo,center,unit*.32f,unit*.32f,0,t.secondary,1);
         }
-        if (t.style == Style::BlackBlizzard) return;
+        if (t.style == Style::BlackBlizzard || t.style == Style::Tabby) return;
         insetLight(brush,g,ramp,tex,noise);
         if(!extra || noise%3 != 0)return;
         float radius=ramp?g.width*g.height/(g.width+g.height+std::hypot(g.width,g.height)):unit*.5f;
@@ -2566,6 +2572,27 @@ namespace {
             y0=std::min(y0,p.y); y1=std::max(y1,p.y);
         }
         LandscapeCanvas whole{brush,triangle,light.halo,light.strip,outline,x0,y0,x1-x0,y1-y0};
+        if (t.style == Style::Tabby) {
+            // Both native stamps are decorative. Keep each complete sprite inside
+            // the selected silhouette, including on mirrored and rotated slopes.
+            static const auto gradientSize = spriteSize(styles::tabby::gradientID);
+            static const auto glintSize = spriteSize(styles::tabby::glintID);
+            auto stamp = [&](int id,float x,float y,float w,float h,float turn,bool flip,
+                             std::string_view tint,int layer) {
+                auto p = whole.at(x,y);
+                w *= whole.width;
+                h *= whole.height;
+                float rx = w*.5f, ry = h*.5f;
+                if (whole.inside({p.x-rx,p.y-ry}) && whole.inside({p.x+rx,p.y-ry}) &&
+                    whole.inside({p.x-rx,p.y+ry}) && whole.inside({p.x+rx,p.y+ry}))
+                    brush.sprite(id, id==styles::tabby::gradientID ? gradientSize : glintSize,
+                                 {p.x,p.y},w,h,turn,tint,layer,flip);
+            };
+            auto lights = styles::tabby::rainbow(std::llround(brush.saved.x / 30.f),
+                                                 std::llround(brush.saved.y / 30.f));
+            styles::tabby::draw(whole, t, lights, stamp);
+            return;
+        }
         if (t.style == Style::BlackBlizzard) {
             auto patch = styles::blizzard::patchIndex(std::llround(brush.saved.x / 30.f),
                                                       std::llround(brush.saved.y / 30.f));
@@ -3072,7 +3099,9 @@ namespace {
             if (theme.usesLandscape()) {
                 if (onDecorationLayer && object->m_zOrder>=frameOrder && object->m_zOrder<=frameOrder+7 &&
                     (object->m_objectID==panelID || object->m_objectID==circleID || object->m_objectID==slopePanelID || object->m_objectID==haloID || object->m_objectID==glowID || (theme.zodiac() && object->m_objectID==1292) ||
-                     (theme.style==Style::BlackBlizzard && object->m_objectID==cornerGlowID)))
+                     (theme.style==Style::BlackBlizzard && object->m_objectID==cornerGlowID) ||
+                     (theme.style==Style::Tabby && (object->m_objectID==styles::tabby::gradientID ||
+                                                    object->m_objectID==styles::tabby::glintID))))
                     facets.index(object,Membership(object).signature(),theme.style==Style::PolarGradient &&
                         (object->m_zOrder==frameOrder+1 || object->m_zOrder==frameOrder+4));
                 return;

@@ -45,6 +45,11 @@ namespace accents {
             line(x+w,y,x,y-h,.043f,tint); line(x,y-h,x-w,y,.043f,tint);
         };
         switch (t.style) {
+            case Tabby:
+                line(-.20f,-.15f,-.20f,.15f,.08f,t.frame);
+                line(-.20f,.15f,.07f,.15f,.05f,t.glow);
+                if (focal) disc(.18f,-.12f,.09f,t.accent);
+                return;
             case BlackBlizzard:
                 line(-.22f,-.12f,.20f,.09f,.035f,t.secondary);
                 line(-.18f,-.07f,-.04f,.00f,.020f,t.accent);

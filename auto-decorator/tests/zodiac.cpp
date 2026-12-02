@@ -1,5 +1,6 @@
 #include "../src/relief.hpp"
 #include "../src/black-blizzard.hpp"
+#include "../src/tabby.hpp"
 #include <cassert>
 
 int main() {
@@ -44,6 +45,22 @@ int main() {
         }
     }
 
+    auto const& tabby=styles::resolve("Tabby");
+    assert(tabby.style==styles::Style::Tabby && tabby.usesLandscape());
+    assert(styles::tabFor(tabby.style)==styles::Tab::Levels);
+    assert(styles::themes[static_cast<size_t>(tabby.style)].name==tabby.name);
+    assert(relief::material(tabby.style).body==tabby.face);
+    for (int x=-3; x<=3; ++x) for (int y=-3; y<=3; ++y) {
+        auto stripe=styles::tabby::rainbow(x,y);
+        assert(stripe!=styles::tabby::rainbow(x+1,y));
+        assert(stripe!=styles::tabby::rainbow(x,y+1));
+        assert(stripe==styles::tabby::rainbow(x+2,y));
+    }
+    for (auto band : styles::tabby::stripes) {
+        assert(band.upper-band.lower==30 && !band.tint.empty());
+        assert(band.left-15>=5444 && band.left+22+15<=5500);
+        assert(band.lower-15>=-17 && band.upper+15<=79);
+    }
     auto const& blizzard=styles::resolve("Black Blizzard");
     assert(blizzard.style==styles::Style::BlackBlizzard && blizzard.usesLandscape());
     assert(styles::tabFor(blizzard.style)==styles::Tab::Levels);
