@@ -1,3 +1,4 @@
+import 'auth_cooldown.dart';
 import 'package:komet/core/config/winter_build.dart';
 import 'dart:async';
 import 'package:flutter/gestures.dart';
@@ -40,6 +41,8 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _phoneController = TextEditingController();
   late CountryName _selectedCountry;
   bool _isPhoneValid = false;
+  bool _requestPending = false;
+  final _requestCooldown = AuthCooldown();
   bool _isTOSRead = false;
   String? _phoneError;
   Timer? _phoneErrorTimer;
@@ -472,6 +475,14 @@ class _LoginScreenState extends State<LoginScreen> {
                         onPressed: () async {
                           Navigator.pop(context);
 
+                          if (_requestPending) return;
+                          final wait = _requestCooldown.remainingAt(
+                            DateTime.now(),
+                          );
+                          if (wait > 0) {
+                            _showPhoneError('Повторите через $wait с');
+                            return;
+                          }
                           final fullPhone =
                               '${_selectedCountry.phoneCode}${_phoneController.text}';
 
@@ -482,6 +493,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             return;
                           }
 
+                          setState(() => _requestPending = true);
                           try {
                             final result = await accountModule.requestCode(
                               fullPhone,
@@ -501,11 +513,15 @@ class _LoginScreenState extends State<LoginScreen> {
                             );
                           } catch (e) {
                             if (!screenContext.mounted) return;
+                            _requestCooldown.observe(e, DateTime.now());
                             _showPhoneError(
                               isSessionStateError(e)
                                   ? 'Нет соединения с сервером. Попробуйте ещё раз.'
                                   : e.toString(),
                             );
+                          } finally {
+                            if (mounted)
+                              setState(() => _requestPending = false);
                           }
                         },
                         child: Text(
@@ -763,15 +779,16 @@ class _LoginScreenState extends State<LoginScreen> {
                               Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  if (!isWinterMax) IconButton(
-                                    onPressed: () =>
-                                        _showSecurityOptions(context),
-                                    icon: Icon(
-                                      Symbols.admin_panel_settings,
-                                      color: cs.onSurfaceVariant,
-                                      weight: 400,
+                                  if (!isWinterMax)
+                                    IconButton(
+                                      onPressed: () =>
+                                          _showSecurityOptions(context),
+                                      icon: Icon(
+                                        Symbols.admin_panel_settings,
+                                        color: cs.onSurfaceVariant,
+                                        weight: 400,
+                                      ),
                                     ),
-                                  ),
                                   IconButton(
                                     onPressed: _showLanguagePicker,
                                     icon: Icon(
@@ -796,18 +813,22 @@ class _LoginScreenState extends State<LoginScreen> {
                                       color: cs.primaryContainer,
                                       borderRadius: BorderRadius.circular(26),
                                     ),
-                                    child: Icon(Icons.ac_unit_rounded,
-                                        color: cs.onPrimaryContainer, size: 42),
+                                    child: Icon(
+                                      Icons.ac_unit_rounded,
+                                      color: cs.onPrimaryContainer,
+                                      size: 42,
+                                    ),
                                   )
-                                else GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: _onLogoTap,
-                                  child: Image.asset(
-                                    'assets/komet.png',
-                                    height: 80,
-                                    color: cs.onSurface,
+                                else
+                                  GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: _onLogoTap,
+                                    child: Image.asset(
+                                      'assets/komet.png',
+                                      height: 80,
+                                      color: cs.onSurface,
+                                    ),
                                   ),
-                                ),
                                 const SizedBox(height: 16),
                                 Text(
                                   isWinterMax ? 'Winter MAX' : l10n.loginTitle,
@@ -820,9 +841,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                 const SizedBox(height: 8),
                                 Text(
                                   isWinterMax
-                                      ? (Localizations.localeOf(context).languageCode == 'ru'
-                                          ? 'Войдите по номеру своего аккаунта MAX'
-                                          : 'Sign in with your MAX phone number')
+                                      ? (Localizations.localeOf(
+                                                  context,
+                                                ).languageCode ==
+                                                'ru'
+                                            ? 'Войдите по номеру своего аккаунта MAX'
+                                            : 'Sign in with your MAX phone number')
                                       : l10n.loginSubtitle,
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
@@ -945,18 +969,19 @@ class _LoginScreenState extends State<LoginScreen> {
                                 : const SizedBox.shrink(),
                           ),
                           const SizedBox(height: 16),
-                          if (!isWinterMax) TextButton(
-                            onPressed: () => _showOtherLoginMethods(context),
-                            child: Text(
-                              l10n.loginOtherSignInMethods,
-                              style: TextStyle(
-                                color: cs.primary,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w400,
-                                height: 1.4,
+                          if (!isWinterMax)
+                            TextButton(
+                              onPressed: () => _showOtherLoginMethods(context),
+                              child: Text(
+                                l10n.loginOtherSignInMethods,
+                                style: TextStyle(
+                                  color: cs.primary,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w400,
+                                  height: 1.4,
+                                ),
                               ),
                             ),
-                          ),
                           const Spacer(),
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.end,
@@ -1001,7 +1026,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               Padding(
                                 padding: const EdgeInsets.only(bottom: 16.0),
                                 child: FloatingActionButton(
-                                  onPressed: !_isPhoneValid
+                                  onPressed: !_isPhoneValid || _requestPending
                                       ? null
                                       : (_isOnline
                                             ? _validateAndSubmit

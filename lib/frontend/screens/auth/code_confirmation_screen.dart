@@ -1,3 +1,4 @@
+import 'auth_cooldown.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:komet/l10n/app_localizations.dart';
@@ -49,6 +50,8 @@ class _CodeConfirmationScreenState extends State<CodeConfirmationScreen>
 
   late String _token;
   bool _verifying = false;
+  bool _needsNewCode = false;
+  final _verifyCooldown = AuthCooldown();
 
   @override
   String get connectionDroppedMessage =>
@@ -98,46 +101,13 @@ class _CodeConfirmationScreenState extends State<CodeConfirmationScreen>
   }
 
   @override
-  Future<void> recoverStaleSession() async {
-    if (recovering) return;
-    setState(() => recovering = true);
-    try {
-      if (api.state != SessionState.online) {
-        final back = await api.stateStream
-            .firstWhere((s) => s == SessionState.online)
-            .timeout(
-              const Duration(seconds: 12),
-              onTimeout: () => SessionState.disconnected,
-            );
-        if (back != SessionState.online) {
-          if (mounted) {
-            showCustomNotification(context, 'Нет соединения с сервером');
-          }
-          return;
-        }
-      }
-      final fresh = await accountModule.requestCode(widget.rawPhone);
-      if (!mounted) return;
-      setState(() {
-        _token = fresh.token;
-        sessionEpoch = api.sessionEpoch;
-        dropNotified = false;
-        _codeController.clear();
-        _errorMessage = null;
-      });
-      _startTimer();
-      _listenForSmsCode();
-      showCustomNotification(
-        context,
-        'Соединение восстановлено — выслали новый код',
-      );
-    } catch (e) {
-      if (mounted) {
-        showCustomNotification(context, 'Не удалось обновить код: $e');
-      }
-    } finally {
-      if (mounted) setState(() => recovering = false);
-    }
+  void recoverStaleSession() {
+    if (!mounted || _needsNewCode) return;
+    setState(() {
+      _needsNewCode = true;
+      _codeController.clear();
+      _errorMessage = 'Сессия входа завершилась. Запросите новый код вручную.';
+    });
   }
 
   void _scheduleKeyboardOpen() {
@@ -170,9 +140,9 @@ class _CodeConfirmationScreenState extends State<CodeConfirmationScreen>
     SystemChannels.textInput.invokeMethod<void>('TextInput.show');
   }
 
-  void _startTimer() {
+  void _startTimer([int seconds = 30]) {
     _timer?.cancel();
-    _timerSeconds = 30;
+    _timerSeconds = seconds;
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       setState(() {
         if (_timerSeconds > 0) {
@@ -192,7 +162,7 @@ class _CodeConfirmationScreenState extends State<CodeConfirmationScreen>
   }
 
   void _applyAutoCode(String code) {
-    if (_verifying || recovering) return;
+    if (_verifying || recovering || _needsNewCode) return;
     if (_codeController.text == code) return;
     _codeController.text = code;
     _codeController.selection = TextSelection.collapsed(offset: code.length);
@@ -210,16 +180,52 @@ class _CodeConfirmationScreenState extends State<CodeConfirmationScreen>
     });
   }
 
-  void _resendCode() {
-    if (_timerSeconds == 0) {
-      _startTimer();
+  Future<void> _resendCode() async {
+    if (_timerSeconds > 0 || recovering || _verifying) return;
+    if (api.state != SessionState.online) {
+      _showError('Нет соединения с сервером');
+      return;
+    }
+    final epoch = api.sessionEpoch;
+    setState(() => recovering = true);
+    _startTimer();
+    try {
+      final result = await accountModule.resendCode(widget.rawPhone);
+      if (!mounted) return;
+      if (api.sessionEpoch != epoch || api.state != SessionState.online) {
+        recoverStaleSession();
+        return;
+      }
+      _errorTimer?.cancel();
+      setState(() {
+        _token = result.token;
+        sessionEpoch = epoch;
+        dropNotified = false;
+        _needsNewCode = false;
+        _codeController.clear();
+        _errorMessage = null;
+      });
+      _listenForSmsCode();
+    } catch (e) {
+      if (!mounted) return;
+      if (e is PacketError && (e.retryAfterSeconds ?? 0) > _timerSeconds) {
+        _startTimer(e.retryAfterSeconds!);
+      }
+      _showError(e.toString());
+    } finally {
+      if (mounted) setState(() => recovering = false);
     }
   }
 
   Future<void> _verifyCode() async {
     if (_codeController.text.length != 6 || recovering || _verifying) return;
 
-    if (sessionStale) {
+    final wait = _verifyCooldown.remainingAt(DateTime.now());
+    if (wait > 0) {
+      _showError('Повторите через $wait с');
+      return;
+    }
+    if (_needsNewCode || sessionStale) {
       recoverStaleSession();
       return;
     }
@@ -293,6 +299,7 @@ class _CodeConfirmationScreenState extends State<CodeConfirmationScreen>
       );
     } catch (e) {
       if (!mounted) return;
+      _verifyCooldown.observe(e, DateTime.now());
       if (!verified && (isSessionStateError(e) || sessionStale)) {
         recoverStaleSession();
       } else {
@@ -482,7 +489,9 @@ class _CodeConfirmationScreenState extends State<CodeConfirmationScreen>
                     : const SizedBox.shrink(),
               ),
               GestureDetector(
-                onTap: _resendCode,
+                onTap: _timerSeconds > 0 || recovering || _verifying
+                    ? null
+                    : _resendCode,
                 child: AnimatedDefaultTextStyle(
                   duration: const Duration(milliseconds: 200),
                   style: TextStyle(

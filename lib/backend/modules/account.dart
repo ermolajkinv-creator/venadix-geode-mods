@@ -183,11 +183,15 @@ class AccountModule {
 
     final result = VerifyCodeResult(payload: data.cast<dynamic, dynamic>());
 
+    if (result.requiresPassword) return result;
     final sessionToken = result.loginToken ?? result.registerToken;
+    if (sessionToken == null || sessionToken.isEmpty) {
+      throw const PacketError('Сервер не подтвердил вход');
+    }
     final verifiedProfile = _profileFromVerifyPayload(result.payload);
     final accountId = result.accountId ?? verifiedProfile?.id;
 
-    if (sessionToken != null && accountId != null) {
+    if (accountId != null) {
       if (result.loginToken != null && verifiedProfile != null) {
         await AppDatabase.saveProfile(verifiedProfile, isActive: true);
       }
@@ -645,7 +649,9 @@ class AccountModule {
   Future<ProfileData> _resurrectProfile(int accountId) async {
     if (DebugTest.berserk) {
       await AppDatabase.deleteAccount(accountId);
-      logger.w('login: [BERSERK] профиль удалён из БД, форсирую регенерацию (id=$accountId)');
+      logger.w(
+        'login: [BERSERK] профиль удалён из БД, форсирую регенерацию (id=$accountId)',
+      );
     } else {
       final cached = await AppDatabase.loadProfile(accountId);
       if (cached != null) return cached;
@@ -656,11 +662,15 @@ class AccountModule {
     try {
       final fetched = await ContactsModule.fetchSelfProfile(_api, accountId);
       if (fetched != null) {
-        logger.i('login: профиль восстановлен через CONTACT_INFO (id=$accountId)');
+        logger.i(
+          'login: профиль восстановлен через CONTACT_INFO (id=$accountId)',
+        );
         return fetched;
       }
     } catch (e) {
-      logger.w('login: восстановление профиля через CONTACT_INFO не удалось: $e');
+      logger.w(
+        'login: восстановление профиля через CONTACT_INFO не удалось: $e',
+      );
     }
 
     logger.w('login: профиль недоступен, использую заглушку (id=$accountId)');

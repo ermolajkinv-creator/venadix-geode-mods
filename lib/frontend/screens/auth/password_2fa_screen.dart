@@ -1,3 +1,4 @@
+import 'auth_cooldown.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../../backend/modules/account/account_models.dart';
@@ -25,6 +26,7 @@ class _Password2FAScreenState extends State<Password2FAScreen>
   final TextEditingController _passwordController = TextEditingController();
   bool _isPasswordVisible = false;
   bool _isLoading = false;
+  final _verifyCooldown = AuthCooldown();
 
   @override
   String get connectionDroppedMessage => 'Соединение прервалось…';
@@ -53,6 +55,11 @@ class _Password2FAScreenState extends State<Password2FAScreen>
   Future<void> _checkPassword() async {
     if (_passwordController.text.isEmpty || _isLoading || recovering) return;
 
+    final wait = _verifyCooldown.remainingAt(DateTime.now());
+    if (wait > 0) {
+      showCustomNotification(context, 'Повторите через $wait с');
+      return;
+    }
     if (sessionStale) {
       recoverStaleSession();
       return;
@@ -104,10 +111,11 @@ class _Password2FAScreenState extends State<Password2FAScreen>
       });
 
       final l10n = AppLocalizations.of(context)!;
-      if (!passed && (isSessionStateError(e) || sessionStale)) {
-        recoverStaleSession();
-      } else if (e is WrongPasswordException) {
+      _verifyCooldown.observe(e, DateTime.now());
+      if (e is IncorrectSecondFactor || e is WrongPasswordException) {
         showCustomNotification(context, l10n.passwordEntryWrongPassword);
+      } else if (!passed && (isSessionStateError(e) || sessionStale)) {
+        recoverStaleSession();
       } else {
         showCustomNotification(context, l10n.devicesGenericError('$e'));
       }
