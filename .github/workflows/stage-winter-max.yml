@@ -1,0 +1,22 @@
+name: Stage Winter MAX
+on:
+  push:
+    branches: [android/winter-max]
+    paths: ['.github/workflows/stage-winter-max.yml']
+permissions: {contents: write, actions: read}
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          QA: 46894920423
+        run: |
+          set -euo pipefail
+          tag=winter-max-v0.2.0
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
+          gh run watch "$QA" --exit-status -i 20 > "$RUNNER_TEMP/qa.log"
+          gh run download "$QA" -n winter-max-arm64-v8a -D "$RUNNER_TEMP/arm64"
+          gh run download "$QA" -n winter-max-login -D "$RUNNER_TEMP/login"
+          gh release upload "$tag" "$RUNNER_TEMP/arm64/client.apk" "$RUNNER_TEMP/login/login.png" --clobber
