@@ -57,6 +57,17 @@ jobs:
       - name: Build x86-64 browser and privacy test
         working-directory: winter-browser
         run: ./gradlew -PgeckoAbi=x86_64 :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Save browser for paired LocalMind tests
+        run: |
+          mkdir -p "$RUNNER_TEMP/peers"
+          cp winter-browser/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/peers/browser.apk"
+          cp winter-browser/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$RUNNER_TEMP/peers/test.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-apks
+          path: ${{ runner.temp }}/peers
+          compression-level: 0
+          retention-days: 7
       - name: Prepare the peer and model for the cross-app test
         if: github.ref_name == 'qa/browser-localmind-1.4'
         run: |

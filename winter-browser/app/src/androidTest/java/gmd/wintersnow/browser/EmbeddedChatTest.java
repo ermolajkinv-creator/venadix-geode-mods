@@ -38,12 +38,20 @@ public class EmbeddedChatTest {
     @Test public void missingProviderOffersSetupAndPreservesQuestion() {
         Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
         Assume.assumeTrue(LocalMindConnection.provider(context)==null);
-        ChatSession chat=new ChatSession();
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
-            chat.draft="Мой вопрос";chat.send(context);
-            assertFalse(chat.busy());assertTrue(chat.canRetry());assertTrue(chat.status.contains("LocalMind"));
-            assertEquals("Мой вопрос",chat.turns.get(0).question);
-        });
+        try(ActivityScenario<BrowserActivity> scenario=ActivityScenario.launch(BrowserActivity.class)){
+            scenario.onActivity(a->{
+                tap(a,"Вкладки");tap(a,"Новая вкладка");
+                assertFalse(control(a,"Отправить в LocalMind").isEnabled());
+                ((EditText)control(a,"Спросить LocalMind")).setText("Мой вопрос");
+                tap(a,"Отправить в LocalMind");
+                ChatSession chat=browser(a).current.chat;
+                assertFalse(chat.busy());assertTrue(chat.canRetry());assertTrue(chat.status.contains("LocalMind"));
+                assertEquals("Мой вопрос",chat.turns.get(0).question);
+                tap(a,"Вернуться к сайту");
+                assertTrue(browser(a).current.url.isEmpty());
+                assertEquals("",((EditText)control(a,"Спросить LocalMind")).getText().toString());
+            });
+        }
     }
 
     @Test public void actualOfflineAnswerAndPrivateSessionLifetime() throws Exception {
@@ -54,9 +62,9 @@ public class EmbeddedChatTest {
         try(ActivityScenario<BrowserActivity> scenario=ActivityScenario.launch(BrowserActivity.class)){
             AtomicReference<ChatSession> normal=new AtomicReference<>(),secret=new AtomicReference<>();
             scenario.onActivity(a->{
-                tap(a,"ИИ");normal.set(browser(a).current.chat);
-                ((EditText)control(a,"Сообщение")).setText("What is 2 + 2? Reply with only one digit.");
-                tap(a,"Отправить");
+                tap(a,"Вкладки");tap(a,"Новая вкладка");
+                ((EditText)control(a,"Спросить LocalMind")).setText("What is 2 + 2? Reply with only one digit.");
+                tap(a,"Отправить в LocalMind");normal.set(browser(a).current.chat);
                 assertTrue(normal.get().busy());
             });
             scenario.recreate();
@@ -73,16 +81,16 @@ public class EmbeddedChatTest {
                     ChatSession.Turn answer=normal.get().turns.get(0);
                     assertTrue(normal.get().status,answer.complete);
                     assertFalse("The selected model returned an empty answer",answer.answer.trim().isEmpty());
-                    tap(a,"Инкогнито");tap(a,"ИИ");secret.set(browser(a).current.chat);
+                    tap(a,"Вкладки");tap(a,"Инкогнито");tap(a,"ИИ");secret.set(browser(a).current.chat);
                     assertNotSame(normal.get(),secret.get());
                     assertTrue(secret.get().turns.isEmpty());
                     assertNotEquals(0,a.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE);
                     ((EditText)control(a,"Сообщение")).setText("private-chat-marker");
-                    tap(a,"Отправить");tap(a,"Обычный");
+                    tap(a,"Отправить");tap(a,"Вкладки");tap(a,"Обычный");
                     assertFalse(secret.get().busy());assertTrue(secret.get().turns.isEmpty());
                     tap(a,"ИИ");assertSame(normal.get(),browser(a).current.chat);
-                    tap(a,"Инкогнито");tap(a,"ИИ");assertTrue(browser(a).current.chat.turns.isEmpty());
-                    tap(a,"Обычный");
+                    tap(a,"Вкладки");tap(a,"Инкогнито");tap(a,"ИИ");assertTrue(browser(a).current.chat.turns.isEmpty());
+                    tap(a,"Вкладки");tap(a,"Обычный");
                     String prefs=context.getSharedPreferences("ordinary-browser",0).getString("state","");
                     assertFalse(prefs.contains("private-chat-marker"));assertFalse(prefs.contains("one digit"));
                 });

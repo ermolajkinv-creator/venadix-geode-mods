@@ -22,8 +22,13 @@ final class ChatSession {
     void send(Context context) {
         String question = draft.trim();
         if (busy() || question.isEmpty()) return;
-        turns.add(new Turn(question));
         draft = "";
+        sendPrompt(context, question);
+    }
+
+    void sendPrompt(Context context, String question) {
+        if (busy() || question.isEmpty()) return;
+        turns.add(new Turn(question));
         run(context);
     }
 

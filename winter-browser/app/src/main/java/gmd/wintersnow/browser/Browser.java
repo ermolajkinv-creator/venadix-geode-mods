@@ -28,6 +28,7 @@ final class Browser {
     static final class Tab {
         final String contextId;
         String url, title;
+        String homeDraft = "";
         ChatSession chat;
         GeckoSession session;
         boolean back, forward, failed, loading;
@@ -44,6 +45,7 @@ final class Browser {
 
     static final class Visit {
         final String url, title;
+        String homeDraft = "";
         Visit(String url, String title) { this.url = url; this.title = title; }
     }
 
@@ -179,6 +181,7 @@ final class Browser {
     }
 
     private void closeSession(Tab t) {
+        t.homeDraft = "";
         if (t == normalPage) normalPage = null;
         if (t == privatePage) privatePage = null;
         if (t.chat != null) t.chat.clear();

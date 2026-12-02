@@ -38,8 +38,8 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
     private static final int WHITE=0xFFF4F6FC, MUTED=0xFF49616F, FOG=0xFFB7C0D6;
     private static final int ICE=0xFFB1E4F8, IRIS=0xFFD4C8FD;
     private Browser browser;
-    private LinearLayout shell, mast, modeBar, addressRow, rail;
-    private TextView ordinary, incognito, ai, counter, brand;
+    private LinearLayout shell, addressRow, rail, tray;
+    private TextView ai, counter;
     private ChatPanel chatPanel;
     private ChatSession shownChat;
     private EditText address;
@@ -48,7 +48,7 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
     private LinearLayout landing;
     private View landingLayer;
     private ProgressBar progress;
-    private Symbol back, forward, reload;
+    private Symbol go;
     private boolean paintedPrivate, foreground, initializedColors;
     private Browser.Tab homeTab;
     private int homeState;
@@ -97,7 +97,8 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
         out.clear();
     }
     @Override public void onBackPressed() {
-        if (browser.current.chat != null) { hideInput(); browser.returnToPages(); }
+        if (tray != null) closeTray();
+        else if (browser.current.chat != null) { hideInput(); browser.returnToPages(); }
         else if (address.hasFocus()) { finishInput(); refresh(); }
         else if (browser.current.back && browser.current.session != null) browser.current.session.goBack();
         else if (browser.tabs().size()>1) browser.close(browser.current);
@@ -130,10 +131,6 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
     private void clickable(View v,String label,Runnable action) {
         v.setContentDescription(label);v.setFocusable(true);v.setOnClickListener(clicked->action.run());
     }
-    private TextView segment(String label, boolean privateMode) {
-        TextView t=text(label,14);t.setGravity(Gravity.CENTER);t.setTypeface(Typeface.create("sans-serif-medium",0));
-        clickable(t,label,()->switchMode(privateMode));modeBar.addView(t,fill());return t;
-    }
     private Symbol control(LinearLayout into,String icon,String label,Runnable action,boolean expand) {
         Symbol s=new Symbol(this,icon);clickable(s,label,action);
         into.addView(s,expand?fill():new LinearLayout.LayoutParams(dp(48),dp(48)));return s;
@@ -147,22 +144,14 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
             android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
             v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;
         });
-        mast=row();pad(mast,12,0);shell.addView(mast,-1,dp(50));
-        Symbol logo=new Symbol(this,"mountain");mast.addView(logo,dp(30),dp(32));
-        brand=text("Winter",21);brand.setTypeface(Typeface.DEFAULT,Typeface.BOLD);pad(brand,8,0);
-        mast.addView(brand,fill());
-        counter=text("1",16);counter.setGravity(Gravity.CENTER);counter.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        clickable(counter,"Вкладки",this::tabsDialog);mast.addView(counter,dp(48),dp(40));
-        control(mast,"menu","Меню",this::menu,false);
-        modeBar=row();pad(modeBar,3,3);
-        LinearLayout.LayoutParams m=new LinearLayout.LayoutParams(-1,dp(46));m.setMargins(dp(12),0,dp(12),dp(8));
-        shell.addView(modeBar,m);ordinary=segment("Обычный",false);incognito=segment("Инкогнито",true);
-        ai=text("ИИ",14);ai.setGravity(Gravity.CENTER);ai.setTypeface(Typeface.create("sans-serif-medium",0));
-        clickable(ai,"ИИ",this::openChat);modeBar.addView(ai,fill());
-        addressRow=row();pad(addressRow,4,0);
-        LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,dp(47));ap.setMargins(dp(12),0,dp(12),dp(6));
-        shell.addView(addressRow,ap);
-        control(addressRow,"search","Ввести адрес",this::focusAddress,false);
+        stage=new FrameLayout(this);
+        shell.addView(stage,new LinearLayout.LayoutParams(-1,0,1));
+        createSurface();
+        progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(100);shell.addView(progress,-1,dp(2));
+        rail=row();pad(rail,6,0);shell.addView(rail,-1,dp(60));
+        addressRow=row();pad(addressRow,10,0);
+        rail.addView(addressRow,new LinearLayout.LayoutParams(0,dp(46),1));
         address=new EditText(this);address.setSingleLine(true);address.setTextSize(15);
         address.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         address.setImeOptions(EditorInfo.IME_ACTION_GO|EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING|EditorInfo.IME_FLAG_NO_EXTRACT_UI);
@@ -175,17 +164,14 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
             return false;
         });
         addressRow.addView(address,fill());
-        control(addressRow,"go","Перейти",this::submit,false);
-        progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
-        progress.setMax(100);shell.addView(progress,-1,dp(2));
-        stage=new FrameLayout(this);shell.addView(stage,new LinearLayout.LayoutParams(-1,0,1));
-        createSurface();
-        rail=row();shell.addView(rail,-1,dp(52));
-        back=control(rail,"back","Назад",()->{if(browser.current.session!=null)browser.current.session.goBack();},true);
-        forward=control(rail,"forward","Вперёд",()->{if(browser.current.session!=null)browser.current.session.goForward();},true);
-        reload=control(rail,"reload","Обновить",()->{if(browser.current.loading && browser.current.session!=null)
-            browser.current.session.stop();else browser.revisit();},true);
-        control(rail,"plus","Новая вкладка",()->{finishInput();browser.newTab();focusAddress();},true);
+        go=control(addressRow,"go","Перейти",this::submit,false);
+        address.setOnFocusChangeListener((v,focus)->go.setVisibility(focus?View.VISIBLE:View.GONE));
+        go.setVisibility(View.GONE);
+        ai=text("✦",24);ai.setGravity(Gravity.CENTER);clickable(ai,"ИИ",this::openChat);
+        rail.addView(ai,dp(48),dp(48));
+        counter=text("1",16);counter.setGravity(Gravity.CENTER);counter.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        clickable(counter,"Вкладки",this::tabsDialog);rail.addView(counter,dp(48),dp(48));
+        control(rail,"menu","Меню",this::menu,false);
         shell.requestFocus();
     }
     private void createSurface() {
@@ -214,6 +200,7 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
         shell.requestFocus();
     }
     private void openChat(){
+        closeTray();
         if (!WinterIntegration.embeddedChat(this)) {
             showDialog(new AlertDialog.Builder(this).setTitle("Включить чат на устройстве?")
                 .setMessage("Сообщения обработает модель, выбранная в LocalMind.")
@@ -224,6 +211,7 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
         if(browser.current.chat==null){hideInput();browser.openChat();}
     }
     private void updateChatSetting(){
+        homeTab=null;
         if(!WinterIntegration.embeddedChat(this)){
             for(Browser.Tab tab:new ArrayList<>(browser.normal))if(tab.chat!=null)tab.chat.clear();
             for(Browser.Tab tab:new ArrayList<>(browser.hidden))if(tab.chat!=null)tab.chat.clear();
@@ -232,6 +220,7 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
         refresh();
     }
     private void switchMode(boolean wantPrivate) {
+        closeTray();
         if(wantPrivate==browser.isPrivate()){
             if(browser.current.chat!=null){hideInput();browser.returnToPages();}
             return;
@@ -257,6 +246,7 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
         }
     }
     @Override public void detachPage() {
+        closeTray();
         detachChat();
         web.coverUntilFirstPaint(bg());
         if(web.getSession()!=null)web.releaseSession();
@@ -270,14 +260,15 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
         getWindow().setStatusBarColor(bg());getWindow().setNavigationBarColor(bg());
         getWindow().getDecorView().setSystemUiVisibility(darkChrome()?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
                 |(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));
-        brand.setTextColor(fg());counter.setTextColor(fg());counter.setBackground(shape(panel(),14));
-        modeBar.setBackground(shape(panel(),18));
-        for (TextView tab : new TextView[]{ordinary,incognito,ai}) tab.setBackground(null);
-        addressRow.setBackground(shape(darkChrome()?0xFF242E42:0xFFFFFFFF,17));
-        address.setTextColor(fg());address.setHintTextColor(muted());progress.setProgressTintList(ColorStateList.valueOf(darkChrome()?IRIS:0xFF216D8A));
-        mast.invalidate();rail.invalidate();
-        for (LinearLayout bar : new LinearLayout[]{mast,addressRow,rail})
-            for(int i=0;i<bar.getChildCount();i++)bar.getChildAt(i).invalidate();
+        counter.setTextColor(fg());
+        GradientDrawable outline=shape(panel(),14);
+        outline.setStroke(dp(1),muted());counter.setBackground(outline);
+        ai.setTextColor(fg());
+        addressRow.setBackground(shape(panel(),23));
+        address.setTextColor(fg());address.setHintTextColor(muted());
+        progress.setProgressTintList(ColorStateList.valueOf(darkChrome()?IRIS:0xFF216D8A));
+        for(int i=0;i<rail.getChildCount();i++)rail.getChildAt(i).invalidate();
+
     }
     @Override public void refresh() {
         boolean p=browser.isPrivate();
@@ -295,17 +286,16 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
         Browser.Tab tab=browser.current;
         boolean chat = tab.chat != null;
         if(chat && !WinterIntegration.embeddedChat(this)){browser.returnToPages();return;}
-        TextView active = chat ? ai : p ? incognito : ordinary;
-        for (TextView t : new TextView[]{ordinary,incognito,ai}) {
-            if (t.getBackground()==null || t.isSelected()!=(t==active) || t.getCurrentTextColor()!=(t==active?BLACK:muted())) {
-                t.setSelected(t==active);t.setTextColor(t==active?BLACK:muted());
-                t.setBackground(shape(t==active?accent():0,15));
-            }
-        }
         addressRow.setVisibility(chat?View.GONE:View.VISIBLE);
-        rail.setVisibility(chat?View.GONE:View.VISIBLE);
+        if(chat) {
+            ai.setText("‹   К вкладке");ai.setTextSize(16);ai.setLayoutParams(new LinearLayout.LayoutParams(0,dp(48),1));
+            clickable(ai,"Вернуться к сайту",()->{hideInput();browser.returnToPages();});
+        } else {
+            ai.setText("✦");ai.setTextSize(24);ai.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));
+            clickable(ai,"ИИ",this::openChat);
+        }
         counter.setText(Integer.toString(browser.tabs().size()));
-        counter.setContentDescription("Вкладки: "+browser.tabs().size());
+        counter.setContentDescription("Вкладки");
         if(chat){
             if (landingLayer!=null){stage.removeView(landingLayer);landingLayer=null;homeTab=null;}
             progress.setVisibility(View.GONE);
@@ -314,7 +304,7 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
                 detachChat();
                 chatPanel=new ChatPanel(this,tab.chat,darkChrome(),p);
                 stage.addView(chatPanel,new FrameLayout.LayoutParams(-1,-1));
-                shownChat=tab.chat;
+                shownChat=tab.chat;enter(chatPanel);
             }
             return;
         }
@@ -327,9 +317,6 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
         if(tab.session!=null && tab.session.isOpen() && web.getVisibility()!=View.VISIBLE && foreground && page)tab.session.setActive(true);
         web.setVisibility(page?View.VISIBLE:View.GONE);
         if(!address.hasFocus() && !address.getText().toString().equals(tab.url))address.setText(tab.url);
-        back.setEnabled(tab.back);forward.setEnabled(tab.forward);reload.setEnabled(!tab.url.isEmpty());
-        back.setAlpha(tab.back?1f:.3f);forward.setAlpha(tab.forward?1f:.3f);reload.setAlpha(tab.url.isEmpty()?.3f:1f);
-        reload.icon=tab.loading?"stop":"reload";reload.invalidate();reload.setContentDescription(tab.loading?"Остановить":"Обновить");
         progress.setVisibility(tab.loading?View.VISIBLE:View.INVISIBLE);progress.setProgress(tab.progress);
         if(page){
             if(landingLayer!=null){stage.removeView(landingLayer);landingLayer=null;}
@@ -344,12 +331,12 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
     }
     private void showLanding(Browser.Tab tab,int state) {
         if(landingLayer!=null)stage.removeView(landingLayer);
-        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(bg());landingLayer=scroll;
+        ScrollView scroll=new ScrollView(this);enter(scroll);scroll.setFillViewport(true);scroll.setBackgroundColor(bg());landingLayer=scroll;
         stage.addView(scroll,new FrameLayout.LayoutParams(-1,-1));landing=column();
-        landing.setGravity(Gravity.CENTER_VERTICAL);pad(landing,26,16);scroll.addView(landing);
+        landing.setGravity(Gravity.CENTER_VERTICAL);pad(landing,22,18);scroll.addView(landing);
         Symbol emblem=new Symbol(this,state==1?"private":state==2?"reload":"mountain");
         emblem.setBackground(shape(accent(),22));emblem.onAccent=true;landing.addView(emblem,dp(70),dp(64));
-        TextView title=text(state==1?"Инкогнито":state==2?"Страница недоступна":"Новая вкладка",32);
+        TextView title=text(state==1?"Инкогнито":state==2?"Страница недоступна":"Winter Browser",32);
         title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);title.setPadding(0,dp(16),0,dp(6));landing.addView(title);
         if(state==1 || state==2){
             TextView subtitle=text(state==1?"При выходе удалятся все вкладки, cookie и история этого сеанса.":"Проверь адрес или подключение к интернету.",16);
@@ -357,7 +344,10 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
         }
         if(state==2)tile(landing,"Повторить",browser::revisit);
         else {
-            tile(landing,"Ввести адрес или запрос",this::focusAddress);
+            if(WinterIntegration.embeddedChat(this)) addHomeChat(tab);
+            if(state==0 && browser.history.isEmpty()){
+                tile(landing,"Википедия",()->browser.navigate("https://ru.wikipedia.org/"));
+            }
             if(state==0 && !browser.history.isEmpty()){
                 TextView heading=text("Недавние",14);heading.setTextColor(muted());heading.setPadding(0,dp(20),0,dp(5));landing.addView(heading);
                 for(int i=0;i<Math.min(3,browser.history.size());i++) {
@@ -366,6 +356,49 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
             }
         }
     }
+    private void enter(View view) {
+        if(!android.animation.ValueAnimator.areAnimatorsEnabled())return;
+        view.setTranslationY(dp(8));view.setAlpha(.75f);
+        view.animate().translationY(0).alpha(1).setDuration(160)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+    }
+    private void addHomeChat(Browser.Tab tab) {
+        TextView heading=text("LocalMind",16);
+        heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        heading.setPadding(0,dp(16),0,dp(6));landing.addView(heading);
+        LinearLayout box=row();pad(box,12,2);box.setBackground(shape(panel(),22));landing.addView(box,-1,-2);
+        EditText input=new EditText(this);
+        input.setSingleLine(true);input.setSaveEnabled(false);input.setBackgroundColor(0);
+        input.setTextColor(fg());input.setTextSize(16);input.setHintTextColor(muted());
+        input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        input.setImeOptions(EditorInfo.IME_ACTION_SEND|EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING|EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        input.setHint("Спросить LocalMind");input.setContentDescription("Спросить LocalMind");
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4000)});
+        input.setText(tab.homeDraft);box.addView(input,new LinearLayout.LayoutParams(0,dp(52),1));
+        TextView send=text("↑",24);send.setTextColor(BLACK);send.setGravity(Gravity.CENTER);send.setBackground(shape(accent(),24));
+        Runnable submitPrompt=()->{
+            String prompt=tab.homeDraft.trim();
+            if(prompt.isEmpty() || browser.current!=tab)return;
+            for(Browser.Tab other:browser.tabs())if(other.chat!=null && other.chat.busy()){
+                android.widget.Toast.makeText(this,"Дождись ответа в открытом чате",android.widget.Toast.LENGTH_SHORT).show();return;
+            }
+            tab.homeDraft="";hideInput();browser.openChat();browser.current.chat.sendPrompt(this,prompt);
+        };
+        clickable(send,"Отправить в LocalMind",submitPrompt);box.addView(send,dp(48),dp(48));
+        send.setEnabled(!tab.homeDraft.trim().isEmpty());send.setAlpha(send.isEnabled()?1f:.45f);
+        input.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence value,int start,int count,int after){}
+            public void afterTextChanged(android.text.Editable value){}
+            public void onTextChanged(CharSequence value,int start,int before,int count){
+                tab.homeDraft=value.toString();send.setEnabled(!tab.homeDraft.trim().isEmpty());send.setAlpha(send.isEnabled()?1f:.45f);
+            }
+        });
+        input.setOnEditorActionListener((v,id,event)->{
+            if(id!=EditorInfo.IME_ACTION_SEND && (event==null || event.getKeyCode()!=KeyEvent.KEYCODE_ENTER))return false;
+            if(event==null || event.getAction()==KeyEvent.ACTION_DOWN)submitPrompt.run();
+            return true;
+        });
+    }
     private TextView tile(LinearLayout box,String title,Runnable action) {
         TextView v=text(title,16);v.setSingleLine(true);v.setEllipsize(TextUtils.TruncateAt.END);
         pad(v,16,0);v.setGravity(Gravity.CENTER_VERTICAL);v.setBackground(shape(panel(),16));
@@ -373,40 +406,63 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
         box.addView(v,lp);return v;
     }
     private void tabsDialog() {
-        finishInput();boolean p=browser.isPrivate();
-        List<Browser.Tab> items=new ArrayList<>(browser.tabs());
-        ScrollView scroll=new ScrollView(this);LinearLayout list=column();pad(list,14,10);scroll.addView(list);
-        AlertDialog d=new AlertDialog.Builder(this).setTitle(p?"Приватные вкладки":"Обычные вкладки")
-                .setView(scroll).setNegativeButton("Готово",null)
-                .setPositiveButton("Новая вкладка",(dialog,w)->{browser.newTab();focusAddress();}).create();
-        for(Browser.Tab tab:items){
-            LinearLayout line=row();list.addView(line,-1,dp(57));
-            TextView label=text((tab==browser.current?"●  ":"")+tab.label(),15);
-            label.setTextColor(WHITE);label.setSingleLine(true);label.setEllipsize(TextUtils.TruncateAt.END);
-            clickable(label,tab.label(),()->{d.dismiss();browser.select(tab);});
-            line.addView(label,fill());TextView close=text("×",25);close.setTextColor(WHITE);close.setGravity(Gravity.CENTER);
-            clickable(close,"Закрыть вкладку "+tab.label(),()->{d.dismiss();browser.close(tab);});
-            line.addView(close,dp(48),dp(48));
+        if(tray!=null){closeTray();return;}
+        hideInput();
+        tray=column();tray.setBackgroundColor(bg());pad(tray,16,12);tray.setClickable(true);
+        stage.addView(tray,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout header=row();tray.addView(header,-1,dp(52));
+        TextView title=text("Вкладки",26);title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        header.addView(title,fill());control(header,"stop","Закрыть обзор",this::closeTray,false);
+        LinearLayout modes=row();tray.addView(modes,-1,dp(48));
+        for(boolean privateMode:new boolean[]{false,true}){
+            String name=privateMode?"Инкогнито":"Обычный";
+            TextView button=text(name,15);button.setGravity(Gravity.CENTER);
+            boolean selected=privateMode==browser.isPrivate();
+            button.setSelected(selected);button.setTextColor(selected?BLACK:fg());button.setBackground(shape(selected?accent():panel(),22));
+            clickable(button,name,()->switchMode(privateMode));modes.addView(button,fill());
         }
-        showDialog(d);
+        ScrollView scroll=new ScrollView(this);tray.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout list=column();scroll.addView(list);
+        for(Browser.Tab tab:new ArrayList<>(browser.tabs())){
+            LinearLayout line=row();line.setBackground(shape(panel(),16));
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,dp(60));params.topMargin=dp(8);list.addView(line,params);
+            TextView titleView=text((tab==browser.current?"●  ":"")+tab.label(),16);pad(titleView,12,0);
+            titleView.setSingleLine(true);titleView.setEllipsize(TextUtils.TruncateAt.END);
+            clickable(titleView,"Открыть "+tab.label(),()->{closeTray();browser.select(tab);});
+            line.addView(titleView,fill());
+            control(line,"stop","Закрыть вкладку "+tab.label(),()->{closeTray();browser.close(tab);},false);
+        }
+        tile(tray,"＋   Новая вкладка",()->{closeTray();browser.newTab();}).setContentDescription("Новая вкладка");
+        enter(tray);title.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED);
+    }
+    private void closeTray(){
+        if(tray!=null){tray.animate().cancel();stage.removeView(tray);tray=null;}
     }
     private void showDialog(AlertDialog d) {
         if(browser.isPrivate() && d.getWindow()!=null)d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         d.show();
     }
     private void menu() {
-        String[] items=browser.isPrivate()?new String[]{"Вкладки","Завершить инкогнито","О браузере","Оформление и ИИ"}:new String[]{"Вкладки","История","О браузере","Оформление и ИИ"};
-        AlertDialog d=new AlertDialog.Builder(this).setItems(items,(dialog,i)->{
-            if(i==0)tabsDialog();
-            else if(i==3) WinterIntegration.menu(this,browser.isPrivate() ? "" : browser.current.title,
-                    () -> { homeTab=null; detachChat(); paint(); refresh(); },this::updateChatSetting,()->LocalMindConnection.configure(this));
-            else if(i==2)about();
-            else if(browser.isPrivate())switchMode(false);
-            else history();
-        }).create();showDialog(d);
+        closeTray();
+        String[] items={"Новая вкладка","Назад","Вперёд",browser.current.loading?"Остановить":"Обновить",
+            browser.isPrivate()?"Завершить инкогнито":"История","Оформление и ИИ","О браузере"};
+        showDialog(new AlertDialog.Builder(this).setItems(items,(dialog,i)->{
+            GeckoSession session=browser.current.session;
+            switch(i){
+                case 0:hideInput();browser.newTab();break;
+                case 1:onBackPressed();break;
+                case 2:if(session!=null && browser.current.forward)session.goForward();break;
+                case 3:if(session!=null && browser.current.loading)session.stop();else if(session!=null)browser.revisit();break;
+                case 4:if(browser.isPrivate())switchMode(false);else history();break;
+                case 5:WinterIntegration.menu(this,browser.isPrivate()?"":browser.current.title,
+                        ()->{homeTab=null;detachChat();paint();refresh();},this::updateChatSetting,()->LocalMindConnection.configure(this));break;
+                case 6:about();break;
+            }
+        }).create());
+
     }
     private void about() {
-        AlertDialog d=new AlertDialog.Builder(this).setTitle("Winter Browser 1.4")
+        AlertDialog d=new AlertDialog.Builder(this).setTitle("Winter Browser 1.5")
                 .setMessage("Движок Mozilla GeckoView 161.0 предоставлен по лицензии MPL 2.0.")
                 .setNegativeButton("Готово",null)
                 .setPositiveButton("Исходники Gecko",(dialog,w)->{

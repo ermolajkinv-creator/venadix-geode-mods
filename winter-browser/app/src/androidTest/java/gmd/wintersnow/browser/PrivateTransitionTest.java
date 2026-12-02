@@ -94,10 +94,10 @@ public class PrivateTransitionTest {
         try(Origin site=new Origin();ActivityScenario<BrowserActivity> s=ActivityScenario.launch(BrowserActivity.class)){
             visit(s,site.url("write-normal"),"proof-ordinary-ordinary");
             visit(s,site.url("normal-check"),"proof-ordinary-ordinary");
-            tap(s,"Инкогнито");
+            tap(s,"Вкладки");tap(s,"Инкогнито");
             visit(s,site.url("first-private-check"),"proof-empty-empty");
             visit(s,site.url("private-marker"),"proof-secret-secret");
-            tap(s,"Новая вкладка");
+            tap(s,"Вкладки");tap(s,"Новая вкладка");
             visit(s,site.url("private-second"),"proof-secret-secret");
             s.recreate();
             s.onActivity(a->{
@@ -106,7 +106,7 @@ public class PrivateTransitionTest {
                 assertNotEquals(0,a.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE);
                 assertFalse(app.getSharedPreferences("ordinary-browser",0).getString("state","").contains("private"));
             });
-            tap(s,"Обычный");
+            tap(s,"Вкладки");tap(s,"Обычный");
             s.onActivity(a->{
                 Browser b=((WinterApp)a.getApplication()).browser();
                 assertTrue(b.hidden.isEmpty());assertEquals(1,b.normal.size());
@@ -114,13 +114,13 @@ public class PrivateTransitionTest {
                 for(Browser.Visit entry:b.history) assertFalse(entry.url.contains("private"));
             });
             visit(s,site.url("normal-after"),"proof-ordinary-ordinary");
-            tap(s,"Инкогнито");
+            tap(s,"Вкладки");tap(s,"Инкогнито");
             s.onActivity(a->{
                 Browser b=((WinterApp)a.getApplication()).browser();
                 assertEquals(1,b.hidden.size());assertEquals("",b.current.url);assertFalse(b.current.back);
             });
             visit(s,site.url("private-fresh"),"proof-empty-empty");
-            tap(s,"Обычный");
+            tap(s,"Вкладки");tap(s,"Обычный");
             assertFalse(app.getSharedPreferences("ordinary-browser",0).getString("state","").contains("private"));
         }
     }
