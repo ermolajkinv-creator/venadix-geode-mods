@@ -13,15 +13,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=winter-max-v0.2.1
+          tag=winter-max-v0.2.2
           test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
           gh release download "$tag" -p client.apk -D "$RUNNER_TEMP"
-          apk="$RUNNER_TEMP/WinterMAX-0.2.1.apk"
+          apk="$RUNNER_TEMP/WinterMAX-0.2.2.apk"
           python3 .github/winter-chat-release/signature.py restore "$RUNNER_TEMP/client.apk" "$apk" .github/winter-max-release/signature.zip
-          echo "b1ccdeb8a09ef984b105b46fcb0b899e22501ed0fb3e96bac735df0f46eeca08  $apk" | sha256sum --check
+          echo "ffbb772b637aeec095318012dcaf2f0faeb8db69d599717c74788ef0dcf35e14  $apk" | sha256sum --check
           signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
           "$signer" verify --print-certs "$apk"
-          gh release upload "$tag" "$apk#winter-apk|gmd.wintersnow.wintermax|2003|0.2.1|Winter MAX" --clobber
-          gh release view "$tag" --json assets --jq '.assets[] | select(.name == "WinterMAX-0.2.1.apk" and .label == "winter-apk|gmd.wintersnow.wintermax|2003|0.2.1|Winter MAX") | .digest' | grep -Fx sha256:b1ccdeb8a09ef984b105b46fcb0b899e22501ed0fb3e96bac735df0f46eeca08
+          gh release upload "$tag" "$apk#winter-apk|gmd.wintersnow.wintermax|2004|0.2.2|Winter MAX" --clobber
+          gh release view "$tag" --json assets --jq '.assets[] | select(.name == "WinterMAX-0.2.2.apk" and .label == "winter-apk|gmd.wintersnow.wintermax|2004|0.2.2|Winter MAX") | .digest' | grep -Fx sha256:ffbb772b637aeec095318012dcaf2f0faeb8db69d599717c74788ef0dcf35e14
           gh release delete-asset "$tag" client.apk --yes
-          gh release edit "$tag" --target "ad22b9935541035dec9a5b0459e3dfb3a512cc11" --draft=false --latest=false
+          gh release edit "$tag" --target "5895d526b82e15ea1ddc4748b639549e4377f592" --draft=false --latest=false
