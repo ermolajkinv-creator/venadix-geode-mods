@@ -92,6 +92,8 @@ public class PrivateTransitionTest {
     @Test public void twoPrivateTabsAreErasedAndOrdinaryCookiesAndHistorySurvive() throws Exception {
         Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
         try(Origin site=new Origin();ActivityScenario<BrowserActivity> s=ActivityScenario.launch(BrowserActivity.class)){
+            java.util.List<Browser.Tab> beforePrivate = new java.util.ArrayList<>();
+            s.onActivity(a->beforePrivate.addAll(((WinterApp)a.getApplication()).browser().normal));
             visit(s,site.url("write-normal"),"proof-ordinary-ordinary");
             visit(s,site.url("normal-check"),"proof-ordinary-ordinary");
             tap(s,"Вкладки");tap(s,"Инкогнито");
@@ -109,7 +111,7 @@ public class PrivateTransitionTest {
             tap(s,"Вкладки");tap(s,"Обычный");
             s.onActivity(a->{
                 Browser b=((WinterApp)a.getApplication()).browser();
-                assertTrue(b.hidden.isEmpty());assertEquals(1,b.normal.size());
+                assertTrue(b.hidden.isEmpty());assertEquals(beforePrivate,b.normal);
                 assertEquals(site.url("normal-check"),b.current.url);
                 for(Browser.Visit entry:b.history) assertFalse(entry.url.contains("private"));
             });
