@@ -10,6 +10,11 @@ adb shell "run-as $pkg mkdir -p files/models shared_prefs"
 adb shell "run-as $pkg sh -c 'cat > files/models/test.gguf' < /data/local/tmp/smoke.gguf"
 echo '<map><string name="mode">FILE</string><string name="format">gguf</string><string name="modelId">test</string></map>' |
     adb shell "run-as $pkg sh -c 'cat > shared_prefs/models.xml'"
+adb shell am start -W -n "$pkg/com.localmind.chat.MainActivity"
+adb shell input keyevent 3
+adb shell pm list packages | grep -E 'localmind|wintersnow.browser'
+adb shell dumpsys package gmd.wintersnow.browser | grep -E -i 'permission.CHAT|signatures=' | head -20
+adb shell dumpsys package "$pkg" | grep -E -i 'permission.CHAT|signatures=|BrowserChatService' | head -30
 name=actualOfflineAnswerAndPrivateSessionLifetime
 adb shell am instrument -w -r -e paired true -e class "gmd.wintersnow.browser.EmbeddedChatTest#$name" gmd.wintersnow.browser.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
 adb logcat -d -s AndroidRuntime libc ActivityManager lowmemorykiller lmkd | tail -250 > "$out/device.log"
