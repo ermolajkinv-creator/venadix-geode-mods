@@ -1,0 +1,19 @@
+name: Package Winter Home
+on:
+  push:
+    branches: [ios/winter-home]
+    paths: ['.github/workflows/package-winter-home.yml']
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          git archive -o "$RUNNER_TEMP/WinterRepo-1.2.0.zip" HEAD -- README.md native tools repo
+          cp repo/debs/dev.winter.home_1.2.0_iphoneos-arm64.deb "$RUNNER_TEMP/WinterHome-1.2.0.deb"
+          gh release create winter-home-v1.2.0 "$RUNNER_TEMP/WinterRepo-1.2.0.zip" "$RUNNER_TEMP/WinterHome-1.2.0.deb" --target "$GITHUB_SHA" --latest=false --title 'Winter Home 1.2 · rootless iOS 16' --notes '58 настроек в 11 разделах. Проверены подписи arm64 и arm64e, структура DEB и индекс APT. Для установки скачайте DEB и откройте его в Sileo.'
