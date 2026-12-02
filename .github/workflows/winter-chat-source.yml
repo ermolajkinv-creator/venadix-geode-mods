@@ -1,0 +1,31 @@
+name: Check Winter Chat source integration
+on:
+  push:
+    branches: [android/winter-komet]
+    paths: ['lib/**', 'winter_demo/test/**', '.github/workflows/winter-chat-source.yml']
+permissions: {contents: read}
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.3'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Check client integration
+        run: |
+          dart analyze --no-fatal-warnings lib/main.dart lib/backend/modules/messages.dart lib/frontend/screens/profile/komet_settings_screen.dart lib/frontend/screens/chats/chat_screen.dart lib/core/storage/message_revisions.dart lib/winter
+      - name: Format Winter additions
+        run: |
+          mkdir -p "$RUNNER_TEMP/formatted/lib/core/storage" "$RUNNER_TEMP/formatted/winter_demo"
+          cp -r lib/winter "$RUNNER_TEMP/formatted/lib/"
+          cp lib/core/storage/message_revisions.dart "$RUNNER_TEMP/formatted/lib/core/storage/"
+          cp -r winter_demo/test "$RUNNER_TEMP/formatted/winter_demo/"
+          dart format "$RUNNER_TEMP/formatted"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: winter-formatted
+          path: ${{ runner.temp }}/formatted
