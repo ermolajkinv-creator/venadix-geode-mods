@@ -63,7 +63,9 @@ namespace {
         Package{"venadix.winter-dash-orb", "WinterDashOrb", "Draw a curved flight path at normal dash orb speed",
                 {1,5,0}, {6,0,0}, "4dbb37204f0de82fa72b1d6d15189498b0baea44b1e98edf96584be837579f06", true, {132,223,218}},
         Package{"venadix.winter-move-player", "WinterMovePlayer", "Ride a lift along its path and tap to jump off",
-                {1,2,4}, {6,0,0}, "8b77ca6a2d3f8969d50516d75b3d031432b126586f4923cbf8ba3d20755a0e67", true, {132,223,218}}
+                {1,2,4}, {6,0,0}, "8b77ca6a2d3f8969d50516d75b3d031432b126586f4923cbf8ba3d20755a0e67", true, {132,223,218}},
+        Package{"venadix.gmd-export", "Winter GMD Export", "Export created and downloaded levels as .gmd",
+                {1,0,0}, {6,0,0}, "b502d9494dd487fdfd082dd0b2cac00bc8b575059a3fb477e2e5be227a066b6e", true, {100,211,240}}
     };
     constexpr size_t count = packages.size();
     constexpr size_t rows = count;

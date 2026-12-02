@@ -1,7 +1,7 @@
 name: Release WinterMod catalogue
 on:
   push:
-    tags: ['v3.12.1']
+    tags: ['v3.13.0']
 permissions:
   contents: write
 jobs:
@@ -10,6 +10,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
+          g++ -std=c++23 -pthread winter-gmd-export/tests/export.cpp -o "$RUNNER_TEMP/gmd-export"
+          "$RUNNER_TEMP/gmd-export" "$(mktemp -d)"
           g++ -std=c++23 winter-beat/tests/layout.cpp -o "$RUNNER_TEMP/bpm"
           "$RUNNER_TEMP/bpm"
           g++ -std=c++23 -Istructure-library auto-decorator/tests/zodiac.cpp -o "$RUNNER_TEMP/styles"
@@ -23,15 +25,15 @@ jobs:
         run: |
           out="$RUNNER_TEMP/catalog"
           mkdir "$out"
-          gh release download v3.12.0 -D "$out" -p 'hjfod.*' -p 'BetterEdit-*-source.zip'
+          gh release download v3.12.1 -D "$out" -p 'hjfod.*' -p 'BetterEdit-*-source.zip'
           cp packages/{venadix.installer.geode,Material-Winter.zip,Winter-Glow.zip} "$out"
           cp auto-decorator/docs/frutiger-aero.png "$out"
           for file in venadix-installer/packages/*.bundle; do cp "$file" "$out/$(basename "$file" .bundle).geode"; done
           cat > "$RUNNER_TEMP/notes" <<'NOTES'
           Для Geometry Dash 2.2091 и Geode 6 на Android и Windows.
 
-          В Auto Decorator 1.32.1 появилась вкладка **Styles → Levels** для декора по конкретным уровням. Коллекция пока пуста. У каждого будущего пресета будет своя карточка, а большая коллекция разбивается на страницы по шесть.
+          Winter GMD Export сохраняет свои и скачанные уровни в обычный файл .gmd. Открой карточку уровня и нажми GMD. Save as позволяет выбрать место, Quick save сохраняет в папку exports мода.
 
-          Для обновления декоратора установи editortools.auto-decorator.geode. Полный каталог доступен в venadix.installer.geode.
+          Установи venadix.gmd-export.geode отдельно или выбери Winter GMD Export в каталоге WinterMod.
           NOTES
-          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.12.1 · Levels' --notes-file "$RUNNER_TEMP/notes"
+          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.13.0 · GMD Export' --notes-file "$RUNNER_TEMP/notes"
