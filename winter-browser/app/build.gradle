@@ -38,5 +38,5 @@ def prepareModel = tasks.register('prepareChatModel', Exec) {
     outputs.dir(modelAssets)
     commandLine 'python3', rootProject.file('tools/prepare_model.py'), modelAssets.get().asFile
 }
-android.sourceSets.main.assets.srcDir(modelAssets)
+android.sourceSets.main.assets.srcDir(modelAssets.get().asFile)
 tasks.named('preBuild').configure { dependsOn(prepareModel) }
