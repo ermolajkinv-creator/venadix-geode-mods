@@ -1,0 +1,40 @@
+name: Verify and distribute the original cat games
+on:
+  push:
+    branches: [distribution/cat-games]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions: {contents: read}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sha256sum -c SHA256SUMS
+          signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          for apk in *.apk; do "$signer" verify --print-certs "$apk"; done
+      - name: Enable the Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash check-launch.sh
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish the verified APKs to the private catalog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create winter-cat-games-1 --target "$GITHUB_SHA" --latest=false --title 'Котики и Говорящий Юлик' --notes 'Оригинальные подписанные файлы для каталога WinterInstaller.' \
+            'Kotiki-1.0.58.apk#winter-apk|com.nachofarm.game|24|1.0.58|Котики' \
+            'Talking-Yulik-1.5.apk#winter-apk|com.yulik.game|6|1.5|Говорящий Юлик'
