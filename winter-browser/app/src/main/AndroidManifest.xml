@@ -1,5 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="com.localmind.chat.winter.permission.CHAT"/>
+    <uses-permission android:name="com.localmind.chat.beta.permission.CHAT"/>
+    <queries>
+        <package android:name="com.localmind.chat.winter"/>
+        <package android:name="com.localmind.chat.beta"/>
+    </queries>
     <application android:label="Winter Browser" android:icon="@drawable/winter_mark"
         android:theme="@style/WinterTheme" android:name=".WinterApp" android:allowBackup="false"
         android:usesCleartextTraffic="true">

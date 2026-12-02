@@ -75,6 +75,7 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
         if (browser != null) {
             browser.screen = this;
             refresh();
+            if(chatPanel!=null)chatPanel.refreshProvider();
             GeckoSession visible = web.getSession();
             if (visible != null && visible.isOpen()) visible.setActive(true);
         }
@@ -215,7 +216,7 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
     private void openChat(){
         if (!WinterIntegration.embeddedChat(this)) {
             showDialog(new AlertDialog.Builder(this).setTitle("Включить чат на устройстве?")
-                .setMessage("Сообщения обрабатывает встроенная модель Qwen2.5.")
+                .setMessage("Сообщения обработает модель, выбранная в LocalMind.")
                 .setPositiveButton("Включить",(d,w)->{WinterIntegration.setEmbeddedChat(this,true);openChat();})
                 .setNegativeButton("Отмена",null).create());
             return;
@@ -398,14 +399,14 @@ public final class BrowserActivity extends Activity implements Browser.Screen {
         AlertDialog d=new AlertDialog.Builder(this).setItems(items,(dialog,i)->{
             if(i==0)tabsDialog();
             else if(i==3) WinterIntegration.menu(this,browser.isPrivate() ? "" : browser.current.title,
-                    () -> { homeTab=null; detachChat(); paint(); refresh(); },this::updateChatSetting);
+                    () -> { homeTab=null; detachChat(); paint(); refresh(); },this::updateChatSetting,()->LocalMindConnection.configure(this));
             else if(i==2)about();
             else if(browser.isPrivate())switchMode(false);
             else history();
         }).create();showDialog(d);
     }
     private void about() {
-        AlertDialog d=new AlertDialog.Builder(this).setTitle("Winter Browser 1.3")
+        AlertDialog d=new AlertDialog.Builder(this).setTitle("Winter Browser 1.4")
                 .setMessage("Движок Mozilla GeckoView 161.0 предоставлен по лицензии MPL 2.0.")
                 .setNegativeButton("Готово",null)
                 .setPositiveButton("Исходники Gecko",(dialog,w)->{

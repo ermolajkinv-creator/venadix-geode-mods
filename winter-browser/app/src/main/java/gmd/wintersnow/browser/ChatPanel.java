@@ -26,7 +26,7 @@ final class ChatPanel extends LinearLayout {
     private final LinearLayout messages, intro;
     private final ScrollView scroll;
     private final EditText draft;
-    private final TextView send, reset, retry, status;
+    private final TextView send, reset, retry, status, provider;
     private final int ink, muted, surface, container, onContainer, primary, onPrimary;
     private int rendered;
     private TextView lastReply;
@@ -53,7 +53,7 @@ final class ChatPanel extends LinearLayout {
         LinearLayout heading = column();
         header.addView(heading,new LayoutParams(0,-2,1));
         heading.addView(label("Чат",26,ink,true));
-        heading.addView(label((incognito ? "Инкогнито" : "На устройстве")+" · Qwen2.5 0.5B",13,muted,false));
+        heading.addView(label((incognito ? "Инкогнито" : "На устройстве")+" · LocalMind",13,muted,false));
         reset = action("Новый чат",surface,ink,()->{
             AlertDialog dialog = new AlertDialog.Builder(host,dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
                 .setTitle("Начать новый чат?").setMessage("Сообщения этой беседы будут удалены.")
@@ -87,6 +87,9 @@ final class ChatPanel extends LinearLayout {
         }
         messages.addView(intro,new LayoutParams(-1,-1));
 
+        provider = action("Настроить LocalMind",surface,ink,()->LocalMindConnection.configure(host));
+        addView(provider,new LayoutParams(-2,-2));
+        refreshProvider();
         status = label("",13,muted,false);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         addView(status);
@@ -195,6 +198,9 @@ final class ChatPanel extends LinearLayout {
         retry.setVisibility(session.canRetry()?VISIBLE:GONE);
         updateSend();
         if(follow&&!session.turns.isEmpty())scroll.post(()->scroll.scrollTo(0,messages.getHeight()));
+    }
+    void refreshProvider(){
+        provider.setText(LocalMindConnection.provider(host)==null?"Установить LocalMind 1.6":"Настроить LocalMind");
     }
     void disconnect(){session.changed=null;}
 }
