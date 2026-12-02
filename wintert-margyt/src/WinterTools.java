@@ -150,10 +150,14 @@ final class WinterTools {
             list.removeAllViews();
             try{
                 String query=filter.trim().toLowerCase(Locale.ROOT);
+                String[] terms=query.split("\\s+");
                 for(JSONObject row:library.read()){
                     if(!kind.equals(row.optString("kind")) || (stars&&!row.optBoolean("starred")))continue;
                     String words=row.optString("title")+" "+row.optString("note")+" "+row.optString("value");
-                    if(!words.toLowerCase(Locale.ROOT).contains(query))continue;
+                    String searchable=words.toLowerCase(Locale.ROOT);
+                    boolean matches=true;
+                    for(String term:terms)if(!searchable.contains(term)){matches=false;break;}
+                    if(!matches)continue;
                     Button item=button(list,(row.optBoolean("starred")?"★  ":"")+name(row),false,()->detail(kind,row));
                     item.setMaxLines(2);item.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 }

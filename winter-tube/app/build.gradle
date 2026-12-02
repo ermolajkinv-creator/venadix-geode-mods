@@ -9,8 +9,8 @@ android {
         testInstrumentationRunner 'gmd.wintersnow.tube.MovieProbe'
         minSdk 28
         targetSdk 35
-        versionCode 6
-        versionName '1.4.0'
+        versionCode 7
+        versionName '1.4.1'
     }
     buildTypes {
         // Process all classes together so D8 can desugar the extractor's Java records.

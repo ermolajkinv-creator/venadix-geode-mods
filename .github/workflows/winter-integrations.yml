@@ -1,7 +1,7 @@
 name: Winter Android integrations
 on:
   push:
-    branches: [feature/winter-localmind]
+    branches: [feature/winter-localmind, feature/winter-app-polish]
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [winter-browser, winter-tube, winter-launcher, winter-island]
+        project: [winter-tube, winter-launcher, winter-island]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -27,8 +27,8 @@ jobs:
           "$RUNNER_TEMP/tools/cmdline-tools/bin/sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-35' 'platforms;android-37.2' 'build-tools;37.0.0' 'build-tools;36.0.0'
       - name: Assemble
         working-directory: ${{ matrix.project }}
-        run: ./gradlew :app:assembleDebug
+        run: ./gradlew :app:testDebugUnitTest :app:assembleRelease
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.project }}-test-apk
-          path: ${{ matrix.project }}/app/build/outputs/apk/debug/*.apk
+          name: ${{ matrix.project }}-release-apk
+          path: ${{ matrix.project }}/app/build/outputs/apk/release/*.apk

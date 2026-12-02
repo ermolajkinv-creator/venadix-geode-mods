@@ -148,6 +148,9 @@ public final class SettingsActivity extends Activity
                                         .setAction(IslandService.PREVIEW));
                 });
         addSpaced(layout, demo, 8);
+        TextView center = button("По центру экрана сверху", TINT, ACCENT);
+        center.setOnClickListener(v -> config.store.edit().putInt("x",50).putInt("y",1).apply());
+        addSpaced(layout, center, 8);
         LinearLayout section = card(14);
         section.addView(label("Форма", 20, INK, true));
         LinearLayout shapeLine = line();

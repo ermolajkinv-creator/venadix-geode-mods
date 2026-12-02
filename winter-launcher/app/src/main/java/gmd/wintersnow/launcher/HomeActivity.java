@@ -740,7 +740,7 @@ public final class HomeActivity extends Activity {
                                     || (e != null
                                             && e.getKeyCode() == KeyEvent.KEYCODE_ENTER
                                             && e.getAction() == KeyEvent.ACTION_DOWN))
-                            && adapter.getCount() > 0) {
+                            && !search.getText().toString().trim().isEmpty() && adapter.getCount() > 0) {
                         launch(adapter.items.get(0));
                         return true;
                     }
@@ -779,6 +779,11 @@ public final class HomeActivity extends Activity {
             if (q.isEmpty()
                     || a.label.toLowerCase(Locale.ROOT).contains(q)
                     || a.pkg().toLowerCase(Locale.ROOT).contains(q)) adapter.items.add(a);
+        if (!q.isEmpty()) adapter.items.sort(java.util.Comparator.comparingInt(app -> {
+            String name=app.label.toLowerCase(Locale.ROOT);
+            if(name.equals(q))return 0;
+            return name.startsWith(q)?1:2;
+        }));
         adapter.notifyDataSetChanged();
         int n = adapter.getCount();
         count.setText(String.valueOf(n));

@@ -849,6 +849,14 @@ public final class TubeActivity extends Activity {
           dialog.dismiss();
           share(clip);
         });
+    action(box,"share","Скопировать ссылку",()->{
+      android.content.ClipboardManager clipboard=getSystemService(android.content.ClipboardManager.class);
+      if(clipboard!=null){
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("YouTube",clip.url()));
+        if(android.os.Build.VERSION.SDK_INT<33)toast("Ссылка скопирована");
+      }
+      dialog.dismiss();
+    });
     action(
         box,
         "trash",
