@@ -1,0 +1,18 @@
+name: Check Winter MAX login protections
+on:
+  push:
+    branches: [security/winter-max-auth]
+permissions: {contents: read}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.3'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-warnings --no-fatal-infos lib/core/protocol/packet.dart lib/core/transport/tls_config.dart lib/backend/api.dart lib/backend/modules/account.dart lib/frontend/screens/auth lib/frontend/debug/network_section.dart lib/main.dart test/winter_auth_security_test.dart
+      - run: flutter test --flavor winter test/winter_auth_security_test.dart

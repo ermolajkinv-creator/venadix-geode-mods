@@ -264,7 +264,7 @@ Future<void> main(List<String> args) async {
   await ContactCache.load();
   final initialFpsOverlay = prefs.getBool('dev_fps_overlay') ?? false;
   final initialVpnBypass = prefs.getBool(VpnBypassService.prefKey) ?? false;
-  final initialTlsInsecure = prefs.getBool(TlsConfig.prefKey) ?? false;
+  final initialTlsInsecure = await TlsConfig.isInsecureAllowed();
   final initialFontId =
       prefs.getString(AppFonts.prefKey) ?? AppFonts.fallback.id;
   final initialFontScale = AppFonts.clampScale(
@@ -792,6 +792,7 @@ class KometAppState extends State<KometApp>
   }
 
   Future<void> setTlsInsecureEnabled(bool value) async {
+    if (isWinterMax && value) return;
     if (tlsInsecureEnabled.value == value) return;
     tlsInsecureEnabled.value = value;
     await TlsConfig.setInsecureAllowed(value);
@@ -997,7 +998,9 @@ class KometAppState extends State<KometApp>
               lightBase = lightDynamic;
               darkBase = darkDynamic;
             } else {
-              final s = _schemesForSeed(isWinterMax ? const Color(0xFF5072AD) : _fallbackSeed);
+              final s = _schemesForSeed(
+                isWinterMax ? const Color(0xFF5072AD) : _fallbackSeed,
+              );
               lightBase = lightDynamic ?? s.light;
               darkBase = darkDynamic ?? s.dark;
             }

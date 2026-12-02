@@ -1,3 +1,4 @@
+import '../config/winter_build.dart';
 import 'package:kolibri/kolibri.dart' show setTrustMincifryCa;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -16,12 +17,13 @@ abstract class TlsConfig {
   }
 
   static Future<bool> isInsecureAllowed() async {
+    if (isWinterMax) return false;
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(prefKey) ?? false;
   }
 
   static Future<void> setInsecureAllowed(bool value) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(prefKey, value);
+    await prefs.setBool(prefKey, !isWinterMax && value);
   }
 }

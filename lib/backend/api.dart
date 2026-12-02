@@ -299,19 +299,13 @@ class Api {
     );
 
     if (packet.isError) {
-      if (isSessionExpiredPayload(packet.payload)) {
-        final ex = SessionExpiredException(
-          messageFromErrorPayload(packet.payload),
-        );
-        _sessionExpiredController.add(ex);
-        throw ex;
+      final err = packetErrorFor(packet, errorKey: resp.errorKey);
+      if (err is SessionExpiredException) {
+        _sessionExpiredController.add(err);
+        throw err;
       }
       final text = _serverErrorText(packet.payload);
       if (text != null && !silent) _errorController.add(text);
-      final err = PacketError(
-        messageFromErrorPayload(packet.payload),
-        errorKey: resp.errorKey,
-      );
       throw err;
     }
     return packet;

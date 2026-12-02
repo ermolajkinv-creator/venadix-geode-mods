@@ -1,3 +1,5 @@
+import 'opcode_map.dart';
+
 /// Типы команд в протоколе
 abstract class CmdType {
   static const int request =
@@ -41,13 +43,36 @@ class Packet {
 class PacketError implements Exception {
   final String message;
   final String? errorKey;
-  const PacketError(this.message, {this.errorKey});
+  final int? retryAfterSeconds;
+  const PacketError(this.message, {this.errorKey, this.retryAfterSeconds});
   @override
   String toString() => message;
 }
 
 class SessionExpiredException extends PacketError {
   const SessionExpiredException(super.message);
+}
+
+class IncorrectSecondFactor extends PacketError {
+  const IncorrectSecondFactor() : super('Неверный пароль');
+}
+
+PacketError packetErrorFor(Packet packet, {String? errorKey}) {
+  final payload = packet.payload;
+  if (packet.opcode == Opcode.authLoginCheckPassword &&
+      payload is Map &&
+      payload['message'] == 'FAIL_WRONG_PASSWORD') {
+    return const IncorrectSecondFactor();
+  }
+  final message = messageFromErrorPayload(payload);
+  if (isSessionExpiredPayload(payload)) return SessionExpiredException(message);
+  final seconds = payload is Map ? payload['retryAfterSeconds'] : null;
+  final wait = int.tryParse(seconds?.toString() ?? '');
+  return PacketError(
+    message,
+    errorKey: errorKey,
+    retryAfterSeconds: wait != null && wait > 0 ? wait : null,
+  );
 }
 
 bool isPermanentSendFailure(Object error) {
@@ -87,11 +112,7 @@ bool isSessionExpiredPayload(dynamic payload) {
 
 void throwIfPacketError(Packet packet) {
   if (!packet.isError) return;
-  final payload = packet.payload;
-  if (isSessionExpiredPayload(payload)) {
-    throw SessionExpiredException(messageFromErrorPayload(payload));
-  }
-  throw PacketError(messageFromErrorPayload(payload));
+  throw packetErrorFor(packet);
 }
 
 bool isSessionStateError(Object error) {

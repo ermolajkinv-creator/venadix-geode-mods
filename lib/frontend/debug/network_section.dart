@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/config/winter_build.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../main.dart';
@@ -57,22 +58,23 @@ class DebugNetworkSection extends StatelessWidget {
             onChanged: (v) => debugForceOffline.value = v,
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: state == null
-              ? const SizedBox.shrink()
-              : DebugToggleTile(
-                  icon: Symbols.gpp_bad,
-                  title: 'Отключить проверку TLS',
-                  subtitle: (_) =>
-                      'Принимать любой сертификат сервера. '
-                      'Только для отладки через MitM-прокси — '
-                      'соединение становится уязвимым к '
-                      'перехвату трафика',
-                  valueListenable: state.tlsInsecureEnabled,
-                  onChanged: state.setTlsInsecureEnabled,
-                ),
-        ),
+        if (!isWinterMax)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: state == null
+                ? const SizedBox.shrink()
+                : DebugToggleTile(
+                    icon: Symbols.gpp_bad,
+                    title: 'Отключить проверку TLS',
+                    subtitle: (_) =>
+                        'Принимать любой сертификат сервера. '
+                        'Только для отладки через MitM-прокси — '
+                        'соединение становится уязвимым к '
+                        'перехвату трафика',
+                    valueListenable: state.tlsInsecureEnabled,
+                    onChanged: state.setTlsInsecureEnabled,
+                  ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Material(
