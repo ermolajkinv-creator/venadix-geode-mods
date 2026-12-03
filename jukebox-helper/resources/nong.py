@@ -1,4 +1,4 @@
-"""On-device converter for the Venadix Jukebox Helper (Termux)."""
+"""On-device converter for the Venadix Jukebox Helper (Linux and Termux)."""
 
 import hashlib
 import hmac
@@ -61,7 +61,9 @@ def video_url(text):
 
 
 def extract(url, staging):
-    args = [sys.executable, "-m", "yt_dlp", "--ignore-config", "--no-playlist",
+    executable = shutil.which("yt-dlp")
+    command = [executable] if executable else [sys.executable, "-m", "yt_dlp"]
+    args = command + ["--ignore-config", "--no-playlist",
             "--use-extractors", "youtube,tiktok,vm[.]tiktok", "--js-runtimes", "node",
             "--no-progress", "--no-warnings", "--no-simulate", "--socket-timeout", "25",
             "--max-filesize", "192M", "--match-filter", "!is_live & duration <=? 2700",
@@ -81,7 +83,7 @@ def extract(url, staging):
                                        "sign in", "login", "not a bot", "not found", "age-restricted", "blocked", "403 forbidden")):
             raise ImportErrorMessage("The video service denied access to this video.")
         if "ffmpeg" in message and "not found" in message:
-            raise ImportErrorMessage("FFmpeg is missing. Run Setup in Termux again.")
+            raise ImportErrorMessage("FFmpeg is missing. Run Setup again.")
         raise ImportErrorMessage("Could not fetch the audio. Update with Setup or try another video.")
     audio = staging / "track.mp3"
     if not audio.is_file() or not 0 < audio.stat().st_size <= AUDIO_LIMIT:
@@ -141,7 +143,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404, {})
         if not hmac.compare_digest(self.headers.get("Authorization", "").encode(),
                                    ("Bearer " + self.server.library.key).encode()):
-            return self.reply(403, {"error": "Run Setup again to pair this phone."})
+            return self.reply(403, {"error": "Run Setup again to pair this device."})
         try:
             size = int(self.headers.get("Content-Length", "0"))
             if not 0 < size <= 12288 or self.headers.get_content_type() != "application/json":
@@ -176,13 +178,13 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     key = (ROOT / "pair").read_text().strip()
     if not re.fullmatch("[a-f0-9]{32}", key):
-        sys.exit("Open Setup in Jukebox Helper to pair this phone.")
+        sys.exit("Open Setup in Jukebox Helper to pair this device.")
     try:
         server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     except OSError as exc:
         sys.exit(f"Cannot start the local converter: {exc}. Stop the old session with Ctrl+C and retry.")
     server.library = Library(ROOT / "audio", key)
-    print("NONG converter ready. Keep Termux running and return to Geometry Dash.", flush=True)
+    print("NONG converter ready. Keep this terminal open and return to Geometry Dash.", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

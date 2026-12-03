@@ -2,6 +2,13 @@
 
 Мод добавляет кнопку **Video** в окно **Add Song** в Jukebox. Она принимает ссылки на обычные видео YouTube, Shorts и TikTok, в том числе короткие ссылки из меню «Поделиться». Название и автора мод берёт из видео. Можно заранее ввести свои в окне Jukebox.
 
+## Настройка на EndeavourOS (Steam / Proton)
+
+1. В Geode установи Jukebox 3.9 или новее и Winter Jukebox Helper, затем перезапусти Geometry Dash.
+2. На странице уровня открой **Jukebox → + → Video → Setup**. Вставь скопированную команду в терминал Linux и нажми Enter. На EndeavourOS установщик предложит через pacman недостающие Python, yt-dlp, FFmpeg и Node.js.
+3. Когда появится **NONG converter ready**, вернись в игру. Вставь ссылку через **Paste → Convert** и нажми стрелку загрузки у добавленной песни. Терминал можно закрыть после загрузки.
+4. Для следующего импорта запусти `~/.local/bin/winter-jukebox`. Если поменялся профиль Geode, закрой предыдущий конвертер сочетанием Ctrl+C и повтори **Setup**. Кэш MP3 хранится в `$XDG_DATA_HOME/winter-jukebox/audio` (обычно `~/.local/share/winter-jukebox/audio`).
+
 ## Настройка на Android
 
 1. Установи Jukebox 3.9 или новее и Jukebox Helper в Geode. Требуются Geometry Dash 2.2091 и Geode 6.0.0 или новее. На тот же телефон установи [Termux из F-Droid](https://f-droid.org/packages/com.termux/).

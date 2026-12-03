@@ -50,8 +50,8 @@ namespace {
                 {1,9,0}, {6,0,0}, "674d07b8cb5fcb95fcb7f3d561eb01124484fd66c8580abd80344ced027aef30", true, {139,211,225}},
         Package{"venadix.friend-icon", "Winter Friend Icon", "Insert a detailed one-block player icon",
                 {1,5,0}, {6,0,0}, "60a3bc3cee8e93d75abe6c1753155f0654c7a3b16fde7e9286fbe0e39e6dd212", true, {170,216,155}},
-        Package{"venadix.jukebox-helper", "Winter Jukebox Helper", "Video audio from Termux into Jukebox",
-                {1,3,0}, {6,0,0}, "b770bedd050bbbabffd0680d44d56dc56c839f2262cf47b412f73d06d7331897", true, {247,161,119}},
+        Package{"venadix.jukebox-helper", "Winter Jukebox Helper", "Video audio for Jukebox on Linux (Proton) and Android",
+                {1,4,0}, {6,0,0}, "aafcefd59a19dbd36cd626e822f7f487b7caba517412c48c0cadfae0348b9720", true, {247,161,119}},
         Package{"venadix.mashup-maker", "Winter Mashup Maker", "Match pitch and levels with adjustable mix previews",
                 {1,4,0}, {6,0,0}, "7c30d080602216543ec22e4a6c5c387c86790ce3ed2f1a20ddb16814b3c16484", true, {191,156,248}},
         Package{"venadix.winter-type", "WinterType", "Google Fonts lettering with editable gradients",
@@ -73,7 +73,9 @@ namespace {
         Package{"venadix.arc-ribbons", "Winter Arc Ribbons", "Draw editable curves between two selected anchors.",
                 {1,0,0}, {6,0,0}, "46336b6c8f330155e2bed8e02262e751aab637eda27a8180df23ee6e82e21798", true, {115,225,209}},
         Package{"venadix.level-census", "Winter Level Census", "Count objects, triggers, layers and groups in a level or selection.",
-                {1,0,0}, {6,0,0}, "db53472f404a4d0486b45de4a3bc68a33316510182613776666fa041c218e668", true, {224,191,111}}
+                {1,0,0}, {6,0,0}, "db53472f404a4d0486b45de4a3bc68a33316510182613776666fa041c218e668", true, {224,191,111}},
+        Package{"venadix.empty-cleaner", "Winter Empty Level Cleaner", "Review empty local drafts before deleting them.",
+                {1,0,1}, {6,0,0}, "09ff707e05902dd23e0ac1ba96ee7c825540348d20aa610e40ab2b764a03b09c", true, {112,220,203}}
     };
     constexpr size_t count = packages.size();
     constexpr size_t rows = count;
@@ -137,8 +139,9 @@ namespace {
         auto const& p = packages[i];
         auto const& disk = inventory.disk[i];
         auto* loader = Loader::get();
-#ifndef GEODE_IS_ANDROID
-        if (i == jukebox) return {"Android only", {}};
+#ifdef GEODE_IS_WINDOWS
+        static const bool underWine = utils::platform::isWine();
+        if (i == jukebox && !underWine) return {"Proton / Android", {}};
 #endif
 #ifdef GEODE_IS_ANDROID32
         if (!p.arm32) return {"ARM64 only", {}};
@@ -389,7 +392,7 @@ namespace {
                     std::string_view reason = action.text;
                     if (reason == "Restart game") restartPending = true;
                     else if (reason != "Installed" && reason != "Newer installed" &&
-                             reason != "Android only" && reason != "ARM64 only")
+                             reason != "Proton / Android" && reason != "ARM64 only")
                         skipped += fmt::format("\n{} - {}", packages[i].title, reason);
                     return;
                 }

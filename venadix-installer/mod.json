@@ -1,10 +1,29 @@
 {
   "geode": "6.0.0",
-  "gd": {"win": "2.2091", "android": "2.2091"},
+  "gd": {
+    "win": "2.2091",
+    "android": "2.2091"
+  },
   "id": "venadix.installer",
   "name": "WinterMod",
-  "version": "v3.16.0",
+  "version": "v3.17.1",
   "developer": "WinterSnowGMD",
-  "description": "Gameplay, creator tools, icon colours, HUD, speed controls, replays and a catalog of 21 Winter mods.",
-  "resources": {"files": ["packages/*.bundle", "resources/cheat-indicator.png", "resources/catalog/*.png"]}
+  "description": "Gameplay, creator tools, icon colours, HUD, speed controls, replays and a catalog of 22 Winter mods.",
+  "resources": {
+    "files": [
+      "packages/*.bundle",
+      "resources/cheat-indicator.png",
+      "resources/catalog/*.png"
+    ]
+  },
+  "settings": {
+    "toggle-panel": {
+      "type": "keybind",
+      "name": "Open / close WinterMod",
+      "description": "Toggle the WinterMod panel from the game or editor.",
+      "category": "universal",
+      "default": "Tab",
+      "allow-in-text-inputs": false
+    }
+  }
 }

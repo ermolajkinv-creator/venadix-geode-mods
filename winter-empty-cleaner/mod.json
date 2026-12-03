@@ -1,0 +1,9 @@
+{
+  "geode": "6.0.0",
+  "gd": { "win": "2.2091", "android": "2.2091" },
+  "id": "venadix.empty-cleaner",
+  "name": "Winter Empty Level Cleaner",
+  "version": "v1.0.1",
+  "developer": "WinterSnowGMD",
+  "description": "Review and remove empty local editor levels from My Levels."
+}

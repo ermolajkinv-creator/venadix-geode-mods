@@ -1,5 +1,9 @@
 # WinterMod
 
+**3.17.1.** В каталоге доступен Jukebox Helper 1.4 для Steam / Proton на Linux. Открой **Jukebox → + → Video → Setup** в игре и выполни скопированную команду в терминале Linux.
+
+**3.17.0.** Tab открывает и закрывает панель. Клавишу можно поменять в настройках WinterMod в Geode. В My Mods появился Empty Level Cleaner для пустых локальных черновиков.
+
 В WinterMod 3.16.0 для GD 2.2091 и Geode 6 доступен 21 мод на Android и Windows. **V → My Mods → Update installed** обновляет установленные моды. После установки открой паузу редактора. **Arcs** строит дугу между двумя выбранными объектами, **Census** показывает статистику уровня или выделения. [Полный список изменений](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/v3.16.0)
 
 Для iPhone есть отдельный пакет 2.9.1 под GD 2.2081 и Geode 5. [Скачать версию для iOS](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v2.9.1/venadix.installer.geode)

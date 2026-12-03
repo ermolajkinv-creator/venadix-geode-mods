@@ -8,10 +8,20 @@
 #include <Geode/utils/general.hpp>
 #include <Geode/utils/web.hpp>
 #include <random>
+#ifdef GEODE_IS_WINDOWS
+#include "linux-setup.hpp"
+#endif
 
 using namespace geode::prelude;
 
 namespace {
+#ifdef GEODE_IS_WINDOWS
+constexpr char setupHint[] = "First time? Tap Setup for your Linux terminal.";
+constexpr char connectionHint[] = "Run ~/.local/bin/winter-jukebox on Linux, or tap Setup.";
+#else
+constexpr char setupHint[] = "First time? Tap Setup to connect Termux.";
+constexpr char connectionHint[] = "Open Termux and run nong-helper. First time? Tap Setup.";
+#endif
 constexpr char origin[] = "http://127.0.0.1:38743";
 
 bool hexId(std::string_view id) {
@@ -79,8 +89,19 @@ class VideoPopup : public Popup {
     }
     void onSetup(CCObject*) {
         auto script = file::readString(Mod::get()->getResourcesDir() / "nong.py");
-        if (!script) { message("Termux setup file is missing. Reinstall this mod."); return; }
+        if (!script) { message("Converter file is missing. Reinstall this mod."); return; }
         auto data = base64::encode(script.unwrap(),base64::Base64Variant::Normal);
+#ifdef GEODE_IS_WINDOWS
+        auto setup = file::readString(Mod::get()->getResourcesDir() / "setup-linux.sh");
+        if (!setup) { message("Linux setup file is missing. Reinstall this mod."); return; }
+        auto command = jukebox::linuxSetupCommand(setup.unwrap(), pairKey(), data);
+        if (clipboard::write(command)) {
+            FLAlertLayer::create("Linux setup",
+                "Paste the copied command into a <cg>Linux terminal</c> on this computer. "
+                "When you see <cy>NONG converter ready</c>, return here. "
+                "Keep that terminal open until Jukebox finishes downloading the song.", "OK")->show();
+        } else message("Could not copy setup. Tap Setup to retry.");
+#else
         // Both interpolated values are generated locally and contain only base64 or hex.
         auto command = fmt::format(
             R"(umask 077 && pkg install -y python python-pip ffmpeg nodejs-lts && python -m pip install -U yt-dlp yt-dlp-ejs && d="$HOME/.venadix-nong" && mkdir -p "$d" && printf '%s' '{}' | base64 -d > "$d/nong.py.new" && mv "$d/nong.py.new" "$d/nong.py" && printf '%s' '{}' > "$d/pair" && printf '#!%s/bin/sh\n%s\n' "$PREFIX" 'exec python "$HOME/.venadix-nong/nong.py"' > "$PREFIX/bin/nong-helper" && chmod 700 "$PREFIX/bin/nong-helper" && nong-helper)",
@@ -91,6 +112,7 @@ class VideoPopup : public Popup {
                 "<cy>NONG converter ready</c>, return here. Next time, run <cg>nong-helper</c> in Termux.",
                 "OK")->show();
         } else message("Could not copy setup. Tap Setup to retry.");
+#endif
     }
     void onPaste(CCObject*) {
         url->setString(clipboard::read());
@@ -100,7 +122,7 @@ class VideoPopup : public Popup {
         if (link.empty()) { message("Paste a video link first."); return; }
         url->unfocus();
         convert->setEnabled(false);
-        message("Extracting audio in Termux...");
+        message("Extracting audio...");
         auto post = web::WebRequest();
         post.timeout(asp::Duration::fromSecs(625)).followRedirects(false)
             .header("Authorization","Bearer " + pairKey())
@@ -108,7 +130,7 @@ class VideoPopup : public Popup {
         request.spawn(post.post(std::string(origin) + "/convert"),[this](web::WebResponse result) {
             convert->setEnabled(true);
             if (result.code() <= 0) {
-                message("Open Termux and run nong-helper. First time? Tap Setup.");
+                message(connectionHint);
                 return;
             }
             auto json = result.json();
@@ -156,7 +178,7 @@ class VideoPopup : public Popup {
         url->setMaxCharCount(2048);
         url->setPosition({160,115});
         m_mainLayer->addChild(url);
-        status = CCLabelBMFont::create("First time? Tap Setup to connect Termux.","bigFont.fnt");
+        status = CCLabelBMFont::create(setupHint,"bigFont.fnt");
         status->setPosition({160,79}); status->setScale(.36f);
         m_mainLayer->addChild(status);
         button("Setup",52,menu_selector(VideoPopup::onSetup));
@@ -176,6 +198,9 @@ public:
 class $modify(JukeboxVideoButton, FLAlertLayer) {
     void show() {
         FLAlertLayer::show();
+#ifdef GEODE_IS_WINDOWS
+        if (!utils::platform::isWine()) return;
+#endif
         auto form = SongForm::find(this);
         if (!form || form->tabs->getChildByID("video-button"_spr)) return;
         auto item = CCMenuItemSpriteExtra::create(ButtonSprite::create("Video"),this,

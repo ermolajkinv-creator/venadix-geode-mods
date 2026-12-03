@@ -1,7 +1,7 @@
 name: Release WinterMod catalogue
 on:
   push:
-    tags: ['v3.16.0']
+    tags: ['v3.17.1']
 permissions:
   contents: write
 jobs:
@@ -31,6 +31,8 @@ jobs:
           g++ -std=c++23 -O2 image-importer/src/image.cpp image-importer/tests/plan.cpp -o "$RUNNER_TEMP/image-plan"
           "$RUNNER_TEMP/image-plan"
           python3 -m unittest discover -s jukebox-helper/tests
+          g++ -std=c++23 winter-empty-cleaner/tests/empty.cpp -lz -o "$RUNNER_TEMP/empty-cleaner"
+          "$RUNNER_TEMP/empty-cleaner"
           python3 tools/check_packages.py packages/venadix.installer.geode
       - name: Publish catalogue
         env:
@@ -45,37 +47,16 @@ jobs:
           cp auto-decorator/previews/style-40.png "$out/tabby.png"
           for file in venadix-installer/packages/*.bundle; do cp "$file" "$out/$(basename "$file" .bundle).geode"; done
           cat > "$RUNNER_TEMP/notes" <<'NOTES'
-          [Скачать полный WinterMod 3.16.0 для Geometry Dash 2.2091 и Geode 6.0.0](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.16.0/venadix.installer.geode)
+          **Jukebox Helper 1.4** добавляет импорт аудио из YouTube, Shorts и TikTok для Geometry Dash 2.2091 в Steam на Linux через Proton. В комплекте есть Windows x64 для Proton и Android ARM64/ARM32 для Termux. Требуются Geode 6.0.0 и Jukebox 3.9 или новее.
 
-          В каталоге 21 мод. Через **V → My Mods → Update installed** можно обновить уже установленные. Новые инструменты устанавливаются отдельно в том же каталоге, после установки нужен перезапуск GD.
+          [Скачать WinterMod 3.17.1](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.17.1/venadix.installer.geode) · [Скачать только Jukebox Helper 1.4](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.17.1/venadix.jukebox-helper.geode)
 
-          **Arc Ribbons** строит дугу между двумя выбранными объектами. В паузе редактора открой **Arcs**, выбери высоту, переверни изгиб через **Flip** и нажми **Place**. Отдельные сегменты можно править, всю дугу можно убрать одним Undo.
+          1. Положи полный WinterMod в `geode/mods` и перезапусти игру. Через **Tab → My Mods** установи или обнови Jukebox Helper. Отдельный файл Helper можно положить прямо в ту же папку.
+          2. Перезапусти игру, открой **Jukebox → + → Video → Setup** и выполни скопированную команду в терминале Linux. На EndeavourOS она предложит установить недостающие зависимости через pacman.
+          3. Когда появится **NONG converter ready**, нажми **Paste → Convert** и стрелку загрузки рядом с треком. Держи терминал открытым до окончания загрузки. В следующий раз запусти `~/.local/bin/winter-jukebox`.
 
-          **Level Census** показывает статистику всего уровня или выделения. В паузе открой **Census**, чтобы увидеть число триггеров, слоёв, групп и самые частые ID. **Copy report** копирует сводку.
+          **Tab** открывает и закрывает панель WinterMod. Клавишу можно поменять в настройках мода в Geode. В **My Mods** также доступен **Winter Empty Level Cleaner**. Открой **My Levels → Clean**, отметь пустые черновики и подтверди удаление.
 
-          | Мод | Что появилось |
-          | --- | --- |
-          | Auto Decorator | Бюджет от 1 до 12 мс на проход декорирования, чтобы подстроить отзывчивость редактора. |
-          | Background Maker | Лимит от 100 до 4000 плиток для фоновых фотографий. |
-          | Clubstep Monster Maker | Опция открывать галерею на случайном дизайне. |
-          | Collab Rooms | Кнопка Paste вставляет и проверяет код комнаты перед входом. |
-          | Friend Icon | Размер вставляемой иконки от 1 до 8 блоков. |
-          | Image Importer | Режим 128 пикселей и лимит в 2000 объектов. |
-          | Jukebox Helper | Поддержка ссылок YouTube Live на записи трансляций и ссылок embed. При ранее установленном конвертере обнови его командой из Setup. |
-          | Mashup Maker | Длительность прослушивания от 3 до 30 секунд. |
-          | Nine Circles | Четыре цвета импульса — Aurora, Orchid, Sunrise и Lagoon. |
-          | Ruler | В скопированном измерении есть координаты центра выделения в выбранных единицах. |
-          | Toolkit | В сводке редактора видны текущий слой и его блокировка. |
-          | WinterBeat | Оценка BPM по последним нажатиям начиная с третьего. |
-          | Dash Orb и Move Player | Шаг сетки ¼ и ¹⁄₂₀ блока. Выбор повтора предпросмотра сохраняется отдельно для каждого мода. |
-          | GMD Export | Размер до записи и опция добавлять версию уровня к имени файла. |
-          | Guide Lights | Ряды из 25 и 33 огней. После размещения запоминает цвет и количество. |
-          | Rainbow | Опция разворота радуги или собственного градиента в предпросмотре и уровне. |
-          | Selection Slots | У каждого из трёх слотов своя кнопка Clear. |
-          | WinterType | Последний выбранный шрифт подставляется при следующем открытии. |
-
-          **Linux x86-64 (Steam / Proton).** Для GD 2.2091 используй Geode 6.0.0 и тот же файл `venadix.installer.geode`. Если кнопка Geode уже видна в игре, закрой GD, открой в Steam **Geometry Dash → Управление → Просмотреть локальные файлы** и положи файл в подпапку игры `geode/mods/`, затем запусти GD. Для первой установки Geode укажи в свойствах игры параметр запуска `WINEDLLOVERRIDES="xinput1_4=n,b" %command%`. В комплекте есть Windows x64-библиотеки для 20 из 21 мода. Jukebox Helper требует Android и Termux. Запуск игры под Proton отдельно не проверялся. [Установщик Geode 6.0.0 для Linux](https://github.com/geode-sdk/geode/releases/download/v6.0.0/geode-installer-v6.0.0-linux.sh)
-
-          3.16.0 собран для Windows x64, Android ARM64 и ARM32. Monster Maker доступен на Windows и Android ARM64, Jukebox Helper — на Android. На iPhone доступна отдельная сборка для GD 2.2081 и Geode 5. [Скачать выпуск iOS 2.9.1](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v2.9.1/venadix.installer.geode)
+          Команда Setup и конвертер проверены на Linux с локальным тестовым видео, yt-dlp и FFmpeg. Запуск внутри игры под Proton ещё предстоит проверить.
           NOTES
-          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.16.0 · Arc Ribbons & Level Census' --notes-file "$RUNNER_TEMP/notes"
+          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.17.1 · Jukebox Helper for Proton' --notes-file "$RUNNER_TEMP/notes"

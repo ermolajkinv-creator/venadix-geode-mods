@@ -2,6 +2,8 @@
 #include "suite.hpp"
 #include <Geode/Geode.hpp>
 #include <Geode/modify/MenuLayer.hpp>
+#include <Geode/loader/GameEvent.hpp>
+#include <Geode/loader/Setting.hpp>
 #include <Geode/ui/BasedButtonSprite.hpp>
 #include <Geode/ui/OverlayManager.hpp>
 #include <algorithm>
@@ -174,3 +176,29 @@ class $modify(VenadixLauncherMenu,MenuLayer) {
         return true;
     }
 };
+
+$on_game(Loaded) {
+    listenForKeybindSettingPresses("toggle-panel", [](Keybind const&, bool down, bool repeat, double) -> bool {
+        static bool handled = false;
+        if (!down) {
+            handled = false;
+            return false;
+        }
+        if (repeat) return handled;
+        handled = false;
+        auto scene = CCDirector::get()->getRunningScene();
+        if (!scene || typeinfo_cast<CCTransitionScene*>(scene) || scene->getChildByType<LoadingLayer>(0)) return false;
+        auto hub = scene->getChildByID("suite-hub"_spr);
+        for (auto child : CCArrayExt<CCNode*>(scene->getChildren())) {
+            if (child != hub && child->isVisible() && typeinfo_cast<FLAlertLayer*>(child)) return false;
+        }
+        if (hub) {
+            closeVenadixHub();
+            handled = true;
+        } else {
+            openVenadixPanel();
+            handled = scene->getChildByID("suite-hub"_spr) != nullptr;
+        }
+        return handled;
+    });
+}
