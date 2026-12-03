@@ -1,7 +1,7 @@
 name: Release WinterMod catalogue
 on:
   push:
-    tags: ['v3.17.1']
+    tags: ['v3.18.0']
 permissions:
   contents: write
 jobs:
@@ -33,6 +33,9 @@ jobs:
           python3 -m unittest discover -s jukebox-helper/tests
           g++ -std=c++23 winter-empty-cleaner/tests/empty.cpp -lz -o "$RUNNER_TEMP/empty-cleaner"
           "$RUNNER_TEMP/empty-cleaner"
+          cc -O2 -DMINIZ_NO_ZLIB_COMPATIBLE_NAMES -c winter-mod-transfer/vendor/miniz/miniz.c -o "$RUNNER_TEMP/miniz.o"
+          g++ -std=c++23 -O2 -DMINIZ_NO_ZLIB_COMPATIBLE_NAMES winter-mod-transfer/tests/archive.cpp "$RUNNER_TEMP/miniz.o" -ldl -o "$RUNNER_TEMP/archive-test"
+          python3 winter-mod-transfer/tests/roundtrip.py "$RUNNER_TEMP/archive-test"
           python3 tools/check_packages.py packages/venadix.installer.geode
       - name: Publish catalogue
         env:
@@ -47,16 +50,15 @@ jobs:
           cp auto-decorator/previews/style-40.png "$out/tabby.png"
           for file in venadix-installer/packages/*.bundle; do cp "$file" "$out/$(basename "$file" .bundle).geode"; done
           cat > "$RUNNER_TEMP/notes" <<'NOTES'
-          **Jukebox Helper 1.4** добавляет импорт аудио из YouTube, Shorts и TikTok для Geometry Dash 2.2091 в Steam на Linux через Proton. В комплекте есть Windows x64 для Proton и Android ARM64/ARM32 для Termux. Требуются Geode 6.0.0 и Jukebox 3.9 или новее.
+          **Winter Mod Transfer 1.0** переносит установленные моды Geode между устройствами через ZIP. Пакет для Geometry Dash 2.2091 и Geode 6 содержит сборки для Windows x64, Steam на Linux через Proton и Android ARM64/ARM32.
 
-          [Скачать WinterMod 3.17.1](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.17.1/venadix.installer.geode) · [Скачать только Jukebox Helper 1.4](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.17.1/venadix.jukebox-helper.geode)
+          [Скачать Winter Mod Transfer](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.18.0/venadix.mod-transfer.geode) · [Скачать полный WinterMod](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.18.0/venadix.installer.geode)
 
-          1. Положи полный WinterMod в `geode/mods` и перезапусти игру. Через **Tab → My Mods** установи или обнови Jukebox Helper. Отдельный файл Helper можно положить прямо в ту же папку.
-          2. Перезапусти игру, открой **Jukebox → + → Video → Setup** и выполни скопированную команду в терминале Linux. На EndeavourOS она предложит установить недостающие зависимости через pacman.
-          3. Когда появится **NONG converter ready**, нажми **Paste → Convert** и стрелку загрузки рядом с треком. Держи терминал открытым до окончания загрузки. В следующий раз запусти `~/.local/bin/winter-jukebox`.
+          1. Положи файл мода в `geode/mods` на обоих устройствах и перезапусти игру. В полном WinterMod мод доступен через **Tab → My Mods**.
+          2. В настройках **Winter Mod Transfer** нажми **Mod Transfer → Export ZIP**, выбери папку и передай архив на второе устройство.
+          3. Нажми **Import ZIP**, проверь список, затем **Install** и перезапусти Geometry Dash.
 
-          **Tab** открывает и закрывает панель WinterMod. Клавишу можно поменять в настройках мода в Geode. В **My Mods** также доступен **Winter Empty Level Cleaner**. Открой **My Levels → Clean**, отметь пустые черновики и подтверди удаление.
+          Уже установленные моды сохраняются. Для каждого нового мода проверяются версия игры, Geode, обязательные зависимости и наличие сборки для платформы. Архив содержит пакеты модов и состояние отключения. Музыка, настройки и сохранения игры хранятся отдельно.
 
-          Команда Setup и конвертер проверены на Linux с локальным тестовым видео, yt-dlp и FFmpeg. Запуск внутри игры под Proton ещё предстоит проверить.
           NOTES
-          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.17.1 · Jukebox Helper for Proton' --notes-file "$RUNNER_TEMP/notes"
+          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.18.0 · Mod Transfer' --notes-file "$RUNNER_TEMP/notes"

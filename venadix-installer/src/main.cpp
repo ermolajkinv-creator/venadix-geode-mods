@@ -75,7 +75,9 @@ namespace {
         Package{"venadix.level-census", "Winter Level Census", "Count objects, triggers, layers and groups in a level or selection.",
                 {1,0,0}, {6,0,0}, "db53472f404a4d0486b45de4a3bc68a33316510182613776666fa041c218e668", true, {224,191,111}},
         Package{"venadix.empty-cleaner", "Winter Empty Level Cleaner", "Review empty local drafts before deleting them.",
-                {1,0,1}, {6,0,0}, "09ff707e05902dd23e0ac1ba96ee7c825540348d20aa610e40ab2b764a03b09c", true, {112,220,203}}
+                {1,0,1}, {6,0,0}, "09ff707e05902dd23e0ac1ba96ee7c825540348d20aa610e40ab2b764a03b09c", true, {112,220,203}},
+        Package{"venadix.mod-transfer", "Winter Mod Transfer", "Export installed mods to ZIP and restore on another device.",
+                {1,0,0}, {6,0,0}, "b19b10fc71ca7d0ef87df9c7814c658c44f3bfeacdfbe22d61f82779b7a403f5", true, {115,222,219}}
     };
     constexpr size_t count = packages.size();
     constexpr size_t rows = count;

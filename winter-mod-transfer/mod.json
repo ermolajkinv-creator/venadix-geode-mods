@@ -1,0 +1,12 @@
+{
+  "geode": "6.0.0",
+  "gd": { "win": "2.2091", "android": "2.2091" },
+  "id": "venadix.mod-transfer",
+  "name": "Winter Mod Transfer",
+  "version": "v1.0.0",
+  "developer": "WinterSnowGMD",
+  "description": "Take your installed Geode mods to another device with a ZIP backup.",
+  "settings": {
+    "transfer": { "type": "button", "buttons": { "open": "Mod Transfer" } }
+  }
+}
