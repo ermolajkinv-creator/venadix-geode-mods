@@ -6,7 +6,7 @@
 #include <string_view>
 
 namespace styles {
-    enum class Style { Neon, Dark, Glacier, Magma, Stars, Synthwave, Copper, Classic, Inferno, Solar, Bloom, Prism, Mint, Lime, Depressed, Harbor, Canyon, Foundry, Dusk, Noir, ZodiacCobalt, ZodiacNeon, ZodiacRuins, ZodiacEmber, Winter, NightDesk, AuroraRibbon, AmberGlass, PolarGradient, AeroAquarium, AeroMeadow, AeroOrbit, AeroReef, AeroMetro, AeroCanopy, AeroTide, AeroCirrus, AeroPrism, AeroLagoon, BlackBlizzard, Tabby };
+    enum class Style { Neon, Dark, Glacier, Magma, Stars, Synthwave, Copper, Classic, Inferno, Solar, Bloom, Prism, Mint, Lime, Depressed, Harbor, Canyon, Foundry, Dusk, Noir, ZodiacCobalt, ZodiacNeon, ZodiacRuins, ZodiacEmber, Winter, NightDesk, AuroraRibbon, AmberGlass, PolarGradient, AeroAquarium, AeroMeadow, AeroOrbit, AeroReef, AeroMetro, AeroCanopy, AeroTide, AeroCirrus, AeroPrism, AeroLagoon, BlackBlizzard, Tabby, AtlasBeacon, AtlasAlpine, AtlasObservatory, AtlasLantern, AtlasBridge, AtlasCave, AtlasOrbital, AtlasDistrict, AtlasSignal, AtlasLava, AtlasWind, AtlasRuins, AtlasPools, AtlasRelay, AtlasGlasshouse, AtlasPagoda, AtlasAurora, AtlasVault, AtlasTram, AtlasHall };
 
     struct Theme {
         Style style;
@@ -17,10 +17,11 @@ namespace styles {
 
         constexpr bool aero() const { return style >= Style::AeroAquarium && style <= Style::AeroLagoon; }
 
-        constexpr bool platformScene() const { return aero() || style==Style::BlackBlizzard || style==Style::Tabby; }
+        constexpr bool atlas() const { return style>=Style::AtlasBeacon && style<=Style::AtlasHall; }
+        constexpr bool platformScene() const { return atlas() || aero() || style==Style::BlackBlizzard || style==Style::Tabby; }
 
         constexpr bool usesLandscape() const {
-            return realistic() || zodiac() || studio() || aero() || style == Style::BlackBlizzard || style == Style::Tabby;
+            return realistic() || zodiac() || studio() || platformScene();
         }
 
         constexpr bool studio() const { return style >= Style::NightDesk && style <= Style::PolarGradient; }
@@ -34,6 +35,7 @@ namespace styles {
         constexpr int spikeOrder() const { return realistic() ? frameOrder : 420 + 5 * static_cast<int>(style); }
         constexpr int accentOrder() const { return 500 + 4 * static_cast<int>(style); }
         constexpr int effectOrder() const {
+            if (atlas()) return 2500 + 10*(int(style)-int(Style::AtlasBeacon));
             if (style == Style::Tabby) return 1840;
             if (style == Style::BlackBlizzard) return 1810;
             if (aero()) return 1660 + 10 * (int(style) - int(Style::AeroAquarium));
@@ -139,7 +141,47 @@ namespace styles {
         Theme{Style::BlackBlizzard, "Black Blizzard", 1770, 1777, .025f, .08f,
               "0a0.0222a-0.8235a1a1", "0a0.0000a-0.9490a1a1", "0a0.0185a-0.3647a1a1", "0a0.0195a-0.1961a1a1", "0a0.0196a-0.6000a1a1"},
         Theme{Style::Tabby, "Tabby", 1830, 1837, .025f, .08f,
-              "-22.7234a1.0000a-0.0784a1a1", "0.0000a0.0000a-1.0000a1a1", "-19.3722a0.8745a0.0000a1a1", "113.8824a1.0000a0.0000a1a1", "-75.0000a0.0186a-0.1569a1a1"}
+              "-22.7234a1.0000a-0.0784a1a1", "0.0000a0.0000a-1.0000a1a1", "-19.3722a0.8745a0.0000a1a1", "113.8824a1.0000a0.0000a1a1", "-75.0000a0.0186a-0.1569a1a1"},
+        Theme{Style::AtlasBeacon, "Beacon Bay", 2200, 2207, .025f, .08f,
+              "-148.80a0.5747a-0.6588a1a1", "-150.70a0.7288a-0.7686a1a1", "33.33a0.6000a0.0000a1a1", "45.00a0.2196a0.0000a1a1", "-160.74a0.4682a-0.3216a1a1"},
+        Theme{Style::AtlasAlpine, "Alpine Pass", 2210, 2217, .025f, .08f,
+              "-156.00a0.5155a-0.6196a1a1", "-170.20a0.2526a-0.2392a1a1", "-170.53a0.2484a-0.4000a1a1", "55.71a0.1143a-0.0392a1a1", "-163.53a0.4250a-0.5294a1a1"},
+        Theme{Style::AtlasObservatory, "Observatory", 2220, 2227, .025f, .08f,
+              "-140.34a0.5268a-0.5608a1a1", "-136.55a0.6304a-0.8196a1a1", "-143.61a0.3315a-0.2784a1a1", "43.64a0.3092a-0.0235a1a1", "-140.82a0.3712a-0.4824a1a1"},
+        Theme{Style::AtlasLantern, "Lantern Grove", 2230, 2237, .025f, .08f,
+              "153.00a0.2597a-0.6980a1a1", "-171.43a0.5600a-0.8039a1a1", "28.35a0.6447a-0.2275a1a1", "42.86a0.3843a0.0000a1a1", "88.57a0.3443a-0.5216a1a1"},
+        Theme{Style::AtlasBridge, "Cable Crossing", 2240, 2247, .025f, .08f,
+              "-159.00a0.4000a-0.6078a1a1", "-156.77a0.1658a-0.2667a1a1", "19.51a0.6089a-0.2078a1a1", "39.75a0.3175a-0.0118a1a1", "-164.62a0.2847a-0.4627a1a1"},
+        Theme{Style::AtlasCave, "Ice Cavern", 2250, 2257, .025f, .08f,
+              "-148.83a0.7549a-0.6000a1a1", "-143.18a0.7333a-0.7647a1a1", "-175.68a0.6579a-0.2549a1a1", "-175.26a0.1490a0.0000a1a1", "-162.77a0.6351a-0.4196a1a1"},
+        Theme{Style::AtlasOrbital, "Orbital Dock", 2260, 2267, .025f, .08f,
+              "-138.46a0.4239a-0.6392a1a1", "-137.14a0.6829a-0.8392a1a1", "-178.56a0.6250a-0.2157a1a1", "39.00a0.6478a-0.0314a1a1", "-141.18a0.3355a-0.4039a1a1"},
+        Theme{Style::AtlasDistrict, "Rain District", 2270, 2277, .025f, .08f,
+              "-147.27a0.5366a-0.6784a1a1", "-144.32a0.6271a-0.7686a1a1", "-19.09a0.4933a-0.1255a1a1", "36.40a0.3490a0.0000a1a1", "-162.41a0.4143a-0.4510a1a1"},
+        Theme{Style::AtlasSignal, "Signal Circuit", 2280, 2287, .025f, .08f,
+              "176.09a0.5610a-0.6784a1a1", "-171.18a0.6800a-0.8039a1a1", "156.92a0.5474a-0.2549a1a1", "75.00a0.3065a-0.0275a1a1", "172.73a0.5641a-0.5412a1a1"},
+        Theme{Style::AtlasLava, "Lava Delta", 2290, 2297, .025f, .08f,
+              "-24.00a0.3049a-0.6784a1a1", "-111.00a0.4000a-0.8039a1a1", "8.32a0.6227a-0.1373a1a1", "40.60a0.5216a0.0000a1a1", "-11.49a0.3672a-0.4980a1a1"},
+        Theme{Style::AtlasWind, "Wind Farm", 2300, 2307, .025f, .08f,
+              "158.71a0.2719a-0.5529a1a1", "158.18a0.1684a-0.2314a1a1", "113.88a0.2882a-0.3333a1a1", "56.84a0.1551a-0.0392a1a1", "165.88a0.3208a-0.5843a1a1"},
+        Theme{Style::AtlasRuins, "Desert Ruins", 2310, 2317, .025f, .08f,
+              "13.00a0.4688a-0.4980a1a1", "30.00a0.4737a-0.1059a1a1", "25.14a0.5412a-0.2392a1a1", "41.60a0.2941a0.0000a1a1", "15.90a0.5092a-0.3608a1a1"},
+        Theme{Style::AtlasPools, "Tide Pools", 2320, 2327, .025f, .08f,
+              "-170.27a0.6852a-0.5765a1a1", "-158.05a0.6721a-0.7608a1a1", "172.50a0.6809a-0.2627a1a1", "126.86a0.1373a0.0000a1a1", "178.97a0.4143a-0.4510a1a1"},
+        Theme{Style::AtlasRelay, "Lunar Relay", 2330, 2337, .025f, .08f,
+              "-132.31a0.3786a-0.5961a1a1", "-126.67a0.5400a-0.8039a1a1", "-138.46a0.2216a-0.3098a1a1", "34.47a0.3790a-0.0275a1a1", "-130.34a0.2197a-0.4824a1a1"},
+        Theme{Style::AtlasGlasshouse, "Glasshouse", 2340, 2347, .025f, .08f,
+              "152.73a0.3750a-0.6549a1a1", "-174.00a0.6000a-0.8039a1a1", "116.79a0.3256a-0.3255a1a1", "80.26a0.3195a-0.0549a1a1", "157.36a0.4141a-0.4980a1a1"},
+        Theme{Style::AtlasPagoda, "Moon Pagoda", 2350, 2357, .025f, .08f,
+              "-64.14a0.3258a-0.6510a1a1", "-94.29a0.4375a-0.7490a1a1", "-9.11a0.4202a-0.2627a1a1", "34.57a0.3608a0.0000a1a1", "-29.36a0.3643a-0.4941a1a1"},
+        Theme{Style::AtlasAurora, "Polar Night", 2360, 2367, .025f, .08f,
+              "-142.00a0.6186a-0.6196a1a1", "-136.50a0.7143a-0.7804a1a1", "164.00a0.5172a-0.2039a1a1", "114.19a0.1265a-0.0392a1a1", "-130.00a0.4235a-0.3333a1a1"},
+        Theme{Style::AtlasVault, "Crystal Vault", 2370, 2377, .025f, .08f,
+              "-100.47a0.4526a-0.6275a1a1", "-126.00a0.5660a-0.7922a1a1", "-95.17a0.4244a-0.1961a1a1", "-78.00a0.1569a0.0000a1a1", "-100.36a0.4074a-0.4706a1a1"},
+        Theme{Style::AtlasTram, "Tram Summit", 2380, 2387, .025f, .08f,
+              "-159.55a0.4356a-0.6039a1a1", "-163.78a0.2357a-0.3843a1a1", "19.22a0.5450a-0.2588a1a1", "36.49a0.2902a0.0000a1a1", "-163.78a0.2662a-0.4549a1a1"},
+        Theme{Style::AtlasHall, "Sunken Hall", 2390, 2397, .025f, .08f,
+              "-169.66a0.6170a-0.6314a1a1", "-153.91a0.7302a-0.7529a1a1", "165.48a0.3605a-0.3255a1a1", "62.03a0.2532a-0.0863a1a1", "-168.53a0.5152a-0.4824a1a1"}
     };
 
     inline constexpr Theme const& resolve(std::string_view name) {
@@ -147,7 +189,7 @@ namespace styles {
         return themes.front();
     }
 
-    enum class Tab { General, Minimalistic, Realistic, Zodiac, Studio, FrutigerAero, Levels };
+    enum class Tab { General, Minimalistic, Realistic, Zodiac, Studio, FrutigerAero, Levels, Atlas };
 
     inline constexpr std::array general{
         Style::Neon, Style::Dark, Style::Glacier, Style::Magma, Style::Stars,
@@ -162,8 +204,9 @@ namespace styles {
     inline constexpr std::array studio{Style::NightDesk, Style::AuroraRibbon, Style::AmberGlass, Style::PolarGradient};
     inline constexpr std::array aeroStyles{Style::AeroAquarium, Style::AeroMeadow, Style::AeroOrbit, Style::AeroReef, Style::AeroMetro, Style::AeroCanopy, Style::AeroTide, Style::AeroCirrus, Style::AeroPrism, Style::AeroLagoon};
     inline constexpr std::array levelStyles{Style::BlackBlizzard, Style::Tabby};
-    inline constexpr std::array<std::span<Style const>, 7> pages{
-        general, minimalistic, realistic, zodiacStyles, studio, aeroStyles, levelStyles
+    inline constexpr std::array atlasStyles{Style::AtlasBeacon, Style::AtlasAlpine, Style::AtlasObservatory, Style::AtlasLantern, Style::AtlasBridge, Style::AtlasCave, Style::AtlasOrbital, Style::AtlasDistrict, Style::AtlasSignal, Style::AtlasLava, Style::AtlasWind, Style::AtlasRuins, Style::AtlasPools, Style::AtlasRelay, Style::AtlasGlasshouse, Style::AtlasPagoda, Style::AtlasAurora, Style::AtlasVault, Style::AtlasTram, Style::AtlasHall};
+    inline constexpr std::array<std::span<Style const>, 8> pages{
+        general, minimalistic, realistic, zodiacStyles, studio, aeroStyles, levelStyles, atlasStyles
     };
     inline constexpr size_t levelsPerPage = 6;
     constexpr size_t levelPageCount(size_t count) {

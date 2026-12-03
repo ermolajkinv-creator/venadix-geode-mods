@@ -1,7 +1,7 @@
 name: Release WinterMod catalogue
 on:
   push:
-    tags: ['v3.14.0']
+    tags: ['v3.15.0']
 permissions:
   contents: write
 jobs:
@@ -12,6 +12,8 @@ jobs:
       - run: |
           g++ -std=c++23 -pthread winter-gmd-export/tests/export.cpp -o "$RUNNER_TEMP/gmd-export"
           "$RUNNER_TEMP/gmd-export" "$(mktemp -d)"
+          g++ -std=c++23 venadix-ruler/tests/measurement.cpp -o "$RUNNER_TEMP/ruler"
+          "$RUNNER_TEMP/ruler"
           g++ -std=c++23 winter-beat/tests/layout.cpp -o "$RUNNER_TEMP/bpm"
           "$RUNNER_TEMP/bpm"
           g++ -std=c++23 -Istructure-library auto-decorator/tests/zodiac.cpp -o "$RUNNER_TEMP/styles"
@@ -25,17 +27,20 @@ jobs:
         run: |
           out="$RUNNER_TEMP/catalog"
           mkdir "$out"
-          gh release download v3.13.3 -D "$out" -p 'hjfod.*' -p 'BetterEdit-*-source.zip'
+          gh release download v3.14.0 -D "$out" -p 'hjfod.*' -p 'BetterEdit-*-source.zip'
           cp packages/{venadix.installer.geode,Material-Winter.zip,Winter-Glow.zip} "$out"
-          cp auto-decorator/docs/{frutiger-aero.png,platform-decor.png} "$out"
+          cp auto-decorator/docs/{frutiger-aero.png,platform-decor.png,atlas.png} "$out"
           cp auto-decorator/previews/style-39.png "$out/black-blizzard.png"
           cp auto-decorator/previews/style-40.png "$out/tabby.png"
           for file in venadix-installer/packages/*.bundle; do cp "$file" "$out/$(basename "$file" .bundle).geode"; done
           cat > "$RUNNER_TEMP/notes" <<'NOTES'
-          Для Geometry Dash 2.2091 и Geode 6 на Android и Windows.
+          [Скачать полный WinterMod](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.15.0/venadix.installer.geode) для Geometry Dash 2.2091 и Geode 6.0.0 на Android и Windows.
 
-          Auto Decorator 1.35.0 оформляет соседние прямоугольные блоки общей композицией. Обновлены десять стилей Frutiger Aero, Black Blizzard и Tabby. Выдели платформу целиком и нажми Decor. На platform-decor.png можно сравнить предыдущий и новый рисунки.
+          В **V → My Mods** доступны 19 модов. Установи или обнови нужные модули и перезапусти игру.
 
-          Для обновления декоратора скачай editortools.auto-decorator.geode. Полный каталог доступен в venadix.installer.geode.
+          - **Auto Decorator 1.36** добавляет вкладку Atlas с 20 сценами. Нажми название стиля под Decor, выбери карточку и примени её к выделенной платформе. Все сцены можно посмотреть на atlas.png.
+          - **Selection Slots** сохраняет три выделения до выхода из редактора. Открой паузу → Slots.
+          - **Guide Lights** расставляет 3, 5, 9 или 17 цветных огней между двумя выделенными объектами. Открой паузу → Lights. Одно Undo убирает всю линию.
+          - **Ruler 1.3** показывает угол между центрами относительно горизонтали, кратчайший зазор между границами и копирует замеры.
           NOTES
-          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.14.0 · Platform decor' --notes-file "$RUNNER_TEMP/notes"
+          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.15.0 · Atlas, Selection Slots & Guide Lights' --notes-file "$RUNNER_TEMP/notes"

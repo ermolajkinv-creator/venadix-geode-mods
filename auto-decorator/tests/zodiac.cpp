@@ -28,6 +28,7 @@ int main() {
     for (size_t i=0; i<styles::pages.size(); ++i) {
         auto page=styles::pages[i];
         if (i==static_cast<size_t>(styles::Tab::FrutigerAero)) assert(page.size()==10);
+        else if(i==static_cast<size_t>(styles::Tab::Atlas)) assert(page.size()==20 && styles::levelPageCount(page.size())==4);
         else if (i!=static_cast<size_t>(styles::Tab::Levels)) assert(!page.empty() && page.size()<=9);
         for (auto style:page) {
             assert(styles::tabFor(style)==static_cast<styles::Tab>(i));

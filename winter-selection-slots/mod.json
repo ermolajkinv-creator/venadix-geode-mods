@@ -1,0 +1,12 @@
+{
+  "geode": "6.0.0",
+  "gd": {
+    "win": "2.2091",
+    "android": "2.2091"
+  },
+  "id": "venadix.selection-slots",
+  "name": "Winter Selection Slots",
+  "version": "v1.0.0",
+  "developer": "WinterSnowGMD",
+  "description": "Save and recall three object selections during an editor session."
+}

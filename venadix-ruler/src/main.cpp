@@ -4,6 +4,7 @@
 #include <Geode/modify/EditorUI.hpp>
 #include <Geode/ui/Notification.hpp>
 #include <Geode/ui/Popup.hpp>
+#include <Geode/utils/general.hpp>
 
 using namespace geode::prelude;
 
@@ -21,7 +22,8 @@ namespace {
 
     class RulerPopup final : public Popup {
         ruler::Selection selection;
-        std::array<CCLabelBMFont*, 5> values{};
+        static constexpr std::array names{"Width", "Height", "Centers", "X gap", "Y gap", "Edge gap", "Angle"};
+        std::array<CCLabelBMFont*, names.size()> values{};
         ButtonSprite* unitButton = nullptr;
         bool blocks = true;
 
@@ -70,21 +72,38 @@ namespace {
         }
 
         void updateValues() {
-            std::array<double, 5> data{selection.extent.width(), selection.extent.height()};
+            std::array<double, 6> lengths{selection.extent.width(), selection.extent.height()};
+            std::optional<double> angle;
             if (selection.count == 2) {
                 auto pair = ruler::measurePair(selection.preview[0], selection.preview[1]);
-                data[2] = pair.centers;
-                data[3] = pair.gapX;
-                data[4] = pair.gapY;
+                lengths[2] = pair.centers;
+                lengths[3] = pair.gapX;
+                lengths[4] = pair.gapY;
+                lengths[5] = pair.edgeGap;
+                angle = pair.angleDegrees;
             }
             for (size_t i = 0; i < values.size() && values[i]; ++i) {
-                auto value = fmt::format("{:.2f}", ruler::displayLength(data[i], blocks));
-                value.erase(value.find_last_not_of('0') + 1);
-                if (value.back() == '.') value.pop_back();
+                std::string value;
+                if (i == lengths.size()) {
+                    value = angle ? fmt::format("{:.1f} deg", *angle) : "-";
+                } else {
+                    value = fmt::format("{:.2f}", ruler::displayLength(lengths[i], blocks));
+                    value.erase(value.find_last_not_of('0') + 1);
+                    if (value.back() == '.') value.pop_back();
+                }
                 values[i]->setString(value.c_str());
-                values[i]->limitLabelWidth(63.f, .47f, .16f);
+                values[i]->limitLabelWidth(67.f, .43f, .16f);
             }
             unitButton->setString(blocks ? "Blocks" : "Units");
+        }
+
+        void onCopy(CCObject*) {
+            std::string text = fmt::format("{} selected ({})", selection.count, blocks ? "blocks" : "units");
+            for (size_t i = 0; i < values.size() && values[i]; ++i)
+                text += fmt::format("\n{}: {}", names[i], values[i]->getString());
+            bool ok = geode::utils::clipboard::write(text);
+            Notification::create(ok ? "Measurements copied" : "Clipboard unavailable",
+                ok ? NotificationIcon::Success : NotificationIcon::Error)->show();
         }
 
         void onUnits(CCObject*) {
@@ -100,18 +119,21 @@ namespace {
             setTitle("Winter Ruler", "goldFont.fnt", .72f, 17.f);
             label(fmt::format("{} selected", selection.count), 19, 196, .44f, {124,230,207});
             drawDiagram();
-            constexpr std::array names{"Width", "Height", "Centers", "X gap", "Y gap"};
             size_t rows = selection.count == 2 ? names.size() : 2;
             for (size_t i = 0; i < rows; ++i) {
-                float y = 166.f - i * 24.f;
+                float y = 174.f - i * 19.f;
                 label(names[i], 181, y, .40f, {193,207,216});
                 values[i] = label("", 319, y, .47f, i == 2 ? ccc3(255,201,95) : ccWHITE);
                 values[i]->setAnchorPoint({1, .5f});
             }
 
-            auto* hint = label(selection.count == 2 ? "Gaps are measured edge to edge."
-                : "Select two objects to measure a gap.", 19, 28, .36f, {193,207,216});
-            hint->limitLabelWidth(214.f, .36f, .24f);
+            auto* copy = CCMenuItemSpriteExtra::create(ButtonSprite::create("Copy", .52f),
+                this, menu_selector(RulerPopup::onCopy));
+            copy->setPosition({52, 28});
+            m_buttonMenu->addChild(copy);
+            auto* hint = label(selection.count == 2 ? "Gap between bounds" : "Pick two for gaps",
+                91, 28, .31f, {193,207,216});
+            hint->limitLabelWidth(139.f, .31f, .24f);
             unitButton = ButtonSprite::create("Blocks", 73, 0, .52f, true);
             auto* toggle = CCMenuItemSpriteExtra::create(unitButton, this, menu_selector(RulerPopup::onUnits));
             toggle->setID("switch-units"_spr);

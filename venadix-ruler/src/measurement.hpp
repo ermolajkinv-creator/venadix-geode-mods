@@ -4,6 +4,8 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <numbers>
+#include <optional>
 
 namespace ruler {
     struct Point { double x, y; };
@@ -40,15 +42,24 @@ namespace ruler {
         }
     };
 
-    struct PairDistance { double centers, gapX, gapY; };
+    struct PairDistance {
+        double centers, gapX, gapY, edgeGap;
+        std::optional<double> angleDegrees;
+    };
 
     inline PairDistance measurePair(Bounds a, Bounds b) {
         auto p = a.center(), q = b.center();
-        return {
-            std::hypot(p.x - q.x, p.y - q.y),
-            std::max(0., std::max(a.left, b.left) - std::min(a.right, b.right)),
-            std::max(0., std::max(a.bottom, b.bottom) - std::min(a.top, b.top))
-        };
+        double dx = q.x - p.x, dy = q.y - p.y;
+        double gapX = std::max(0., std::max(a.left, b.left) - std::min(a.right, b.right));
+        double gapY = std::max(0., std::max(a.bottom, b.bottom) - std::min(a.top, b.top));
+        std::optional<double> angle;
+        if (dx != 0. || dy != 0.) {
+            // A line has the same inclination when the objects are selected in reverse.
+            if (dx < 0. || (dx == 0. && dy < 0.)) { dx = -dx; dy = -dy; }
+            double degrees = std::atan2(dy, dx) * 180. / std::numbers::pi_v<double>;
+            angle = degrees < 0. ? degrees + 180. : std::abs(degrees);
+        }
+        return {std::hypot(dx, dy), gapX, gapY, std::hypot(gapX, gapY), angle};
     }
 
     inline double displayLength(double length, bool blocks) {

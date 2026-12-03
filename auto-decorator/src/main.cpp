@@ -6,6 +6,7 @@
 #include "structure.hpp"
 #include "styles.hpp"
 #include "aero.hpp"
+#include "atlas.hpp"
 #include "panels.hpp"
 #include "black-blizzard.hpp"
 #include "tabby.hpp"
@@ -1902,7 +1903,7 @@ namespace {
                     if(hi>lo)brush.sprite(glowID,tex.strip,point((lo+hi)*.5f,inset+depth*.5f),hi-lo,depth,angle,tint,layer);
                 };
                 float middle=float((span.from+span.to)*.5), width=float(span.to-span.from);
-                if (t.aero()) {
+                if (t.aero() || t.atlas()) {
                     band(0,.040f*unit,t.accent,2);
                     band(.033f*unit,(extra?.12f:.055f)*unit,t.glow,3);
                     continue;
@@ -2636,6 +2637,7 @@ namespace {
             styles::blizzard::draw(whole, t, patch, cornerLight);
             return;
         }
+        if(t.atlas()) { styles::drawAtlas(whole,t); return; }
         if(t.aero()) { styles::drawAero(whole,t); return; }
         if(t.style==Style::PolarGradient) { gradient.draw(whole,perimeter); return; }
         if (t.studio()) {

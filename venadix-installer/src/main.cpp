@@ -29,16 +29,16 @@ namespace {
     };
 
     const std::array packages{
-        Package{"editortools.auto-decorator", "Winter Auto Decorator", "41 styles including Tabby and Black Blizzard",
-                {1,35,0}, {6,0,0}, "a8c7cb6e72f882fc3b5ef655964409f8befd8893965e7b0b045fd97936083cb5", true, {151, 240, 104}},
+        Package{"editortools.auto-decorator", "Winter Auto Decorator", "61 styles, including 20 Atlas platform scenes",
+                {1,36,0}, {6,0,0}, "30d5ca637e2253267a29917994952aaebca073940e7c284c0436b2434fd1d319", true, {151, 240, 104}},
         Package{"venadix.collab-rooms", "Winter Collab Rooms", "Share objects, backgrounds and colours with eight editors",
                 {1,7,1}, {6,0,0}, "194b6e59ec6c08a07f55d5c50587820b5d2900ced1461f737b1ba28ea28b2982",
                 true, {96, 207, 244}},
         Package{"venadix.toolkit", "Winter Toolkit", "Move preview, structures and selection tools",
                 {1,4,1}, {6,0,0}, "cbd51a1006fa0619f70fb9600bd90575d0d3ac02e10f6918e619ceecf001c6e6",
                 true, {245, 185, 100}},
-        Package{"venadix.ruler", "Winter Ruler", "Selection size, center distance and gaps",
-                {1,2,1}, {6,0,0}, "c3cd7cb3aec7e8ce2154e52da5eead8e9944050cc53ab1f465992b7e04f6af15",
+        Package{"venadix.ruler", "Winter Ruler", "Measure gaps, angles and copy the results",
+                {1,3,0}, {6,0,0}, "1ab10223aeb70a520560b95b8b53704fd026615279982e27a2fee61eb8677f96",
                 true, {124, 230, 207}},
         Package{"venadix.clubstep-monster-maker", "Winter Clubstep Monster Maker", "Monster clusters with Auto Decorator",
                 {1,8,1}, {6,0,0}, "61cfcf5326712d3412dc27067d4be6eb016b3f10eea15bfca98ded21efd234bf", false, {187,149,255}},
@@ -65,7 +65,11 @@ namespace {
         Package{"venadix.winter-move-player", "WinterMovePlayer", "Ride a lift along its path and tap to jump off",
                 {1,2,4}, {6,0,0}, "8b77ca6a2d3f8969d50516d75b3d031432b126586f4923cbf8ba3d20755a0e67", true, {132,223,218}},
         Package{"venadix.gmd-export", "Winter GMD Export", "Export created and downloaded levels as .gmd",
-                {1,0,1}, {6,0,0}, "3a621be1b34db3c373f61a17ace038d013b9e2218f99d2c4aa47dc21d1ca8aef", true, {100,211,240}}
+                {1,0,1}, {6,0,0}, "3a621be1b34db3c373f61a17ace038d013b9e2218f99d2c4aa47dc21d1ca8aef", true, {100,211,240}},
+        Package{"venadix.selection-slots", "Winter Selection Slots", "Save and recall three editor selections",
+                {1,0,0}, {6,0,0}, "57000cf361955203de782b3be0f08f907c82a240948c8d3e1f6c2518dd669754", true, {130,225,199}},
+        Package{"venadix.guide-lights", "Winter Guide Lights", "Place coloured lights between two anchors",
+                {1,0,0}, {6,0,0}, "0ebdd364c1167fc4895b814c03552fe9e88b15272018b4b8322864b33ccee47c", true, {240,192,103}}
     };
     constexpr size_t count = packages.size();
     constexpr size_t rows = count;

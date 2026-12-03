@@ -84,14 +84,16 @@ public:
         static constexpr std::array tabButtons{
             TabButton{"General","general-tab",52,240}, TabButton{"Minimalistic","minimalistic-tab",133,240},
             TabButton{"Realistic","realistic-tab",214,240}, TabButton{"Zodiac","zodiac-tab",295,240},
-            TabButton{"Studio","studio-tab",72,208}, TabButton{"Frutiger Aero","frutiger-aero-tab",173,208},
-            TabButton{"Levels","levels-tab",274,208}
+            TabButton{"Studio","studio-tab",48,208}, TabButton{"Frutiger Aero","frutiger-aero-tab",137,208},
+            TabButton{"Levels","levels-tab",229,208}, TabButton{"Atlas","atlas-tab",302,208}
         };
         static_assert(tabButtons.size()==pages.size());
         CCLabelTTF* emptyLevels = nullptr;
         CCLabelBMFont* pageLabel = nullptr;
         CCMenuItemSpriteExtra *previousPage = nullptr, *nextPage = nullptr, *winterShortcut = nullptr;
         size_t levelPage = 0;
+        Tab activeTab=Tab::General;
+        static constexpr bool paged(Tab tab){return tab==Tab::Levels || tab==Tab::Atlas;}
         Apply applyPrompt;
         std::string promptText;
         bool hasSelection = false;
@@ -110,8 +112,10 @@ public:
                 tabs[i]->setColor(i == active ? ccWHITE : ccc3(153,157,170));
             }
             underline->setPosition({tabButtons[active].x,tabButtons[active].y-15});
-            bool levels = tab == Tab::Levels;
-            auto count = levelPageCount(levelStyles.size());
+            activeTab=tab;
+            bool levels = paged(tab);
+            auto visibleStyles=pages[active];
+            auto count = levelPageCount(visibleStyles.size());
             levelPage = count ? std::min(page,count-1) : 0;
             emptyLevels->setVisible(levels && count==0);
             winterShortcut->setVisible(!levels);
@@ -125,14 +129,18 @@ public:
             for (auto const& theme : themes) {
                 if (theme.style == Style::Winter) continue;
                 auto category = tabFor(theme.style);
-                if (category==Tab::Levels) continue;
+                if (paged(category)) {
+                    cards[static_cast<size_t>(theme.style)]->setVisible(false);
+                    cards[static_cast<size_t>(theme.style)]->setEnabled(false);
+                    continue;
+                }
                 bool show = category == tab;
                 auto* card = cards[static_cast<size_t>(theme.style)];
                 card->setVisible(show);
                 card->setEnabled(show);
             }
-            for (size_t i=0; i<levelStyles.size(); ++i) {
-                auto card=cards[static_cast<size_t>(levelStyles[i])];
+            for (size_t i=0; levels && i<visibleStyles.size(); ++i) {
+                auto card=cards[static_cast<size_t>(visibleStyles[i])];
                 bool show=levels && onLevelPage(i,levelPage);
                 card->setVisible(show);
                 card->setEnabled(show);
@@ -140,10 +148,10 @@ public:
         }
 
         void changePage(CCObject* sender) {
-            if (sender==nextPage && levelPage+1<levelPageCount(levelStyles.size()))
-                showTab(Tab::Levels, levelPage+1);
+            if (sender==nextPage && levelPage+1<levelPageCount(pages[static_cast<size_t>(activeTab)].size()))
+                showTab(activeTab, levelPage+1);
             else if (sender==previousPage && levelPage>0)
-                showTab(Tab::Levels, levelPage-1);
+                showTab(activeTab, levelPage-1);
         }
 
         void onTab(CCObject* sender) {
@@ -243,7 +251,7 @@ public:
             setTitle("Decoration Styles","goldFont.fnt",.72f,17.f);
             for (size_t i=0; i<tabs.size(); ++i) {
                 auto const& tab=tabButtons[i];
-                auto* sprite = ButtonSprite::create(tab.title, i<4 ? 78 : 101,0,.49f,true);
+                auto* sprite = ButtonSprite::create(tab.title, i==5 ? 105 : 75,0,.49f,true);
                 auto* button = CCMenuItemSpriteExtra::create(sprite,this,menu_selector(Picker::onTab));
                 button->setID(tab.id);
                 button->setTag(static_cast<int>(i));
@@ -263,7 +271,7 @@ public:
             for (size_t t=0; t<pages.size(); ++t) {
                 auto page=pages[t];
                 for (size_t i=0; i<page.size(); ++i) {
-                    if (static_cast<Tab>(t)==Tab::Levels) {
+                    if (paged(static_cast<Tab>(t))) {
                         auto first=i-i%levelsPerPage;
                         addCard(page[i],i-first,std::min(levelsPerPage,page.size()-first),current);
                         if (page[i]==current) currentPage=i/levelsPerPage;
