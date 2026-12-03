@@ -1,7 +1,7 @@
 name: Release WinterMod catalogue
 on:
   push:
-    tags: ['v3.18.0']
+    tags: ['v3.18.1']
 permissions:
   contents: write
 jobs:
@@ -50,9 +50,9 @@ jobs:
           cp auto-decorator/previews/style-40.png "$out/tabby.png"
           for file in venadix-installer/packages/*.bundle; do cp "$file" "$out/$(basename "$file" .bundle).geode"; done
           cat > "$RUNNER_TEMP/notes" <<'NOTES'
-          **Winter Mod Transfer 1.0** переносит установленные моды Geode между устройствами через ZIP. Пакет для Geometry Dash 2.2091 и Geode 6 содержит сборки для Windows x64, Steam на Linux через Proton и Android ARM64/ARM32.
+          **Winter Mod Transfer 1.0.1** переносит установленные моды Geode между устройствами через ZIP. Пакет для Geometry Dash 2.2091 и Geode 6 содержит сборки для Windows x64, Steam на Linux через Proton и Android ARM64/ARM32.
 
-          [Скачать Winter Mod Transfer](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.18.0/venadix.mod-transfer.geode) · [Скачать полный WinterMod](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.18.0/venadix.installer.geode)
+          [Скачать Winter Mod Transfer](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.18.1/venadix.mod-transfer.geode) · [Скачать полный WinterMod](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.18.1/venadix.installer.geode)
 
           1. Положи файл мода в `geode/mods` на обоих устройствах и перезапусти игру. В полном WinterMod мод доступен через **Tab → My Mods**.
           2. В настройках **Winter Mod Transfer** нажми **Mod Transfer → Export ZIP**, выбери папку и передай архив на второе устройство.
@@ -61,4 +61,4 @@ jobs:
           Уже установленные моды сохраняются. Для каждого нового мода проверяются версия игры, Geode, обязательные зависимости и наличие сборки для платформы. Архив содержит пакеты модов и состояние отключения. Музыка, настройки и сохранения игры хранятся отдельно.
 
           NOTES
-          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.18.0 · Mod Transfer' --notes-file "$RUNNER_TEMP/notes"
+          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.18.1 · Mod Transfer' --notes-file "$RUNNER_TEMP/notes"

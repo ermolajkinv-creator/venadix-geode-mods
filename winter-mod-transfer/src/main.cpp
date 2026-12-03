@@ -112,7 +112,10 @@ class TransferPopup : public Popup {
             [this](transfer::Installed r) {
                 auto loader = Loader::get()->getInstalledMod("geode.loader");
                 if (loader && !r.state.empty()) {
-                    for (auto const& [id, off] : r.state) loader->setSavedValue("should-load-" + id, !off);
+                    // An absent Geode flag means enabled. Write false explicitly for
+                    // newly imported disabled mods, even when the key is absent.
+                    auto& flags = loader->getSaveContainer();
+                    for (auto const& [id, off] : r.state) flags["should-load-" + id] = !off;
                     if (loader->saveData().isErr()) r.msg.detail = "Check enabled mods after restarting.";
                 }
                 busy = false;

@@ -17,11 +17,18 @@ struct Device {
 inline Device snapshot() {
     Device device{fs::path(dirs::getModsDir().native())};
     auto loader = Loader::get()->getInstalledMod("geode.loader");
+    // A package can already be installed on disk without a registered Mod
+    // object until the next game launch.
+    constexpr std::string_view prefix = "should-load-";
+    if (loader) for (auto const& value : loader->getSaveContainerConst()) {
+        auto key = value.getKey();
+        if (key && key->starts_with(prefix) && !value.asBool().unwrapOr(true))
+            device.disabled.insert(key->substr(prefix.size()));
+    }
     for (auto mod : Loader::get()->getAllMods()) {
         auto id = std::string(mod->getID());
         device.installed[id] = mod->getVersion();
         if (mod->isInternal()) continue;
-        if (loader && loader->getSaveContainerConst().get("should-load-" + id).andThen([](auto const& v) { return v.asBool(); }).unwrapOr(true) == false) device.disabled.insert(id);
         auto path = fs::path(mod->getPackagePath().native());
         if (!path.empty() && path.parent_path() != device.directory) device.otherPackages.insert(path);
     }

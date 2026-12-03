@@ -1,8 +1,8 @@
 # Winter Mods
 
-В WinterMod 3.18.0 доступен **Winter Mod Transfer**. Открой настройки мода на обоих устройствах. Через **Export ZIP** сохрани установленные пакеты, передай ZIP и открой **Import ZIP** на втором устройстве. После проверки совместимости нажми **Install** и перезапусти игру. [Скачать мод отдельно](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.18.0/venadix.mod-transfer.geode)
+В WinterMod 3.18.1 доступен **Winter Mod Transfer**. Открой настройки мода на обоих устройствах. Через **Export ZIP** сохрани установленные пакеты, передай ZIP и открой **Import ZIP** на втором устройстве. После проверки совместимости нажми **Install** и перезапусти игру. [Скачать мод отдельно](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.18.1/venadix.mod-transfer.geode)
 
-В WinterMod 3.18.0 для GD 2.2091 и Geode 6 доступны 23 мода на Android и Windows. **V → My Mods → Update installed** обновляет установленные моды. После установки открой паузу редактора. **Arcs** строит дугу между двумя выбранными объектами, **Census** показывает статистику уровня или выделения. [Полный список изменений](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/v3.18.0)
+В WinterMod 3.18.1 для GD 2.2091 и Geode 6 доступны 23 мода на Android и Windows. **V → My Mods → Update installed** обновляет установленные моды. После установки открой паузу редактора. **Arcs** строит дугу между двумя выбранными объектами, **Census** показывает статистику уровня или выделения. [Полный список изменений](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/v3.18.1)
 
 **Tab** открывает и закрывает панель WinterMod. Через **My Mods** установи **Winter Empty Level Cleaner** для просмотра пустых черновиков в **My Levels → Clean**.
 
