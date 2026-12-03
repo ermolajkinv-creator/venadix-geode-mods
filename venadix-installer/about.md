@@ -1,5 +1,9 @@
 # WinterMod
 
+В WinterMod 3.16.0 для GD 2.2091 и Geode 6 доступен 21 мод на Android и Windows. **V → My Mods → Update installed** обновляет установленные моды. После установки открой паузу редактора. **Arcs** строит дугу между двумя выбранными объектами, **Census** показывает статистику уровня или выделения. [Полный список изменений](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/v3.16.0)
+
+Для iPhone есть отдельный пакет 2.9.1 под GD 2.2081 и Geode 5. [Скачать версию для iOS](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v2.9.1/venadix.installer.geode)
+
 В версии 3.12.0 появились автоматический подбор питча и громкости в Mashup Maker, вкладка Frutiger Aero с десятью стилями и генератор игрового маршрута по BPM в WinterBeat.
 
 В WinterDashOrb 1.5.0 нажми **Draw** и проведи пальцем по сетке. Начало штриха привязывается к орбу, изгибы превращаются в редактируемые ключи **Curved**. **Play** показывает полёт, **Apply** добавляет маршрут в уровень. При включённой **Normal Dash Speed** куб проходит дугу со скоростью обычного дэш-орба. **Undo** восстанавливает предыдущий маршрут.

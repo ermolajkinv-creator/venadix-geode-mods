@@ -1,7 +1,7 @@
 name: Release WinterMod catalogue
 on:
   push:
-    tags: ['v3.15.2']
+    tags: ['v3.16.0']
 permissions:
   contents: write
 jobs:
@@ -22,6 +22,15 @@ jobs:
           "$RUNNER_TEMP/atlas"
           g++ -std=c++23 -O1 mashup-maker/tests/render.cpp mashup-maker/src/codec.cpp -o "$RUNNER_TEMP/mix"
           python3 mashup-maker/tests/test_mix.py "$RUNNER_TEMP/mix"
+          g++ -std=c++23 winter-arc-ribbons/tests/arc.cpp -o "$RUNNER_TEMP/arc"
+          "$RUNNER_TEMP/arc"
+          g++ -std=c++23 winter-beat/tests/take.cpp -o "$RUNNER_TEMP/take"
+          "$RUNNER_TEMP/take"
+          g++ -std=c++23 winter-rainbow/tests/gradient.cpp -o "$RUNNER_TEMP/gradient"
+          "$RUNNER_TEMP/gradient"
+          g++ -std=c++23 -O2 image-importer/src/image.cpp image-importer/tests/plan.cpp -o "$RUNNER_TEMP/image-plan"
+          "$RUNNER_TEMP/image-plan"
+          python3 -m unittest discover -s jukebox-helper/tests
           python3 tools/check_packages.py packages/venadix.installer.geode
       - name: Publish catalogue
         env:
@@ -29,19 +38,42 @@ jobs:
         run: |
           out="$RUNNER_TEMP/catalog"
           mkdir "$out"
-          gh release download v3.15.1 -D "$out" -p 'hjfod.*' -p 'BetterEdit-*-source.zip'
+          gh release download v3.15.2 -D "$out" -p 'hjfod.*' -p 'BetterEdit-*-source.zip'
           cp packages/{venadix.installer.geode,Material-Winter.zip,Winter-Glow.zip} "$out"
           cp auto-decorator/docs/{frutiger-aero.png,platform-decor.png,atlas.png,atlas-before-after.png} "$out"
           cp auto-decorator/previews/style-39.png "$out/black-blizzard.png"
           cp auto-decorator/previews/style-40.png "$out/tabby.png"
           for file in venadix-installer/packages/*.bundle; do cp "$file" "$out/$(basename "$file" .bundle).geode"; done
           cat > "$RUNNER_TEMP/notes" <<'NOTES'
-          [Скачать полный WinterMod](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.15.2/venadix.installer.geode) для Geometry Dash 2.2091 и Geode 6.0.0 на Android и Windows.
+          [Скачать полный WinterMod 3.16.0 для Geometry Dash 2.2091 и Geode 6.0.0](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.16.0/venadix.installer.geode)
 
-          Все 20 стилей Atlas теперь используют узоры первых семи стилей General. У Ice Cavern кристаллы идут вдоль склона, у Lava Delta видны раскалённые прожилки Magma Forge, а у Observatory огни соединяются в созвездия Star Map.
+          В каталоге 21 мод. Через **V → My Mods → Update installed** можно обновить уже установленные. Новые инструменты устанавливаются отдельно в том же каталоге, после установки нужен перезапуск GD.
 
-          Обнови **Winter Auto Decorator** через **V → My Mods**, перезапусти игру, выдели исходные блоки и выбери **Atlas → стиль → Decor**.
+          **Arc Ribbons** строит дугу между двумя выбранными объектами. В паузе редактора открой **Arcs**, выбери высоту, переверни изгиб через **Flip** и нажми **Place**. Отдельные сегменты можно править, всю дугу можно убрать одним Undo.
 
-          [General, прежний и новый Atlas](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.15.2/atlas-before-after.png) · [Все 20 стилей](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.15.2/atlas.png)
+          **Level Census** показывает статистику всего уровня или выделения. В паузе открой **Census**, чтобы увидеть число триггеров, слоёв, групп и самые частые ID. **Copy report** копирует сводку.
+
+          | Мод | Что появилось |
+          | --- | --- |
+          | Auto Decorator | Бюджет от 1 до 12 мс на проход декорирования, чтобы подстроить отзывчивость редактора. |
+          | Background Maker | Лимит от 100 до 4000 плиток для фоновых фотографий. |
+          | Clubstep Monster Maker | Опция открывать галерею на случайном дизайне. |
+          | Collab Rooms | Кнопка Paste вставляет и проверяет код комнаты перед входом. |
+          | Friend Icon | Размер вставляемой иконки от 1 до 8 блоков. |
+          | Image Importer | Режим 128 пикселей и лимит в 2000 объектов. |
+          | Jukebox Helper | Поддержка ссылок YouTube Live на записи трансляций и ссылок embed. При ранее установленном конвертере обнови его командой из Setup. |
+          | Mashup Maker | Длительность прослушивания от 3 до 30 секунд. |
+          | Nine Circles | Четыре цвета импульса — Aurora, Orchid, Sunrise и Lagoon. |
+          | Ruler | В скопированном измерении есть координаты центра выделения в выбранных единицах. |
+          | Toolkit | В сводке редактора видны текущий слой и его блокировка. |
+          | WinterBeat | Оценка BPM по последним нажатиям начиная с третьего. |
+          | Dash Orb и Move Player | Шаг сетки ¼ и ¹⁄₂₀ блока. Выбор повтора предпросмотра сохраняется отдельно для каждого мода. |
+          | GMD Export | Размер до записи и опция добавлять версию уровня к имени файла. |
+          | Guide Lights | Ряды из 25 и 33 огней. После размещения запоминает цвет и количество. |
+          | Rainbow | Опция разворота радуги или собственного градиента в предпросмотре и уровне. |
+          | Selection Slots | У каждого из трёх слотов своя кнопка Clear. |
+          | WinterType | Последний выбранный шрифт подставляется при следующем открытии. |
+
+          3.16.0 собран для Windows x64, Android ARM64 и ARM32. Monster Maker доступен на Windows и Android ARM64, Jukebox Helper — на Android. На iPhone доступна отдельная сборка для GD 2.2081 и Geode 5. [Скачать выпуск iOS 2.9.1](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v2.9.1/venadix.installer.geode)
           NOTES
-          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.15.2 · Atlas × General' --notes-file "$RUNNER_TEMP/notes"
+          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.16.0 · Arc Ribbons & Level Census' --notes-file "$RUNNER_TEMP/notes"

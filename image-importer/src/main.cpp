@@ -15,12 +15,12 @@ using namespace geode::prelude;
 
 namespace {
 using mosaic::Placement;
-constexpr std::array resolutions{0,32,64,96};
-constexpr std::array detailNames{"Source","32 px","64 px","96 px"};
+constexpr std::array resolutions{0,32,64,96,128};
+constexpr std::array detailNames{"Source","32 px","64 px","96 px","128 px"};
 constexpr std::array pixelSizes{3.75f,7.5f,15.f};
 constexpr std::array palettes{mosaic::Palette::Original, mosaic::Palette::Arcade16, mosaic::Palette::Pocket4, mosaic::Palette::Winter};
 constexpr std::array paletteNames{"Original","Arcade 16","Pocket 4","Winter"};
-constexpr std::array<size_t,4> objectLimits{0,250,500,1000};
+constexpr std::array<size_t,5> objectLimits{0,250,500,1000,2000};
 
 constexpr std::array<size_t,4> sourceLimits{16384,65536,1024,4096};
 

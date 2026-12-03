@@ -6,14 +6,14 @@ namespace background {
 inline constexpr int imageMatteDepth = lastDepth + 1;
 inline constexpr int imageTileDepth = lastDepth + 2;
 
-inline std::vector<Piece> pictureArt(mosaic::Image image) {
+inline std::vector<Piece> pictureArt(mosaic::Image image, size_t tileBudget = 1000) {
     if (image.width < 1 || image.height < 1) return {};
     constexpr Color matte{13,17,26};
     for(auto& p:image.pixels) {
         auto blend=[a=p.a](int v,int base) {return uint8_t((v*a+base*(255-a)+127)/255);};
         p={blend(p.r,matte.r),blend(p.g,matte.g),blend(p.b,matte.b),255};
     }
-    auto plan=mosaic::plan(image,80,mosaic::Palette::Original,1000);
+    auto plan=mosaic::plan(image,80,mosaic::Palette::Original,tileBudget);
     if(plan.tiles.empty())return {};
     float scale=std::min(panelWidth/image.width,panelHeight/image.height);
     float width=image.width*scale,height=image.height*scale;

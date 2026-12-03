@@ -32,7 +32,7 @@ struct Plan {
     bool sourceColors = false;
     std::size_t objectCount() const { return tiles.size()+opacityLevels.size(); }
 };
-constexpr int maxSide = 96;
+constexpr int maxSide = 128;
 constexpr int sourceSide = 512;
 Image resized(Image const& image, int longestSide);
 Loaded load(std::filesystem::path const& path);

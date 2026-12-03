@@ -3,7 +3,10 @@
   "gd": {"win": "2.2091", "android": "2.2091"},
   "id": "venadix.gmd-export",
   "name": "Winter GMD Export",
-  "version": "v1.0.1",
+  "version": "v1.1.0",
   "developer": "WinterSnowGMD",
-  "description": "Export a created or downloaded Geometry Dash level as a standard .gmd file."
+  "description": "Export a created or downloaded Geometry Dash level as a standard .gmd file.",
+  "settings": {
+    "versioned-names": {"name": "Include level version in file name", "description": "Append the Geometry Dash level revision to the suggested export name.", "type": "bool", "default": false}
+  }
 }

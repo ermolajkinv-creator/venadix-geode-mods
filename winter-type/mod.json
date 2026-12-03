@@ -3,7 +3,7 @@
   "gd": {"win": "2.2091", "android": "2.2091"},
   "id": "venadix.winter-type",
   "name": "WinterType",
-  "version": "v1.0.0",
+  "version": "v1.1.0",
   "developer": "WinterSnowGMD",
   "description": "Set lettering in a Google Font, blend two colours and insert the result as editable level decorations.",
   "resources": {"files": ["resources/*.txt", "resources/RussoOne.ttf"]}

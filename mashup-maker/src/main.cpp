@@ -428,8 +428,9 @@ class Mixer : public Popup {
         cancellation=cancel; busy=true;
         mashup::Mix mix{a->path,b->path,tracks[0].gain->getValue(),tracks[1].gain->getValue(),times->trackB,pitchB};
         message(preview ? "Preparing preview..." : "Rendering full mix...");
-        worker.spawn(async::runtime().spawnBlocking<std::string>([a,b,out,mix,start=preview ? times->preview : 0,preview,cancel] {
-            return mashup::render(mix,out->path,start,preview ? 12000 : 0,*cancel);
+        auto previewMs = preview ? 1000 * Mod::get()->getSettingValue<int64_t>("preview-duration") : 0;
+        worker.spawn(async::runtime().spawnBlocking<std::string>([a,b,out,mix,start=preview ? times->preview : 0,previewMs,cancel] {
+            return mashup::render(mix,out->path,start,previewMs,*cancel);
         }),[this,out,preview,cancel](std::string error) {
             busy=false; cancellation.reset();
             if (*cancel) { message("Settings changed. Try the new mix."); return; }

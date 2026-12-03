@@ -1,6 +1,8 @@
 # Winter Mods
 
-Выпуск 3.15.2 для GD 2.2091 доступен на Android и Windows. Для iOS доступен предыдущий выпуск 2.9.1 под GD 2.2081 и Geode 5.
+В WinterMod 3.16.0 для GD 2.2091 и Geode 6 доступен 21 мод на Android и Windows. **V → My Mods → Update installed** обновляет установленные моды. После установки открой паузу редактора. **Arcs** строит дугу между двумя выбранными объектами, **Census** показывает статистику уровня или выделения. [Полный список изменений](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/v3.16.0)
+
+Для iPhone есть отдельный пакет 2.9.1 под GD 2.2081 и Geode 5. [Скачать версию для iOS](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v2.9.1/venadix.installer.geode)
 
 Все 20 стилей Atlas теперь используют узоры первых семи стилей General. У Ice Cavern кристаллы идут вдоль склона, у Lava Delta видны раскалённые прожилки Magma Forge, а у Observatory огни соединяются в созвездия Star Map. В редакторе выдели исходные блоки, нажми название под **Decor**, выбери **Atlas → стиль** и нажми **Decor**. [Сравнить с General и предыдущим Atlas](auto-decorator/docs/atlas-before-after.png) · [Все 20 стилей](auto-decorator/docs/atlas.png)
 
@@ -10,7 +12,7 @@
 
 В редакторе открой **BPM Layout**, чтобы создать кубический уровень по темпу, или **Styles → Frutiger Aero**, чтобы применить один из десяти стеклянных стилей. В **Jukebox → Mix** выбор двух треков запускает подбор тональности и громкости.
 
-WinterMod объединяет игровые инструменты и каталог из 19 модов для Geometry Dash 2.2091 и Geode 6.0.0. Установи `venadix.installer.geode` через Geode и перезапусти игру. Кнопка **V** открывает панель в меню, редакторе, уровне, паузе и на экране финиша. Её можно перетащить пальцем. В меню девять основных разделов, поиск и избранное. **Config → Language → Russian** включает русский интерфейс панели. Звезда рядом с функцией добавляет её в избранное. В **Speedhack** можно отдельно менять темп музыки, в **Labels** — собрать экранную статистику, а в **Config → Button** — настроить плавающую кнопку. **Training**, **Replays** и каталог **My Mods** открываются снизу. Доступные моды можно установить всем комплектом или по отдельности. [Скачать WinterMod и отдельные моды](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/latest)
+WinterMod объединяет игровые инструменты и каталог из 21 мода для Geometry Dash 2.2091 и Geode 6.0.0. Установи `venadix.installer.geode` через Geode и перезапусти игру. Кнопка **V** открывает панель в меню, редакторе, уровне, паузе и на экране финиша. Её можно перетащить пальцем. В меню девять основных разделов, поиск и избранное. **Config → Language → Russian** включает русский интерфейс панели. Звезда рядом с функцией добавляет её в избранное. В **Speedhack** можно отдельно менять темп музыки, в **Labels** — собрать экранную статистику, а в **Config → Button** — настроить плавающую кнопку. **Training**, **Replays** и каталог **My Mods** открываются снизу. Доступные моды можно установить всем комплектом или по отдельности. [Скачать WinterMod и отдельные моды](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/latest)
 
 **Material Winter 1.0.1** оформляет меню, выбор уровней, редактор, игровые кнопки и экран финиша в палитре Winter Glow с тёмно-синими панелями и ледяными голубыми акцентами. На финише появляется «Ты прошёл!», в практике — «Практика пройдена!». Импортируй ZIP в Texture Loader, активируй **Material Winter** и нажми **Apply**. Пак можно установить отдельно от WinterMod и Auto Decorator. [Скачать Material Winter](packages/Material-Winter.zip) · [Посмотреть оформление](winter-pack/material-preview.png)
 
@@ -34,6 +36,8 @@ Noclip в **V → Level** работает и при запуске плейте
 | [Winter GMD Export](winter-gmd-export/about.md) | Сохраняет созданный или скачанный уровень в файл .gmd |
 | [Winter Auto Decorator](auto-decorator/README.md) | Оформляет выделенные блоки, слоупы, шипы, зубчатые гряды, пилы, орбы и порталы |
 | [WinterDashOrb](winter-dash-orb/about.md) | При удержании дэш-орба ведёт игрока по маршруту Keyframe или Move |
+| [Winter Arc Ribbons](winter-arc-ribbons/about.md) | Строит редактируемую дугу между двумя объектами |
+| [Winter Level Census](winter-level-census/about.md) | Считает объекты, триггеры, слои и группы уровня или выделения |
 | [WinterMovePlayer](winter-move-player/about.md) | Делает из выделенного объекта плавный подъёмник, который срабатывает от касания |
 | [WinterRainbow](winter-rainbow/about.md) | Создаёт радужный или двухцветный градиент на выделенных объектах с помощью Area Tint |
 | [WinterBeat](winter-beat/about.md) | Записывает ритм и добавляет Studio с анимацией по ключам, кистью, светом и волной вспышек |

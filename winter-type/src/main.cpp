@@ -49,7 +49,8 @@ class TypePopup final : public Popup {
     void pickFamily(CCObject*) {
         if(placement) return;
         FontPicker::open([self=Ref<TypePopup>(this)](std::string picked){
-            self->family=std::move(picked); self->fontButton->setString(self->family.c_str());
+            self->family=std::move(picked);
+            Mod::get()->setSavedValue("last-family", self->family); self->fontButton->setString(self->family.c_str());
             self->invalidate();
         });
     }
@@ -174,6 +175,7 @@ class TypePopup final : public Popup {
     bool setup(LevelEditorLayer* ed) {
         if(!Popup::init(328,236,"GJ_square05.png")) return false;
         editor=ed;setTitle("WinterType");
+        family = Mod::get()->getSavedValue<std::string>("last-family", "Russo One");
         input=TextInput::create({290,28},"Text for the level","chatFont.fnt");
         input->setMaxCharCount(96);input->setFilter("");input->setPosition({164,184});m_mainLayer->addChild(input);
         caption(m_mainLayer,"Google Fonts",9,87,158);

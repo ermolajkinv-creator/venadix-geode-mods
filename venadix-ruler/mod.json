@@ -3,7 +3,7 @@
   "gd": { "win": "2.2091", "android": "2.2091" },
   "id": "venadix.ruler",
   "name": "Winter Ruler",
-  "version": "v1.3.0",
+  "version": "v1.4.0",
   "developer": "WinterSnowGMD",
   "description": "Measure selection size, center distance, clearance and line angle. Copy the readings in blocks or editor units."
 }

@@ -676,7 +676,7 @@ class RoomPopup final : public Popup {
     TextInput* input=nullptr;
     CCLabelBMFont* status=nullptr;
     CCLabelBMFont* note=nullptr;
-    CCMenuItemSpriteExtra *hostButton=nullptr,*joinButton=nullptr,*copyButton=nullptr,*leaveButton=nullptr;
+    CCMenuItemSpriteExtra *pasteButton=nullptr,*hostButton=nullptr,*joinButton=nullptr,*copyButton=nullptr,*leaveButton=nullptr;
     CCMenuItemSpriteExtra* button(char const* text,float x,SEL_MenuHandler callback) {
         auto* visual=ButtonSprite::create(text,104,0,.5f,true);
         auto* b=CCMenuItemSpriteExtra::create(visual,this,callback);b->setPosition({x,49});
@@ -690,7 +690,10 @@ class RoomPopup final : public Popup {
         if(!Popup::init(356,210,"GJ_square05.png"))return false;
         setTitle("Winter Collab Rooms");
         note=label("",153,.39f);
-        input=TextInput::create(268,"Room code (ABCDE-FGHJK)");input->setPosition({178,116});
+        input=TextInput::create(209,"Room code (ABCDE-FGHJK)");input->setPosition({145,116});
+        pasteButton=button("Paste",281,menu_selector(RoomPopup::onPaste));
+        pasteButton->setPositionY(116);
+        pasteButton->setScale(.69f);
         input->setMaxCharCount(34);input->setID("room-code");m_mainLayer->addChild(input,2);
         status=label("",83,.34f);
         hostButton=button("Create room",116,menu_selector(RoomPopup::onHost));
@@ -703,7 +706,7 @@ class RoomPopup final : public Popup {
     }
     void refresh(float){
         auto& s=Session::get();bool active=!s.code.empty();
-        for(auto* b:{hostButton,joinButton}){b->setVisible(!active);b->setEnabled(!active);}
+        for(auto* b:{hostButton,joinButton,pasteButton}){b->setVisible(!active);b->setEnabled(!active);}
         for(auto* b:{copyButton,leaveButton}){b->setVisible(active);b->setEnabled(active);}
         input->setEnabled(!active);
         if(active && input->getString()!=room::pretty(s.code).c_str())input->setString(room::pretty(s.code).c_str());
@@ -716,6 +719,13 @@ class RoomPopup final : public Popup {
     }
     void begin(bool host,std::string code){
         if(auto* ed=LevelEditorLayer::get())Session::get().start(ed,host,std::move(code));
+        refresh(0);
+    }
+    void onPaste(CCObject*) {
+        auto code=room::cleanCode(clipboard::read());
+        if (code.empty()) { Session::get().message="Clipboard has no valid room code."; refresh(0); return; }
+        input->setString(room::pretty(code));
+        Session::get().message="Code pasted. Tap Join room to connect.";
         refresh(0);
     }
     void onHost(CCObject*){begin(true,room::newCode());}

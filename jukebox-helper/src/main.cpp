@@ -151,7 +151,7 @@ class VideoPopup : public Popup {
         if (!Popup::init(320,181,"GJ_square05.png")) return false;
         owner = form;
         setTitle("Winter Jukebox Helper","goldFont.fnt",.76f,16);
-        url = TextInput::create(280,"YouTube, Shorts or TikTok link");
+        url = TextInput::create(280,"YouTube, live replay or TikTok link");
         url->setCommonFilter(CommonFilter::Any);
         url->setMaxCharCount(2048);
         url->setPosition({160,115});

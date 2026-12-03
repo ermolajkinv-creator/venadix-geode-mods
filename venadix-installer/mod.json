@@ -3,8 +3,8 @@
   "gd": {"win": "2.2091", "android": "2.2091"},
   "id": "venadix.installer",
   "name": "WinterMod",
-  "version": "v3.15.2",
+  "version": "v3.16.0",
   "developer": "WinterSnowGMD",
-  "description": "Gameplay, creator tools, icon colours, HUD, speed controls, replays and a catalog of 19 Winter mods.",
+  "description": "Gameplay, creator tools, icon colours, HUD, speed controls, replays and a catalog of 21 Winter mods.",
   "resources": {"files": ["packages/*.bundle", "resources/cheat-indicator.png", "resources/catalog/*.png"]}
 }

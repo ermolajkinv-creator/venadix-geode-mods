@@ -604,9 +604,9 @@ class BackgroundPopup final : public Popup {
             status->setString("Reading image...");
             auto path=r.unwrap()->native();
             using Result=std::pair<std::vector<Piece>,std::string>;
-            decode.spawn(async::runtime().spawnBlocking<Result>([path=std::move(path)] {
+            decode.spawn(async::runtime().spawnBlocking<Result>([path=std::move(path), budget=Mod::get()->getSettingValue<int64_t>("photo-budget")] {
                 auto loaded=mosaic::load(path);
-                return Result{loaded.error.empty()?pictureArt(std::move(loaded.image)):std::vector<Piece>{},loaded.error};
+                return Result{loaded.error.empty()?pictureArt(std::move(loaded.image), budget):std::vector<Piece>{},loaded.error};
             }),[this](Result result) {
                 reading=false;
                 if(result.first.empty()) {

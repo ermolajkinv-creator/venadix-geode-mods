@@ -130,7 +130,7 @@ class ExportPopup : public Popup {
         status = CCLabelBMFont::create("", "bigFont.fnt");
         status->setPosition({161, 57});
         m_mainLayer->addChild(status);
-        message("Choose where to save your level.");
+        message(fmt::format("{} bytes ready to export", data->size()));
         addButton("Open exports", 161, 28, menu_selector(ExportPopup::onOpen));
         return true;
     }
@@ -159,7 +159,10 @@ public:
             return;
         }
         auto popup = new ExportPopup;
-        if (popup->setup(wintergmd::fileStem(level->m_levelName, level->m_levelID.value()), std::move(bytes))) {
+        auto stem = wintergmd::fileStem(level->m_levelName, level->m_levelID.value());
+        if (Mod::get()->getSettingValue<bool>("versioned-names") && level->m_levelVersion > 0)
+            stem += fmt::format(" - v{}", static_cast<int>(level->m_levelVersion));
+        if (popup->setup(std::move(stem), std::move(bytes))) {
             popup->autorelease();
             popup->show();
         } else delete popup;

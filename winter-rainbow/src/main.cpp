@@ -237,6 +237,7 @@ public:
         }
         p->autorelease();
         p->editor = ed;
+        p->palette.reverse = Mod::get()->getSettingValue<bool>("reverse-gradient");
         std::unordered_set<GameObject *> seen;
         if (picked)
             for (auto o : CCArrayExt<GameObject *>(picked)) {

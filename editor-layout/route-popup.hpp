@@ -475,6 +475,7 @@ class RouteEditor : public MovementPopup {
         editor = ed;
         normalPace = pace;
         options.normalSpeed = pace > 0;
+        options.loop = Mod::get()->getSavedValue<bool>("preview-loop", false);
         options.liftSpeed = liftSpeed;
         picked->addObject(object);
         dash = route.keyframes = isDash;

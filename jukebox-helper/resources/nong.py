@@ -44,8 +44,8 @@ def video_url(text):
         elif path == "/watch":
             ids = parse_qs(parts.query).get("v", [])
             identifier = ids[0] if len(ids) == 1 else ""
-        elif path.startswith("/shorts/"):
-            identifier = path[8:]
+        elif path.startswith(("/shorts/", "/live/", "/embed/")):
+            identifier = path.split("/", 2)[2]
         else:
             raise ValueError
         if re.fullmatch(r"[a-zA-Z0-9_-]{11}", identifier):

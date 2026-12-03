@@ -33,6 +33,10 @@ class SlotsPopup final : public Popup {
         auto tag=static_cast<CCNode*>(sender)->getTag();
         auto slots=Slots::forLevel(ed.data());
         auto& slot=slots->objects.at(tag%3);
+        if (tag>=6) {
+            slot.clear();refresh(slots);
+            status->setString("Slot cleared.");return;
+        }
         auto ui=ed->m_editorUI;
         if(tag<3) {
             auto picked=ui->getSelectedObjects();
@@ -68,18 +72,19 @@ class SlotsPopup final : public Popup {
         refresh(slots);
     }
     bool setup(LevelEditorLayer* ed) {
-        if(!Popup::init(286,174))return false;
+        if(!Popup::init(332,174))return false;
         editor=ed;
         setTitle("Selection Slots");
         for(int i=0;i<3;++i) {
             float y=121-i*33;
             counts[i]=CCLabelBMFont::create("","bigFont.fnt");counts[i]->setScale(.42f);
             counts[i]->setPosition({55,y});m_mainLayer->addChild(counts[i]);
-            winter::pause_tools::button(this,m_buttonMenu,"Save",i,132,y,menu_selector(SlotsPopup::action));
-            winter::pause_tools::button(this,m_buttonMenu,"Recall",i+3,216,y,menu_selector(SlotsPopup::action));
+            winter::pause_tools::button(this,m_buttonMenu,"Save",i,120,y,menu_selector(SlotsPopup::action));
+            winter::pause_tools::button(this,m_buttonMenu,"Recall",i+3,199,y,menu_selector(SlotsPopup::action));
+            winter::pause_tools::button(this,m_buttonMenu,"Clear",i+6,279,y,menu_selector(SlotsPopup::action));
         }
         status=CCLabelBMFont::create("Slots last until you leave the editor.","chatFont.fnt");
-        status->setScale(.58f);status->setPosition({143,22});m_mainLayer->addChild(status);
+        status->setScale(.58f);status->setPosition({166,22});m_mainLayer->addChild(status);
         refresh(Slots::forLevel(ed));
         return true;
     }

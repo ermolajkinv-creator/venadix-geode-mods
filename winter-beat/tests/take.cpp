@@ -11,6 +11,12 @@ int main() {
     assert(audioStart(1, -2) == 0 && levelTime(0, -2) == 2);
     assert(audioStart(5.125, -2) == 3125 && levelTime(3125, -2) == 5.125);
     assert(!audioStart(INFINITY, 0) && !audioStart(NAN, 0) && !audioStart(5e7, 0));
+    Take tempo{0, {0,500,1000,4000,4500,5000}};
+    assert(tempo.recentBpm() == 120);
+    Take sparse{0, {100,600}};
+    assert(!sparse.recentBpm());
+    Take half{0, {0,400,1000}};
+    assert(half.recentBpm() == 120);
     Take take{1000, {}};
     assert(take.previewFinished(0) && !take.add(999));
     assert(take.add(1000) && !take.add(1000));

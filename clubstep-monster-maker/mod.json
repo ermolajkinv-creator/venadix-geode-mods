@@ -3,8 +3,11 @@
   "gd": { "win": "2.2091", "android": "2.2091" },
   "id": "venadix.clubstep-monster-maker",
   "name": "Winter Clubstep Monster Maker",
-  "version": "v1.8.1",
+  "version": "v1.9.0",
   "developer": "WinterSnowGMD",
   "description": "Choose from 26 new Clubstep monsters and 8 favorites from clubstep monsters 2, or generate your own.",
-  "dependencies": { "editortools.auto-decorator": ">=v1.27.0" }
+  "dependencies": { "editortools.auto-decorator": ">=v1.27.0" },
+  "settings": {
+    "gallery-shuffle": {"name": "Shuffle gallery on open", "description": "Start on a randomly chosen monster design each time the gallery opens.", "type": "bool", "default": false}
+  }
 }

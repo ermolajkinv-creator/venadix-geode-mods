@@ -3,7 +3,10 @@
   "gd": {"win": "2.2091", "android": "2.2091"},
   "id": "venadix.friend-icon",
   "name": "Winter Friend Icon",
-  "version": "v1.4.0",
+  "version": "v1.5.0",
   "developer": "WinterSnowGMD",
-  "description": "Look up a Geometry Dash username and insert their player icon as editable level decoration. Create a YouTube avatar with your cube and ship, add a rim Pulse, or export a PNG."
+  "description": "Look up a Geometry Dash username and insert their player icon as editable level decoration. Create a YouTube avatar with your cube and ship, add a rim Pulse, or export a PNG.",
+  "settings": {
+    "icon-blocks": {"name": "Inserted icon width (blocks)", "description": "Size of the player icon placed from a username lookup.", "type": "int", "default": 1, "min": 1, "max": 8}
+  }
 }

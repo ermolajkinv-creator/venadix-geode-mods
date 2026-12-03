@@ -20,7 +20,9 @@ enum class Axis { Across, Up };
 struct Palette {
     bool rainbow = true;
     RGB start{67, 213, 255}, end{205, 93, 255};
+    bool reverse = false;
     RGB at(float t) const {
+        if (reverse) t = 1.f - t;
         t = std::clamp(t, 0.f, 1.f);
         RGB a = start, b = end;
         if (rainbow) {

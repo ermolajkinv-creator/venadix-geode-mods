@@ -1,3 +1,4 @@
+#include <random>
 #include "../../editor-layout/editor-menu.hpp"
 #include "monster.hpp"
 #include "gallery.hpp"
@@ -217,6 +218,11 @@ namespace {
             int fallback=old>=0 && old<static_cast<int>(std::size(gallery::previousSelection))
                 ? gallery::previousSelection[old] : 0;
             current=std::clamp(mod->getSavedValue<int>("roster-index",fallback),0,total-1);
+            if (mod->getSettingValue<bool>("gallery-shuffle"))
+                {
+                    static std::mt19937 galleryRng{std::random_device{}()};
+                    current = std::uniform_int_distribution<int>(0, total - 1)(galleryRng);
+                }
             setTitle("Monster collection","goldFont.fnt",.72f,14);
             for(int i=0;i<rows;++i)
                 items[i]=button("Monster",190,105,220-i*24,menu_selector(LevelGallery::select),i,&titles[i]);

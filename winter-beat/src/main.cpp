@@ -78,7 +78,10 @@ class BeatPopup final : public Popup {
     }
     void showTime(Millis t) {
         auto count = mode == Mode::Record ? recording.taps.size() : take.taps.size();
-        clock->setString(fmt::format("{} beats   |   {:.2f} s", count, levelTime(t, offset)).c_str());
+        auto bpm = (mode == Mode::Record ? recording : take).recentBpm();
+        auto text = fmt::format("{} beats   |   {:.2f} s", count, levelTime(t, offset));
+        if (bpm) text += fmt::format("   |   {} BPM", *bpm);
+        clock->setString(text.c_str());
     }
     void showLight(float weight) {
         auto opacity = GLubyte(255 * std::clamp(weight, 0.f, 1.f));

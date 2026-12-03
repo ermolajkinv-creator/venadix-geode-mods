@@ -151,7 +151,7 @@ class FriendIconPopup final : public Popup {
         auto layer=std::max<short>(0,ed->m_currentLayer);
         if (ed->isLayerLocked(layer)) { setStatus("Unlock the current editor layer first."); return; }
         placement=std::make_unique<mosaic::Placement>(ed.data(),plan,layer);
-        auto error=placement->prepare(friendicon::blockPixelSize(plan));
+        auto error=placement->prepare(friendicon::blockPixelSize(plan) * Mod::get()->getSettingValue<int64_t>("icon-blocks"));
         if (!error.empty()) { placement.reset(); setStatus(error); return; }
         enableInsert(false); find->setEnabled(false); input->setEnabled(false);
         setStatus("Inserting icon...");

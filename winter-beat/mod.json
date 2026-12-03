@@ -3,7 +3,7 @@
   "gd": {"win": "2.2091", "android": "2.2091"},
   "id": "venadix.winter-beat",
   "name": "WinterBeat",
-  "version": "v1.2.0",
+  "version": "v1.3.0",
   "developer": "WinterSnowGMD",
   "description": "Generate editable cube layouts from BPM, tap to music and animate selections in Winter Studio."
 }

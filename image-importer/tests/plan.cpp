@@ -5,6 +5,9 @@
 using namespace mosaic;
 
 int main() {
+    Image detailed{128,32,std::vector<Pixel>(128*32, {54,63,72,255})};
+    auto high = plan(detailed,128,Palette::Original,2000);
+    assert(high.canvasWidth == 128 && high.preview.width == 128);
     Image image{96,64,std::vector<Pixel>(96*64)};
     for (int y = 0; y < image.height; ++y) for (int x = 0; x < image.width; ++x)
         image.pixels[y*image.width+x] = {uint8_t(x*2),uint8_t(y*4),uint8_t(x*11+y*7),

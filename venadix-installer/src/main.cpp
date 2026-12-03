@@ -30,46 +30,50 @@ namespace {
 
     const std::array packages{
         Package{"editortools.auto-decorator", "Winter Auto Decorator", "61 styles, including 20 Atlas variants of the first General styles",
-                {1,38,0}, {6,0,0}, "bec54ad2485dea62d595bc805698aba39afee276ded16e2687909df6109a5b17", true, {151, 240, 104}},
+                {1,39,0}, {6,0,0}, "8a4a24f591f61c30392715858b5eea3d5820f01a15f48022452f9df32dafebf4", true, {151, 240, 104}},
         Package{"venadix.collab-rooms", "Winter Collab Rooms", "Share objects, backgrounds and colours with eight editors",
-                {1,7,1}, {6,0,0}, "194b6e59ec6c08a07f55d5c50587820b5d2900ced1461f737b1ba28ea28b2982",
+                {1,8,0}, {6,0,0}, "a351b7961b70b017faf276d9452a7e118bba990051d049f9eab86c52eeb1a91b",
                 true, {96, 207, 244}},
         Package{"venadix.toolkit", "Winter Toolkit", "Move preview, structures and selection tools",
-                {1,4,1}, {6,0,0}, "cbd51a1006fa0619f70fb9600bd90575d0d3ac02e10f6918e619ceecf001c6e6",
+                {1,5,0}, {6,0,0}, "11c1209d658a0bd1f553770dded0bad92c8d19c33aa10cc4cc3aa146de8de170",
                 true, {245, 185, 100}},
-        Package{"venadix.ruler", "Winter Ruler", "Measure gaps, angles and copy the results",
-                {1,3,0}, {6,0,0}, "1ab10223aeb70a520560b95b8b53704fd026615279982e27a2fee61eb8677f96",
+        Package{"venadix.ruler", "Winter Ruler", "Measure gaps, angles and copy the selection centre",
+                {1,4,0}, {6,0,0}, "87288342f3a463e27cba3eb93005030b46ea72ffd057dea65475ce1b5e4a4137",
                 true, {124, 230, 207}},
         Package{"venadix.clubstep-monster-maker", "Winter Clubstep Monster Maker", "Monster clusters with Auto Decorator",
-                {1,8,1}, {6,0,0}, "61cfcf5326712d3412dc27067d4be6eb016b3f10eea15bfca98ded21efd234bf", false, {187,149,255}},
-        Package{"venadix.image-importer", "Winter Image Importer", "Import images and videos with timed Toggles",
-                {1,5,1}, {6,0,0}, "edb8ed3e4aa0be6038e9b95ea91a85d5d4fd8c27495da6e841336dbb0c85d3a4", true, {111,205,246}},
+                {1,9,0}, {6,0,0}, "8cebc04f06a8547525160ec2c86a98f3bef5051e63eee637ded9f4fd4a69edff", false, {187,149,255}},
+        Package{"venadix.image-importer", "Winter Image Importer", "Import 128 px images or video with timed Toggles",
+                {1,6,0}, {6,0,0}, "5a2abc727308284c5ee9c5ad58a9fed759eb9a96c892328eb6b719268898497a", true, {111,205,246}},
         Package{"venadix.nine-circles", "Winter Nine Circles", "Outline and glow with editable edge opacity",
-                {1,10,1}, {6,0,0}, "53a1d54016df9cda74e8cdd5502c3b79514af286670fc65cf4b124577273aba9", true, {255,174,66}},
+                {1,11,0}, {6,0,0}, "d042c43bea40a293a76a5af66b05e86ecb7db55e2f17e4ebfe1deb02dd811f65", true, {255,174,66}},
         Package{"venadix.background-maker", "Winter Background Maker", "Photo backgrounds and seven illustrated scenes",
-                {1,8,0}, {6,0,0}, "28b28e3a27d716bab7c4e4bf8c38aa60da2365d152d7b2b755ffa44f63b1e442", true, {139,211,225}},
+                {1,9,0}, {6,0,0}, "674d07b8cb5fcb95fcb7f3d561eb01124484fd66c8580abd80344ced027aef30", true, {139,211,225}},
         Package{"venadix.friend-icon", "Winter Friend Icon", "Insert a detailed one-block player icon",
-                {1,4,0}, {6,0,0}, "18a6fac68085cb76758d820efb1ce08967b7224d05bdd2c96d63c3910b86ee89", true, {170,216,155}},
+                {1,5,0}, {6,0,0}, "60a3bc3cee8e93d75abe6c1753155f0654c7a3b16fde7e9286fbe0e39e6dd212", true, {170,216,155}},
         Package{"venadix.jukebox-helper", "Winter Jukebox Helper", "Video audio from Termux into Jukebox",
-                {1,2,1}, {6,0,0}, "f5b18aa48fa3fc39495a17234c095e3c23a99fcaaeb35c27e54f15636a084128", true, {247,161,119}},
-        Package{"venadix.mashup-maker", "Winter Mashup Maker", "Match pitch and levels, preview and save a mashup",
-                {1,3,0}, {6,0,0}, "71637674b8d29272889b236d0e56f456e7fe3e41304dbbdc6dfd5fbd64bf7aaa", true, {191,156,248}},
+                {1,3,0}, {6,0,0}, "b770bedd050bbbabffd0680d44d56dc56c839f2262cf47b412f73d06d7331897", true, {247,161,119}},
+        Package{"venadix.mashup-maker", "Winter Mashup Maker", "Match pitch and levels with adjustable mix previews",
+                {1,4,0}, {6,0,0}, "7c30d080602216543ec22e4a6c5c387c86790ce3ed2f1a20ddb16814b3c16484", true, {191,156,248}},
         Package{"venadix.winter-type", "WinterType", "Google Fonts lettering with editable gradients",
-                {1,0,0}, {6,0,0}, "ce4eafedf27e898d34ae79939067898072cf7d5b15a07c03e92df2580af50748", true, {132,211,254}},
+                {1,1,0}, {6,0,0}, "b0e1d834ce0286cce72a2ee31805e057eb5afead31ce243baff4565eaf164d89", true, {132,211,254}},
         Package{"venadix.winter-beat", "WinterBeat", "Generate BPM layouts, record beat taps and animate selections",
-                {1,2,0}, {6,0,0}, "9bccd04a7f64fa4fcfd54bc982f64654a6dc2b4bd38ab0957a9f880a47f0b886", true, {120,220,255}},
+                {1,3,0}, {6,0,0}, "35d2d3bf0250d4f2751615da4404c3b4d1a3580a34056afe8bdec57e92834e90", true, {120,220,255}},
         Package{"venadix.winter-rainbow", "WinterRainbow", "Rainbow and custom gradients with native Area Tint triggers",
-                {1,0,1}, {6,0,0}, "d45b00ee6b64f1b75227c515609ff04fb2da3961b49480bc43c857a081f3cfdf", true, {104,201,254}},
+                {1,1,0}, {6,0,0}, "249172d233bc53357fab1304568fd87ad427c11beddb8a3901923e3d589c2330", true, {104,201,254}},
         Package{"venadix.winter-dash-orb", "WinterDashOrb", "Draw a curved flight path at normal dash orb speed",
-                {1,5,0}, {6,0,0}, "4dbb37204f0de82fa72b1d6d15189498b0baea44b1e98edf96584be837579f06", true, {132,223,218}},
+                {1,6,0}, {6,0,0}, "be3d971d8a2b219e26391caab0760dd28dfc51b8b31ecf6547ad5d9999008ed7", true, {132,223,218}},
         Package{"venadix.winter-move-player", "WinterMovePlayer", "Ride a lift along its path and tap to jump off",
-                {1,2,4}, {6,0,0}, "8b77ca6a2d3f8969d50516d75b3d031432b126586f4923cbf8ba3d20755a0e67", true, {132,223,218}},
-        Package{"venadix.gmd-export", "Winter GMD Export", "Export created and downloaded levels as .gmd",
-                {1,0,1}, {6,0,0}, "3a621be1b34db3c373f61a17ace038d013b9e2218f99d2c4aa47dc21d1ca8aef", true, {100,211,240}},
-        Package{"venadix.selection-slots", "Winter Selection Slots", "Save and recall three editor selections",
-                {1,0,0}, {6,0,0}, "57000cf361955203de782b3be0f08f907c82a240948c8d3e1f6c2518dd669754", true, {130,225,199}},
-        Package{"venadix.guide-lights", "Winter Guide Lights", "Place coloured lights between two anchors",
-                {1,0,0}, {6,0,0}, "0ebdd364c1167fc4895b814c03552fe9e88b15272018b4b8322864b33ccee47c", true, {240,192,103}}
+                {1,3,0}, {6,0,0}, "c5da801cac6ed18631b5fd4890b9863b79e4fb25ff8d9ec4d100815b08ef0f6a", true, {132,223,218}},
+        Package{"venadix.gmd-export", "Winter GMD Export", "Export .gmd files with optional revision names",
+                {1,1,0}, {6,0,0}, "b32505c433c3edfd8a99c89bbc482a051acc11fee9915f623a65f7f773594922", true, {100,211,240}},
+        Package{"venadix.selection-slots", "Winter Selection Slots", "Save, recall and clear three editor selections",
+                {1,1,0}, {6,0,0}, "a9591d8017ec4cf5ba4e2b7aeafb140eb57cef5cef996c393f883ffcd6f2bdf9", true, {130,225,199}},
+        Package{"venadix.guide-lights", "Winter Guide Lights", "Place 3 to 33 coloured lights between two anchors",
+                {1,1,0}, {6,0,0}, "c6c3f9e22b7798768e5d9d5ddc1ed92c85fcbf0e74761d2da0a51426eaad76ad", true, {240,192,103}},
+        Package{"venadix.arc-ribbons", "Winter Arc Ribbons", "Draw editable curves between two selected anchors.",
+                {1,0,0}, {6,0,0}, "46336b6c8f330155e2bed8e02262e751aab637eda27a8180df23ee6e82e21798", true, {115,225,209}},
+        Package{"venadix.level-census", "Winter Level Census", "Count objects, triggers, layers and groups in a level or selection.",
+                {1,0,0}, {6,0,0}, "db53472f404a4d0486b45de4a3bc68a33316510182613776666fa041c218e668", true, {224,191,111}}
     };
     constexpr size_t count = packages.size();
     constexpr size_t rows = count;
@@ -160,9 +164,10 @@ namespace {
         return {"Install", venadix::firstInstallPath(dirs::getModsDir().native(), p.id, inventory.occupied)};
     }
 
-    std::string install(size_t i) {
+    std::string install(size_t i, bool updatesOnly) {
         auto const& p = packages[i];
         auto before = scan();
+        if (updatesOnly && before.disk[i].path.empty()) return "Package is no longer installed.";
         auto planned = actionFor(i, before);
         if (!planned.available()) return planned.text;
 
@@ -208,12 +213,12 @@ namespace {
         return actionFor(row, inventory);
     }
 
-    std::string installGroup(size_t row) {
+    std::string installGroup(size_t row, bool updatesOnly = false) {
         auto planned=groupAction(row,scan());
         if(!planned.available())return planned.text;
         for(auto i:group(row)) {
             if(!actionFor(i,scan()).available())continue;
-            auto error=install(i);
+            auto error=install(i, updatesOnly);
             if(!error.empty())return std::string(packages[i].title)+": "+error;
         }
         return {};
@@ -224,6 +229,8 @@ namespace {
         std::array<CCLabelBMFont*, rows> statuses{};
         CCLabelBMFont* footer = nullptr;
         CCMenuItemSpriteExtra* bulkButton = nullptr;
+        CCMenuItemSpriteExtra* updatesButton = nullptr;
+        bool updatesOnly = false;
         CCMenuItemSpriteExtra* restartButton = nullptr;
         size_t bulkRow = 0, changedRows = 0, page = 0;
         static constexpr size_t perPage=10;
@@ -314,6 +321,10 @@ namespace {
             footer = label("", 113.f, 21.f, .33f, {238,238,238});
             auto* all = CCMenuItemSpriteExtra::create(ButtonSprite::create("Install all", 94, 0, .55f, true),
                 this, menu_selector(CatalogPopup::onInstallAll));
+            updatesButton = CCMenuItemSpriteExtra::create(ButtonSprite::create("Update installed", .44f),
+                this, menu_selector(CatalogPopup::onUpdateInstalled));
+            updatesButton->setPosition({62.f, 44.f});
+            m_buttonMenu->addChild(updatesButton);
             bulkButton=all;
             all->setScale(.82f);
             all->setPosition({62.f, 21.f});
@@ -347,7 +358,13 @@ namespace {
             if (!message.empty()) FLAlertLayer::create("WinterMod", message, "OK")->show();
         }
 
-        void onInstallAll(CCObject*) {
+        void onInstallAll(CCObject*) { startBulk(false); }
+        void onUpdateInstalled(CCObject*) { startBulk(true); }
+
+        void startBulk(bool onlyInstalled) {
+            if (!bulkButton->isEnabled()) return;
+            updatesOnly = onlyInstalled;
+            updatesButton->setEnabled(false);
             bulkRow=0;
             changedRows=0;
             jukeboxPending=false; restartPending=false; skipped.clear();
@@ -361,7 +378,13 @@ namespace {
             if (bulkRow<rows) {
                 size_t i=bulkRow++;
                 footer->setString(fmt::format("Checking {} / {}",bulkRow,rows).c_str());
-                auto action = groupAction(i, scan());
+                auto inventory = scan();
+                if (updatesOnly && inventory.readable && inventory.disk[i].path.empty()) return;
+                if (updatesOnly && i == monsters && inventory.disk[decorator].path.empty()) {
+                    skipped += "\nMonster Maker - install Auto Decorator first";
+                    return;
+                }
+                auto action = groupAction(i, inventory);
                 if (!action.available()) {
                     std::string_view reason = action.text;
                     if (reason == "Restart game") restartPending = true;
@@ -371,13 +394,14 @@ namespace {
                     return;
                 }
                 if (usesJukebox(i) && needsJukebox()) { jukeboxPending=true; return; }
-                auto error = installGroup(i);
+                auto error = installGroup(i, updatesOnly);
                 if (error.empty()) ++changedRows;
                 else skipped += "\n" + error;
                 return;
             }
             unschedule(schedule_selector(CatalogPopup::nextInstall));
             bulkButton->setEnabled(true);
+            updatesButton->setEnabled(true);
             restartButton->setEnabled(true);
             refresh();
             std::string text;
@@ -390,6 +414,8 @@ namespace {
 
         void onRestart(CCObject* sender) {
             static_cast<CCMenuItemSpriteExtra*>(sender)->setEnabled(false);
+            updatesButton->setEnabled(false);
+            bulkButton->setEnabled(false);
             for (auto* button : buttons) button->setEnabled(false);
             footer->setString("Restarting Geometry Dash...");
             geode::utils::game::restart(true);

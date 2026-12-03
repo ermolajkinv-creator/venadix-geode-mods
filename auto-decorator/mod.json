@@ -6,10 +6,11 @@
   },
   "id": "editortools.auto-decorator",
   "name": "Winter Auto Decorator",
-  "version": "v1.38.0",
+  "version": "v1.39.0",
   "developer": "WinterSnowGMD",
   "description": "Decorate selections with 61 styles, including 20 Atlas variations on the original General block designs.",
   "settings": {
+    "frame-budget": {"name": "Work per frame (ms)", "description": "Lower this budget for smoother input while decorating large selections.", "type": "int", "default": 5, "min": 1, "max": 12},
     "style": {
       "name": "Decoration style",
       "type": "string",

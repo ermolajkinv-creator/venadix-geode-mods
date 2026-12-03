@@ -7,7 +7,7 @@ namespace {
 struct Ink {char const* name; char const* hsv; ccColor4F preview;};
 constexpr Ink inks[]={{"Ice","-164a0.52a0a1a1",{.48f,.86f,1,1}},{"Amber","35a0.80a0a1a1",{1,.69f,.2f,1}},
                       {"Rose","-27a0.69a0a1a1",{1,.31f,.62f,1}},{"Lime","91a0.68a0a1a1",{.65f,1,.32f,1}}};
-constexpr int amounts[]{3,5,9,17};
+constexpr std::array amounts{3,5,9,17,25,33};
 class LightsPopup final : public Popup {
     WeakRef<LevelEditorLayer> editor;
     Ref<CCArray> anchors;
@@ -31,7 +31,7 @@ class LightsPopup final : public Popup {
         inkLabel->setString(inks[ink].name);
     }
     void cycle(CCObject* sender) {
-        if(static_cast<CCNode*>(sender)->getTag()==0)amount=(amount+1)%4;else ink=(ink+1)%4;
+        if(static_cast<CCNode*>(sender)->getTag()==0)amount=(amount+1)%amounts.size();else ink=(ink+1)%std::size(inks);
         update();
     }
     void place(CCObject*) {
@@ -54,10 +54,14 @@ class LightsPopup final : public Popup {
             error=batch.commit(records,2*amounts[amount]);
         }
         if(!error.empty()){status->setString(error.c_str());status->limitLabelWidth(270,.55f,.29f);return;}
+        Mod::get()->setSavedValue("count",amount);
+        Mod::get()->setSavedValue("ink",ink);
         Notification::create("Guide lights placed",NotificationIcon::Success)->show();onClose(nullptr);
     }
     bool setup(LevelEditorLayer* ed,CCArray* picked) {
         if(!Popup::init(302,185))return false;
+        amount=std::clamp(Mod::get()->getSavedValue<int>("count",1),0,int(amounts.size()-1));
+        ink=std::clamp(Mod::get()->getSavedValue<int>("ink",0),0,int(std::size(inks)-1));
         editor=ed; anchors=CCArray::createWithArray(picked);
         setTitle("Guide Lights");
         sketch=CCDrawNode::create();m_mainLayer->addChild(sketch);

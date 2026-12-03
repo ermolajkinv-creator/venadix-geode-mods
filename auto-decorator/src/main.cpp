@@ -2877,6 +2877,7 @@ namespace {
         int const glowOrder = frameOrder + 3;
         int const detailOrder = theme.detailOrder;
         bool const hasLegacyLights = !theme.atlas() && (dark || theme.pattern == Style::Neon);
+        int const frameBudget = std::clamp<int>(Mod::get()->getSettingValue<int64_t>("frame-budget"), 1, 12);
         int const customID = Mod::get()->getSettingValue<int>("decoration-id");
         bool const fallback = classic && customID != classicDefaultID && !isCustomDecoration(customID);
         int const decorationID = classic ? (fallback ? classicDefaultID : customID) : panelID;
@@ -3519,7 +3520,7 @@ namespace {
 
         bool advance() {
             if (phase == Phase::Done) return true;
-            auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(5);
+            auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(frameBudget);
             if (phase == Phase::Rollback) {
                 rollbackSlice(until);
                 return phase == Phase::Done;

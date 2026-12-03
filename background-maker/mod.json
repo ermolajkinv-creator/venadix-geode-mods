@@ -3,7 +3,10 @@
   "gd": {"win":"2.2091","android":"2.2091"},
   "id": "venadix.background-maker",
   "name": "Winter Background Maker",
-  "version": "v1.8.0",
+  "version": "v1.9.0",
   "developer": "WinterSnowGMD",
-  "description": "Create editable 18 x 11.5 block backgrounds with matching ground colors, player X lock, seven scenes and optional Nine Circles pulses."
+  "description": "Create editable 18 x 11.5 block backgrounds with matching ground colors, player X lock, seven scenes and optional Nine Circles pulses.",
+  "settings": {
+    "photo-budget": {"name": "Photo tile budget", "description": "Maximum number of mosaic tiles in an imported photo background.", "type": "int", "default": 1000, "min": 100, "max": 4000}
+  }
 }

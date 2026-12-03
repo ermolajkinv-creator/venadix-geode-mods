@@ -8,7 +8,7 @@
 
 namespace wintertools {
 struct RouteOptions {
-    static constexpr std::array grid{.1, .5, 1.};
+    static constexpr std::array grid{.1, .5, 1., .25, .05};
     static constexpr std::array speeds{1., .5, .25, 2.};
     size_t snap = 0, speed = 0;
     int slot = 1, liftSpeed = 1;
@@ -168,6 +168,7 @@ class RouteToolsPopup : public MovementPopup {
         });
         loopLabel = action("Loop", 1, 44, [this] {
             options.loop = !options.loop;
+            Mod::get()->setSavedValue("preview-loop", options.loop);
             labels();
             message(options.loop ? "Preview repeats at the end." : "Preview stops at the end.");
         });

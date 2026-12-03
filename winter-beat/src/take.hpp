@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -27,6 +28,19 @@ struct Take {
             return false;
         taps.push_back(time);
         return true;
+    }
+    std::optional<int> recentBpm() const {
+        if (taps.size() < 3) return {};
+        std::array<Millis, 8> gaps{};
+        size_t count = std::min(gaps.size(), taps.size() - 1);
+        for (size_t i = 0; i < count; ++i) {
+            size_t end = taps.size() - 1 - i;
+            gaps[i] = taps[end] - taps[end - 1];
+        }
+        std::sort(gaps.begin(), gaps.begin() + count);
+        double median = (double(gaps[(count - 1) / 2]) + gaps[count / 2]) * .5;
+        if (median <= 0.) return {};
+        return static_cast<int>(std::lround(60000. / median));
     }
     float flash(Millis time) const {
         auto next = std::upper_bound(taps.begin(), taps.end(), time);

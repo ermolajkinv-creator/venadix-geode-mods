@@ -1,6 +1,6 @@
 {
   "geode":"6.0.0","gd":{"win":"2.2091","android":"2.2091"},
-  "id":"venadix.collab-rooms","name":"Winter Collab Rooms","version":"v1.7.1","developer":"WinterSnowGMD",
+  "id":"venadix.collab-rooms","name":"Winter Collab Rooms","version":"v1.8.0","developer":"WinterSnowGMD",
   "description":"Build a level together with up to eight editors using one room code.",
   "settings":{"relay":{"name":"HTTPS Piping Server","type":"string","default":"https://ppng.io","description":"All editors must use the same Piping Server. Only encrypted room messages are sent."}}
 }

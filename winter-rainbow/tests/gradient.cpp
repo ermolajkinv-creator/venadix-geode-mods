@@ -25,6 +25,11 @@ int main() {
     Palette custom{false, {0, 17, 255}, {255, 201, 1}};
     assert(custom.at(0) == custom.start && custom.at(1) == custom.end);
     assert((custom.at(.5f) == RGB{128, 109, 128}));
+    for (auto palette : {custom, Palette{}}) {
+        auto reversed = palette;
+        reversed.reverse = true;
+        for (auto t : {0.f, .25f, .5f, .75f, 1.f}) assert(reversed.at(t) == palette.at(1.f-t));
+    }
     assert((Palette{}.at(.5f) == RGB{59, 225, 94}));
 
     std::vector<Point> shapes{{45, 10}, {15, -2}, {15, 0}, {75, 0}};

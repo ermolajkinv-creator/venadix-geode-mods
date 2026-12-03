@@ -14,7 +14,8 @@ class ImportTests(unittest.TestCase):
     def test_share_links(self):
         watch = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
         for link in (watch, " https://youtu.be/jNQXAC9IVRw?si=x ",
-                     "m.youtube.com/watch?list=foo&v=jNQXAC9IVRw", "https://youtube.com/shorts/jNQXAC9IVRw"):
+                     "m.youtube.com/watch?list=foo&v=jNQXAC9IVRw", "https://youtube.com/shorts/jNQXAC9IVRw",
+                     "https://youtube.com/live/jNQXAC9IVRw?t=5", "https://youtube.com/embed/jNQXAC9IVRw"):
             self.assertEqual(nong.video_url(link), watch)
         url = "https://www.tiktok.com/@friend/video/7422222222222222222"
         self.assertEqual(nong.video_url(url + "?lang=en"), url)

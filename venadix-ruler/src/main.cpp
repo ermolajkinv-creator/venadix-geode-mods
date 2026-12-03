@@ -101,6 +101,9 @@ namespace {
             std::string text = fmt::format("{} selected ({})", selection.count, blocks ? "blocks" : "units");
             for (size_t i = 0; i < values.size() && values[i]; ++i)
                 text += fmt::format("\n{}: {}", names[i], values[i]->getString());
+            auto center = selection.extent.center();
+            text += fmt::format("\nCenter X: {:.2f}\nCenter Y: {:.2f}",
+                ruler::displayLength(center.x, blocks), ruler::displayLength(center.y, blocks));
             bool ok = geode::utils::clipboard::write(text);
             Notification::create(ok ? "Measurements copied" : "Clipboard unavailable",
                 ok ? NotificationIcon::Success : NotificationIcon::Error)->show();

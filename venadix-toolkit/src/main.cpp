@@ -158,6 +158,10 @@ namespace {
                 auto* all = editor->getAllObjects();
                 auto* selected = editor->m_editorUI->getSelectedObjects();
                 stats = fmt::format("{} objects   |   {} selected", all ? all->count() : 0, selected ? selected->count() : 0);
+                if (editor->m_currentLayer >= 0)
+                    stats += fmt::format("   |   Layer {}{}", static_cast<int>(editor->m_currentLayer),
+                        editor->isLayerLocked(editor->m_currentLayer) ? " (locked)" : "");
+                else stats += "   |   All layers";
             } else {
                 stats = fmt::format("Attempt {}", std::max(1, play->m_attempts));
                 if (auto* clock = SessionClock::get(play)) stats += fmt::format("   |   Session {}", elapsedText(clock->seconds()));
