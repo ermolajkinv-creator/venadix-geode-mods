@@ -1,260 +1,367 @@
 #pragma once
-#include "styles.hpp"
-#include <algorithm>
-#include <cmath>
+
+#include "atlas-materials.hpp"
 
 namespace styles {
-// Each scene uses the full joined face; all shapes become ordinary GD decorations.
 template<class Canvas>
 void drawAtlas(Canvas& c, Theme const& t) {
     using enum Style;
-    const float unit=std::min(c.width,c.height),ux=unit/c.width,uy=unit/c.height;
-    auto land=[&](auto heights,auto tint,int z) {
-        size_t last=heights.size()-1;
-        for(size_t i=0;i<last;++i){
-            float a=float(i)/last,b=float(i+1)/last;
-            c.poly({{a,0},{b,0},{b,heights[i+1]},{a,heights[i]}},tint,z);
-        }
-    };
-    auto ridge=[&](std::array<float,7> h,auto col,int z){land(h,col,z);};
-    auto stars=[&]{
-        for(int i=0;i<18;++i){
-            float x=.045f+.91f*((i*19+3)%37)/37.f,y=.43f+.50f*((i*13+1)%31)/31.f;
-            c.dot(x,y,i%4==0?.021f:.010f,i%4==0?t.accent:t.secondary,2);
-        }
-    };
-    auto orb=[&](float x,float y,float d){
-        c.bloom(x,y,d*1.95f,t.glow,2);c.dot(x,y,d,t.accent,3);
-    };
-    auto pine=[&](float x,float y,float h,auto tint,int z){
-        float w=h*ux*.48f;h*=uy;
-        c.box(x-w*.08f,y,x+w*.08f,y+h*.54f,tint,z);
-        for(int n=0;n<3;++n){
-            float k=1-n*.23f,base=y+h*(.12f+.20f*n);
-            c.poly({{x-w*k,base},{x+w*k,base},{x,base+.49f*h}},tint,z);
-        }
-    };
-    auto water=[&](float h) {
-        c.box(0,0,1,h,t.frame,4);c.wash(0,0,1,h,t.secondary,4);
-        for(int i=0;i<15;++i){
-            float x=.06f+.86f*((i*17+2)%31)/31.f,y=h*(.12f+.76f*((i*7)%17)/17.f);
-            c.ellipse(x,y,.035f+.012f*(i%4),.009f,i%4==0?t.accent:t.glow,5);
-        }
-    };
-    auto girder=[&](float x,float u,float y,float h,int n) {
-        c.stroke(x,y,u,y,.034f,t.frame,5);c.stroke(x,y+h,u,y+h,.022f,t.accent,5);
-        for(int i=0;i<n;++i){
-            float a=x+(u-x)*i/n,b=x+(u-x)*(i+1)/n;
-            c.stroke(a,y,(a+b)*.5f,y+h,.018f,t.secondary,5);
-            c.stroke((a+b)*.5f,y+h,b,y,.018f,t.secondary,5);
-        }
-    };
-    auto sill=[&](float x,float y,float u,float v) {
-        c.box(x,y,u,v,t.frame,4);
-        c.stroke(x,v,u,v,.017f,t.glow,5);
-        c.stroke(x,y,x,v,.012f,t.secondary,5);
-    };
-    auto dome=[&](float x,float y,float r,auto col,int z){
-        for(int i=0;i<10;++i){
-            float a=3.141593f*i/10,b=3.141593f*(i+1)/10;
-            c.poly({{x,y},{x+r*ux*std::cos(a),y+r*uy*std::sin(a)},
-                            {x+r*ux*std::cos(b),y+r*uy*std::sin(b)}},col,z);
-        }
-    };
-    auto gem=[&](float x,float y,float w,float h) {
-        c.poly({{x,y},{x+w*.21f,y+h*.72f},{x+w*.66f,y+h},{x+w,y+h*.62f},{x+w*.79f,y+.08f*h}},t.secondary,4);
-        c.poly({{x,y},{x+w*.47f,y+h*.62f},{x+w*.66f,y+h}},t.glow,5);
-        c.poly({{x+w*.47f,y+h*.62f},{x+w*.66f,y+h},{x+w,y+h*.62f}},t.accent,5);
-        c.stroke(x+w*.47f,y+h*.62f,x+w*.40f,y+h*.16f,.011f,t.glow,6);
-    };
-    c.box(0,0,1,1,t.face,0);c.wash(0,.09f,1,1,t.secondary,1,true);
-    switch(t.style){
-        case AtlasBeacon:
-            orb(.23f,.72f,.13f);
-            ridge({.18f,.31f,.23f,.14f,.22f,.33f,.22f},t.secondary,2);water(.24f);
-            c.poly({{.58f,.20f},{.88f,.20f},{.79f,.34f},{.66f,.31f}},t.frame,5);
-            c.poly({{.67f,.28f},{.765f,.28f},{.744f,.72f},{.70f,.72f}},t.accent,5);
-            c.poly({{.682f,.42f},{.756f,.42f},{.750f,.51f},{.686f,.51f}},t.frame,6);
-            c.box(.694f,.72f,.751f,.79f,t.glow,6);c.bloom(.722f,.755f,.21f,t.accent,6);
-            c.poly({{.681f,.80f},{.764f,.80f},{.722f,.89f}},t.frame,7);break;
-        case AtlasAlpine:
-            ridge({.40f,.63f,.44f,.83f,.52f,.74f,.43f},t.secondary,2);
-            c.poly({{.28f,.47f},{.53f,.90f},{.77f,.35f}},t.frame,3);
-            c.poly({{.40f,.68f},{.53f,.90f},{.64f,.65f},{.56f,.71f},{.51f,.66f}},t.accent,4);
-            ridge({.23f,.32f,.11f,.22f,.19f,.32f,.20f},t.glow,5);
-            for(int i=0;i<8;++i)pine(.04f+i*.096f,.02f,.14f+.065f*(i%3),t.frame,6);
-            break;
-        case AtlasObservatory:
-            stars();orb(.24f,.77f,.13f);
-            ridge({.18f,.23f,.19f,.36f,.42f,.34f,.23f},t.frame,3);
-            sill(.52f,.22f,.82f,.47f);dome(.67f,.47f,.27f,t.secondary,4);
-            c.stroke(.63f,.49f,.69f,.70f,.026f,t.frame,5);
-            c.stroke(.68f,.65f,.82f,.82f,.045f,t.frame,6);c.dot(.82f,.82f,.070f,t.accent,7);
-            for(int i=0;i<4;++i)c.box(.55f+i*.06f,.30f,.58f+i*.06f,.38f,t.glow,6);
-            break;
-        case AtlasLantern:
-            ridge({.24f,.42f,.37f,.52f,.33f,.46f,.29f},t.secondary,2);
-            for(int i=0;i<7;++i)pine(.08f+i*.14f,.05f,.37f+.10f*(i%3),t.frame,3);
-            for(int i=0;i<5;++i){
-                float x=.08f+i*.21f,y=.55f+.24f*std::abs(i-2)/2;
-                if(i<4)c.stroke(x,y+.12f,x+.21f,.67f+.24f*std::abs(i-1)/2,.012f,t.frame,5);
-                c.stroke(x,y,x,y+.12f,.011f,t.accent,5);c.bloom(x,y-.035f,.25f,t.glow,5);
-                c.ellipse(x,y-.03f,.085f*ux,.13f*uy,t.glow,6);c.dot(x,y-.028f,.052f,t.accent,7);
-            }break;
-        case AtlasBridge:
-            ridge({.31f,.42f,.22f,.31f,.23f,.40f,.29f},t.secondary,2);water(.28f);
-            for(float x:{.29f,.71f}) {
-                sill(x-.014f,.19f,x+.014f,.76f);
-                for(float dx:{-.21f,-.13f,-.06f,.06f,.13f,.21f})
-                    c.stroke(x,.75f,x+dx,.37f,.010f,t.accent,5);
+    atlas::Block<Canvas> block(c,t);
+    const float ux=block.ux, uy=block.uy;
+    constexpr float tau=2*std::numbers::pi_v<float>;
+
+    switch(t.style) {
+        case AtlasBeacon: {
+            block.metal();
+            // The brass Fresnel lens sits in a bolted recess. Its beam falls over louvres.
+            const float x=.26f,y=.52f;
+            block.dial(x,y,.70f,12);
+            for(int i=0;i<3;++i) {
+                c.dot(x,y,(.39f-.092f*i),i%2?t.face:t.glow,6);
             }
-            girder(.02f,.98f,.30f,.07f,14);break;
-        case AtlasCave:
-            for(int i=0;i<11;++i){
-                float x=i/11.f,u=(i+1)/11.f,y=.84f-.08f*(i*3%5);
-                c.poly({{x,.99f},{u,.99f},{x+.045f,y}},t.secondary,3);
-                c.poly({{x,.99f},{x+.032f,.97f},{x+.045f,y}},t.glow,4);
+            for(int i=0;i<5;++i) {
+                float a=tau*(i+.33f)/5;
+                c.stroke(x+.20f*ux*std::cos(a),y+.20f*uy*std::sin(a),
+                         x+.245f*ux*std::cos(a),y+.245f*uy*std::sin(a),.017f,t.glow,7);
             }
-            ridge({.16f,.23f,.11f,.22f,.08f,.18f,.13f},t.frame,4);
-            gem(.12f,.08f,.15f,.47f);gem(.64f,.06f,.11f,.41f);gem(.76f,.07f,.13f,.57f);break;
-        case AtlasOrbital:
-            stars();orb(.20f,.68f,.35f);
-            c.stroke(.07f,.60f,.34f,.76f,.024f,t.secondary,4);
-            girder(.41f,.93f,.25f,.095f,8);
-            for(float x:{.48f,.78f}){
-                sill(x,.30f,x+.07f,.63f);c.box(x+.013f,.46f,x+.054f,.52f,t.glow,6);
-                c.stroke(x+.034f,.63f,x+.034f,.79f,.015f,t.accent,6);
-            }break;
-        case AtlasDistrict:
-            for(int i=0;i<10;++i){
-                float x=.015f+.10f*i,h=.29f+.10f*((i*3)%6);
-                sill(x,.15f,x+.085f,h);
-                for(int j=0;j<int((h-.2f)/.095f);++j){
-                    c.box(x+.010f,.21f+.095f*j,x+.025f,.24f+.095f*j,t.glow,5);
-                    if((i+j)%3)c.box(x+.050f,.21f+.095f*j,x+.070f,.24f+.095f*j,t.accent,5);
+            block.lamp(x,y,.105f);
+            for(int i=0;i<4;++i) {
+                float a=.49f+.115f*i;
+                c.box(a,.30f,a+.080f,.74f,t.frame,3);
+                c.wash(a+.008f,.32f,a+.069f,.72f,t.glow,4,true);
+                c.stroke(a,.72f,a+.058f,.72f,.016f,t.accent,5);
+                c.stroke(a+.015f,.33f,a+.066f,.59f,.024f,t.secondary,5);
+            }
+            c.stroke(.43f,.52f,.94f,.64f,.018f,t.glow,5);
+            break;
+        }
+        case AtlasAlpine: {
+            block.rock();
+            constexpr std::array<float,9> peaks{.43f,.56f,.48f,.78f,.56f,.84f,.47f,.69f,.50f};
+            for(int i=0;i<8;++i) {
+                float x=i/8.f,u=(i+1)/8.f,m=(x+u)*.5f,y=peaks[i],v=peaks[i+1];
+                c.poly({{x,y},{u,v},{m,.20f}},i%2?t.face:t.frame,3);
+                c.poly({{x,y},{u,v},{m,.5f*(y+v)-.13f}},i%2?t.glow:t.secondary,4);
+                c.stroke(x,y,u,v,.021f,t.accent,5);
+                c.stroke(m,.20f,u,v-.065f,.013f,t.secondary,5);
+                c.stroke(m+.013f,.26f,u-.009f,v-.10f,.008f,t.secondary,5);
+                c.stroke(x+.015f,y-.07f,m,y*.55f+.20f*.45f,.013f,t.face,5);
+            }
+            for(int i=0;i<3;++i) block.shard(.10f+i*.29f,.09f,.07f,.15f+.05f*(i%2));
+            break;
+        }
+        case AtlasObservatory: {
+            block.metal();
+            block.dial(.62f,.50f,.76f,24);
+            c.ellipse(.62f,.50f,.54f*ux,.17f*uy,t.glow,6);
+            c.ellipse(.62f,.50f,.48f*ux,.12f*uy,t.face,6);
+            c.stroke(.62f-.20f*ux,.50f-.22f*uy,.62f+.18f*ux,.50f+.24f*uy,.026f,t.glow,6);
+            block.lamp(.62f,.50f,.10f);
+            constexpr std::array<float,5> chart{.43f,.61f,.52f,.67f,.60f};
+            for(int i=0;i<5;++i) {
+                float x=.065f+.063f*i;
+                if(i<4)c.stroke(x,chart[i],x+.063f,chart[i+1],.012f,t.secondary,4);
+                c.dot(x,chart[i],i==2?.048f:.026f,t.accent,6);
+            }
+            c.stroke(.07f,.30f,.34f,.30f,.012f,t.glow,5);
+            break;
+        }
+        case AtlasLantern: {
+            block.wood();
+            for(int i=0;i<3;++i) {
+                float x=.20f+.30f*i, y=i==1?.44f:.54f;
+                c.stroke(x-.10f,.83f,x,.76f,.030f,t.secondary,4);
+                c.stroke(x,.76f,x,y+.16f,.027f,t.frame,4);
+                c.bloom(x,y,.47f,t.glow,4);
+                c.ellipse(x,y,.20f*ux,.34f*uy,t.frame,5);
+                c.ellipse(x,y,.16f*ux,.27f*uy,t.glow,6);
+                c.wash(x-.052f*ux,y-.10f*uy,x+.052f*ux,y+.10f*uy,t.accent,6);
+                c.stroke(x,y-.13f*uy,x,y+.13f*uy,.012f,t.face,7);
+                c.stroke(x-.073f*ux,y,x+.073f*ux,y,.012f,t.face,7);
+                c.stroke(x,y-.18f*uy,x+.015f*ux,y-.24f*uy,.019f,t.accent,6);
+            }
+            break;
+        }
+        case AtlasBridge: {
+            block.metal();
+            constexpr int spans=6;
+            for(int i=0;i<spans;++i) {
+                float x=.035f+i*.93f/spans,u=x+.93f/spans,y=i%2?.76f:.29f,v=i%2?.29f:.76f;
+                c.stroke(x,y,u,v,.087f,t.frame,3);
+                c.stroke(x,y+.012f,u,v+.012f,.049f,t.secondary,4);
+                c.stroke(x,y+.022f,u,v+.022f,.016f,t.glow,5);
+                block.bolt(x,y,.087f,5);
+                c.stroke(x,.26f,x,.80f,.023f,t.face,4);
+            }
+            for(float y:{.247f,.79f}) {
+                c.box(.024f,y-.028f,.976f,y+.028f,t.frame,4);
+                c.stroke(.024f,y+.025f,.976f,y+.025f,.019f,t.glow,5);
+            }
+            break;
+        }
+        case AtlasCave: {
+            block.rock();
+            for(int i=0;i<6;++i) {
+                float x=.045f+.153f*i,h=.26f+.064f*((i*3)%5);
+                c.poly({{x,.90f},{x+.12f,.90f},{x+.085f,.90f-h}},t.secondary,3);
+                c.poly({{x,.90f},{x+.055f,.86f},{x+.085f,.90f-h}},t.glow,4);
+                c.stroke(x+.085f,.90f-h,x+.108f,.79f,.013f,t.accent,5);
+            }
+            block.shard(.055f,.09f,.124f,.44f);
+            block.shard(.19f,.09f,.13f,.29f);
+            block.shard(.57f,.10f,.10f,.30f);
+            block.shard(.73f,.09f,.18f,.51f);
+            break;
+        }
+        case AtlasOrbital: {
+            block.metal();
+            for(float x:{.23f,.69f}) {
+                block.dial(x,.49f,.65f,12);
+                c.dot(x,.49f,.37f,t.frame,5);
+                for(int i=0;i<7;++i) {
+                    float a=tau*i/7;
+                    auto px=[&](float r,float turn){return x+r*ux*std::cos(a+turn);};
+                    auto py=[&](float r,float turn){return .49f+r*uy*std::sin(a+turn);};
+                    c.poly({{px(.07f,0),py(.07f,0)},{px(.18f,.14f),py(.18f,.14f)},
+                            {px(.20f,.68f),py(.20f,.68f)},{px(.11f,.52f),py(.11f,.52f)}},t.glow,6);
+                }
+                block.lamp(x,.49f,.13f);
+            }
+            break;
+        }
+        case AtlasDistrict: {
+            block.masonry();
+            constexpr std::array heights{.62f,.80f,.49f,.74f,.60f,.84f,.53f};
+            for(size_t i=0;i<heights.size();++i) {
+                float x=.025f+i*.137f,u=x+.124f,h=heights[i];
+                c.box(x,.13f,u,h,t.frame,3);
+                c.wash(x+.009f,.15f,u-.014f,h-.025f,t.secondary,4,true);
+                c.box(x+.012f,h-.032f,u-.004f,h,t.glow,5);
+                for(int row=0; row<3; ++row) for(int col=0;col<2;++col) {
+                    float y=.21f+.12f*row,a=x+.021f+.046f*col;
+                    if(y+.043f<h-.045f)
+                        c.box(a,y,a+.024f,y+.043f,(i+row+col)%3==0?t.accent:t.secondary,5);
+                }
+                if(i==1 || i==5) {
+                    c.box(u-.023f,.27f,u+.007f,h-.10f,t.glow,6);
+                    c.bloom(u-.009f,.40f,.17f,t.glow,6);
                 }
             }
-            for(int i=0;i<15;++i){float x=.04f+i*.064f,y=.35f+.16f*(i%4);c.stroke(x,y,x-.015f,y-.065f,.006f,t.secondary,6);}
             break;
-        case AtlasSignal:
-            for(int i=0;i<5;++i){
-                float y=.15f+i*.16f,k=.25f+.076f*(i%3);
-                c.stroke(.04f,y,k,y,.020f,t.secondary,3);c.stroke(k,y,k+.075f,y+.10f,.020f,t.secondary,3);
-                c.stroke(k+.075f,y+.10f,.65f,y+.10f,.020f,t.glow,4);c.dot(.055f,y,.040f,t.accent,5);
+        }
+        case AtlasSignal: {
+            block.metal();
+            for(int i=0;i<5;++i) {
+                float y=.26f+i*.113f, k=.20f+.029f*i;
+                c.stroke(.05f,y,k,y,.024f,t.secondary,4);
+                c.stroke(k,y,k+.075f,y+.087f,.022f,t.glow,4);
+                c.stroke(k+.075f,y+.087f,.57f,y+.087f,.017f,t.glow,4);
+                c.dot(.052f,y,.057f,t.glow,5);c.dot(.052f,y,.028f,t.frame,6);
             }
-            sill(.61f,.18f,.90f,.83f);c.box(.64f,.25f,.87f,.75f,t.secondary,5);
-            for(int j=0;j<3;++j)for(int i=0;i<3;++i)c.dot(.68f+i*.075f,.35f+j*.14f,.050f,(i+j)%2?t.frame:t.accent,6);
+            for(int j=0;j<6;++j) {
+                float x=.52f+.055f*j;
+                c.box(x,.18f,x+.020f,.32f,t.glow,4);
+                c.box(x,.70f,x+.020f,.83f,t.secondary,4);
+            }
+            block.plate(.49f,.27f,.85f,.74f,t.face,4);
+            c.poly({{.55f,.49f},{.65f,.65f},{.77f,.49f},{.65f,.38f}},t.secondary,6);
+            c.stroke(.55f,.49f,.65f,.65f,.019f,t.accent,7);
+            block.lamp(.65f,.50f,.092f);
             break;
-        case AtlasLava:
-            orb(.77f,.77f,.17f);
-            ridge({.30f,.53f,.32f,.72f,.39f,.50f,.29f},t.secondary,2);
-            ridge({.20f,.26f,.48f,.65f,.28f,.39f,.20f},t.frame,4);
-            c.poly({{.48f,.65f},{.51f,.62f},{.46f,.45f},{.43f,.43f}},t.glow,5);
-            c.poly({{.43f,.43f},{.46f,.45f},{.62f,.24f},{.59f,.24f}},t.glow,5);
-            c.poly({{.59f,.24f},{.62f,.24f},{.47f,.04f},{.37f,.03f}},t.accent,6);
-            for(int i=0;i<7;++i)c.dot(.43f+.025f*i,.71f+.04f*((i*3)%5),.016f,t.glow,5);
-            break;
-        case AtlasWind:
-            ridge({.30f,.38f,.26f,.39f,.42f,.36f,.30f},t.secondary,2);
-            ridge({.18f,.24f,.21f,.29f,.18f,.24f,.18f},t.glow,3);
-            for(int i=0;i<3;++i){
-                float x=.20f+.30f*i,y=.54f+.10f*(i%2);
-                c.stroke(x,.18f,x,y,.026f,t.frame,4);
-                for(int j=0;j<3;++j){
-                    float a=2.0944f*j+.30f*i;
-                    c.poly({{x,y},{x+.23f*ux*std::cos(a),y+.23f*uy*std::sin(a)},
-                          {x+.068f*ux*std::cos(a+.29f),y+.068f*uy*std::sin(a+.29f)}},t.accent,5);
-                }c.dot(x,y,.045f,t.frame,6);
-            }break;
-        case AtlasRuins:
-            orb(.18f,.72f,.19f);
-            ridge({.29f,.39f,.24f,.43f,.30f,.39f,.31f},t.glow,2);
-            for(int i=0;i<5;++i){
-                float x=.31f+i*.123f,h=i==2?.43f:.65f;
-                sill(x,.19f,x+.056f,h);c.box(x-.015f,h-.04f,x+.071f,h,t.secondary,5);
-                c.stroke(x+.018f,.22f,x+.018f,h-.06f,.010f,t.accent,6);
-            }
-            sill(.285f,.66f,.51f,.72f);sill(.65f,.67f,.87f,.74f);
-            ridge({.19f,.23f,.15f,.18f,.12f,.20f,.14f},t.secondary,6);break;
-        case AtlasPools:
-            water(.87f);
-            for(int i=0;i<5;++i){
-                float x=.12f+.185f*i,y=.25f+.10f*(i*3%5);
-                c.ellipse(x,y,.21f,.19f,t.secondary,5);
-                c.ellipse(x,y+.018f,.17f,.13f,t.face,6);
-                c.ellipse(x-.008f,y+.018f,.115f,.075f,t.glow,6);
-                c.ellipse(x-.014f,y+.026f,.066f,.016f,t.accent,7);
-            }break;
-        case AtlasRelay:
-            stars();orb(.20f,.70f,.20f);
-            ridge({.19f,.25f,.21f,.33f,.22f,.36f,.19f},t.secondary,3);
-            for(float x:{.47f,.77f}){
-                c.poly({{x-.055f,.17f},{x+.055f,.17f},{x,.49f}},t.frame,4);
-                c.poly({{x-.085f,.61f},{x+.095f,.46f},{x+.044f,.41f},{x-.035f,.45f}},t.glow,5);
-                c.stroke(x,.49f,x+.045f,.66f,.018f,t.accent,6);c.dot(x+.045f,.66f,.038f,t.accent,7);
-            }break;
-        case AtlasGlasshouse:
-            ridge({.27f,.43f,.29f,.41f,.36f,.45f,.31f},t.frame,2);
-            for(int j=0;j<3;++j){
-                float x=.08f+j*.29f;
-                sill(x,.14f,x+.255f,.48f);
-                c.poly({{x,.48f},{x+.127f,.73f},{x+.255f,.48f}},t.secondary,4);
-                c.stroke(x,.48f,x+.127f,.73f,.016f,t.accent,5);
-                for(int i=1;i<=3;++i){float u=x+.061f*i;c.stroke(u,.16f,u,.47f,.011f,t.glow,5);
-                    c.ellipse(u,.24f+.034f*(i%2),.034f,.15f,t.secondary,5);}
-            }break;
-        case AtlasPagoda:
-            orb(.72f,.70f,.32f);
-            ridge({.27f,.41f,.28f,.45f,.35f,.48f,.28f},t.secondary,2);
-            for(int j=0;j<3;++j){
-                float y=.19f+.18f*j,w=.18f-.039f*j,x=.40f;
-                c.box(x-w*.50f,y,x+w*.50f,y+.16f,t.frame,4);
-                c.poly({{x-w,y+.11f},{x+w,y+.11f},{x+w*.40f,y+.22f},{x-w*.40f,y+.22f}},t.frame,5);
-                c.stroke(x-w,y+.11f,x+w,y+.11f,.014f,t.glow,6);
-                c.box(x-.022f,y+.025f,x+.022f,y+.085f,t.accent,6);
-            }c.stroke(.40f,.74f,.40f,.84f,.012f,t.frame,5);break;
-        case AtlasAurora:
-            stars();
-            for(int j=0;j<3;++j) for(int i=0;i<16;++i){
-                auto h=[&](int k){return .57f+.13f*std::sin(k*.37f+j*.7f)+.048f*j;};
-                float x=i/16.f,u=(i+1)/16.f,y=h(i),v=h(i+1);
-                c.poly({{x,y},{u,v},{u,v+.035f},{x,y+.035f}},j==1?t.glow:t.secondary,3);
-            }
-            ridge({.15f,.33f,.19f,.38f,.21f,.42f,.17f},t.frame,4);
-            for(int i=0;i<8;++i)pine(.04f+i*.127f,.01f,.14f+.05f*(i%3),t.secondary,5);
-            break;
-        case AtlasVault:
-            for(int i=0;i<4;++i){
-                float x=.13f+.19f*i,y=.09f+.03f*(i%2);
-                c.bloom(x+.08f,.37f,.52f,t.glow,2);
-                gem(x,y,.13f+.015f*(i%2),.34f+.12f*(i*3%4));
-            }
-            ridge({.10f,.15f,.08f,.13f,.07f,.15f,.08f},t.frame,6);break;
-        case AtlasTram:
-            ridge({.22f,.65f,.38f,.74f,.31f,.52f,.25f},t.secondary,2);
-            ridge({.17f,.32f,.18f,.38f,.21f,.35f,.15f},t.frame,3);
-            c.stroke(.02f,.92f,.98f,.60f,.016f,t.accent,4);
-            for(float x:{.24f,.67f}){
-                float y=.92f-.32f*x;
-                c.stroke(x,y,x,y-.12f,.018f,t.frame,5);
-                sill(x-.062f,y-.30f,x+.062f,y-.12f);
-                c.box(x-.051f,y-.22f,x-.007f,y-.15f,t.glow,6);
-                c.box(x+.007f,y-.22f,x+.051f,y-.15f,t.glow,6);
-            }break;
-        case AtlasHall:
-            for(int i=0;i<5;++i){
-                float x=.06f+.20f*i;
-                sill(x,.16f,x+.042f,.73f);
-                c.box(x-.012f,.70f,x+.054f,.77f,t.glow,5);
-                if(i<4){
-                    c.stroke(x+.04f,.70f,x+.122f,.85f,.045f,t.secondary,4);
-                    c.stroke(x+.122f,.85f,x+.20f,.70f,.045f,t.secondary,4);
+        }
+        case AtlasLava: {
+            block.rock();
+            constexpr std::array<float,9> fissure{.30f,.42f,.34f,.60f,.43f,.64f,.46f,.58f,.52f};
+            for(int i=0;i<8;++i) {
+                float x=i/8.f,u=(i+1)/8.f,y=fissure[i],v=fissure[i+1];
+                c.stroke(x,y,u,v,.116f,t.frame,3);
+                c.stroke(x,y,u,v,.070f,t.glow,4);
+                c.stroke(x,y,u,v,.022f,t.accent,5);
+                if(i%2==1) {
+                    float end=y+(i%4==1?.20f:-.17f);
+                    c.stroke(x,y,x-.035f,end,.022f,t.glow,5);
+                    c.bloom(x,y,.28f,t.glow,5);
                 }
             }
-            water(.22f);
-            for(int i=0;i<9;++i)c.dot(.12f+.09f*i,.29f+((i*3)%7)*.055f,.018f+.01f*(i%3),t.accent,6);
             break;
-        default: break;
+        }
+        case AtlasWind: {
+            block.metal();
+            for(float x:{.29f,.74f}) {
+                float y=.51f;
+                block.dial(x,y,.72f,12);
+                for(int i=0;i<3;++i) {
+                    float a=tau*i/3+.40f;
+                    auto px=[&](float r,float turn){return x+ux*r*std::cos(a+turn);};
+                    auto py=[&](float r,float turn){return y+uy*r*std::sin(a+turn);};
+                    c.poly({{x,y},{px(.21f,-.12f),py(.21f,-.12f)},{px(.32f,.22f),py(.32f,.22f)},
+                            {px(.12f,.43f),py(.12f,.43f)}},t.secondary,6);
+                    c.stroke(px(.05f,.32f),py(.05f,.32f),px(.32f,.22f),py(.32f,.22f),.021f,t.accent,7);
+                }
+                block.lamp(x,y,.077f);
+            }
+            break;
+        }
+        case AtlasRuins: {
+            block.masonry();
+            for(int i=0;i<4;++i) {
+                float x=.08f+i*.235f;
+                block.plate(x,.18f,x+.13f,.72f,t.face,3);
+                c.box(x-.015f,.70f,x+.145f,.78f,t.secondary,5);
+                c.box(x-.012f,.167f,x+.141f,.205f,t.secondary,5);
+                for(int j=0;j<3;++j) {
+                    float a=x+.025f+.036f*j;
+                    c.stroke(a,.23f,a,.65f,.019f,t.secondary,5);
+                }
+                c.stroke(x-.013f,.776f,x+.14f,.776f,.023f,t.accent,6);
+                c.box(x+.033f,.41f,x+.10f,.57f,t.face,6);
+                c.stroke(x+.041f,.48f,x+.068f,.53f,.012f,t.glow,7);
+                c.stroke(x+.068f,.53f,x+.091f,.48f,.012f,t.glow,7);
+                c.stroke(x+.068f,.52f,x+.068f,.435f,.012f,t.glow,7);
+            }
+            c.poly({{.31f,.81f},{.48f,.90f},{.65f,.81f}},t.glow,5);
+            c.stroke(.31f,.81f,.65f,.81f,.023f,t.frame,6);
+            break;
+        }
+        case AtlasPools: {
+            block.glass();
+            // The tide sweeps through a band of raised, overlapping scales.
+            for(int row=0;row<2;++row) for(int i=0;i<5;++i) {
+                float x=.09f+i*.19f+(row?.035f:0),y=.32f+.28f*row+.045f*((i+row)%2);
+                c.ellipse(x,y,.170f,.25f,t.frame,3+row);
+                c.ellipse(x,y+.014f,.151f,.205f,t.secondary,4+row);
+                c.ellipse(x+.005f,y+.031f,.117f,.132f,t.face,5+row);
+                // Break the inner ring with foam following the swirl.
+                for(int j=0;j<4;++j) {
+                    float a=.35f+j*.58f,b=a+.46f;
+                    c.stroke(x+.045f*std::cos(a),y+.059f*std::sin(a),
+                             x+.045f*std::cos(b),y+.059f*std::sin(b),.012f,t.glow,7);
+                }
+                c.dot(x+.054f,y+.038f,.022f,t.accent,7);
+            }
+            for(int i=0;i<4;++i) block.lamp(.18f+.21f*i,.44f+.047f*(i%2),.044f);
+            break;
+        }
+        case AtlasRelay: {
+            block.metal();
+            for(int i=0;i<2;++i) {
+                float x=.16f+i*.47f;
+                c.poly({{x,.22f},{x+.19f,.22f},{x+.11f,.52f}},t.frame,3);
+                c.stroke(x+.018f,.225f,x+.108f,.49f,.029f,t.secondary,4);
+                // Metal ribs converge onto the hinged receiver.
+                c.poly({{x-.055f,.71f},{x+.24f,.46f},{x+.17f,.38f},{x+.065f,.44f}},t.secondary,4);
+                for(int j=0;j<5;++j) {
+                    float k=j/4.f;
+                    c.stroke(x+.12f,.43f,x-.055f+k*.295f,.71f-k*.25f,.010f,t.face,5);
+                }
+                c.stroke(x-.055f,.71f,x+.24f,.46f,.028f,t.accent,6);
+                c.stroke(x+.105f,.49f,x+.16f,.74f,.020f,t.glow,6);
+                block.lamp(x+.16f,.74f,.055f);
+            }
+            break;
+        }
+        case AtlasGlasshouse: {
+            block.glass();
+            for(int i=0;i<3;++i) {
+                float x=.17f+i*.325f;
+                c.stroke(x-.125f,.58f,x,.84f,.030f,t.frame,4);
+                c.stroke(x,.84f,x+.125f,.58f,.023f,t.glow,5);
+                c.stroke(x,.15f,x,.76f,.021f,t.secondary,5);
+                for(int j=0;j<4;++j) {
+                    float y=.24f+.11f*j,dx=(j%2?1.f:-1.f)*(.095f-.009f*j);
+                    c.poly({{x,y},{x+.63f*dx,y+.018f},{x+dx,y+.13f},{x+.32f*dx,y+.093f}},
+                           j%2?t.glow:t.secondary,5);
+                    c.stroke(x,y,x+dx,y+.13f,.010f,t.accent,6);
+                }
+            }
+            break;
+        }
+        case AtlasPagoda: {
+            block.wood();
+            for(int i=0;i<3;++i) {
+                float x=.18f+i*.32f;
+                c.box(x-.09f,.25f,x+.09f,.67f,t.frame,4);
+                c.wash(x-.075f,.28f,x+.075f,.64f,t.glow,5,true);
+                for(int j=-1;j<=1;++j)c.stroke(x+j*.043f,.29f,x+j*.043f,.64f,.020f,t.face,6);
+                c.stroke(x-.073f,.47f,x+.073f,.47f,.024f,t.face,6);
+                for(int j=0;j<2;++j) {
+                    float y=.64f+.12f*j,w=.135f-.033f*j;
+                    c.poly({{x-w,y+.065f},{x-.63f*w,y+.027f},{x,y+.12f},{x,y}},t.frame,5);
+                    c.poly({{x,y},{x,y+.12f},{x+.63f*w,y+.027f},{x+w,y+.065f}},t.secondary,5);
+                    c.stroke(x-w,y+.065f,x-.63f*w,y+.027f,.017f,t.accent,6);
+                    c.stroke(x-.63f*w,y+.027f,x,y+.062f,.016f,t.glow,6);
+                }
+            }
+            break;
+        }
+        case AtlasAurora: {
+            block.glass();
+            for(int band=0;band<3;++band) for(int i=0;i<12;++i) {
+                auto curve=[&](int k){return .47f+.12f*std::sin(k*.56f+band*.66f)+.078f*band;};
+                float x=i/12.f,u=(i+1)/12.f,y=curve(i),v=curve(i+1);
+                auto depth=[&](int k){return .045f+.085f*(.5f+.5f*std::cos(k*.71f+band));};
+                c.poly({{x,y-depth(i)},{u,v-depth(i+1)},{u,v+.025f},{x,y+.025f}},
+                       band==1?t.glow:t.secondary,3+band);
+                if(band==1 && i%2==0) {
+                    c.stroke(x,y,x,y-depth(i)*1.5f,.013f,t.glow,6);
+                    c.stroke(x+.012f,y,x+.012f,y-depth(i)*1.15f,.008f,t.secondary,6);
+                }
+                if(band==1 && i%3==0)c.bloom((x+u)*.5f,(y+v)*.5f,.29f,t.glow,5);
+                if(band==2 || i%3==0)c.stroke(x,y+.025f,u,v+.025f,.014f,t.accent,6);
+            }
+            for(int i=0;i<6;++i) {
+                float x=.08f+.16f*i,y=.19f+.057f*(i%3);
+                c.stroke(x-.025f*ux,y,x+.025f*ux,y,.009f,t.accent,6);
+                c.stroke(x,y-.037f*uy,x,y+.037f*uy,.011f,t.glow,6);
+            }
+            break;
+        }
+        case AtlasVault: {
+            block.rock();
+            constexpr std::array heights{.35f,.57f,.43f,.68f,.53f,.36f};
+            for(int i=0;i<6;++i) {
+                float x=.034f+i*.153f,h=heights[i];
+                block.shard(x,.15f,.17f,h);
+                c.stroke(x+.087f,.15f+h*.74f,x+.105f,.15f+h*.58f,.014f,t.accent,6);
+            }
+            c.stroke(.035f,.17f,.96f,.17f,.037f,t.frame,6);
+            break;
+        }
+        case AtlasTram: {
+            block.metal();
+            c.stroke(.025f,.69f,.975f,.48f,.048f,t.frame,4);
+            c.stroke(.025f,.72f,.975f,.51f,.020f,t.accent,5);
+            c.stroke(.025f,.41f,.975f,.20f,.033f,t.secondary,4);
+            for(float x:{.23f,.72f}) {
+                float y=.66f-.21f*x;
+                block.dial(x,y,.34f,10);
+                c.dot(x,y,.12f,t.secondary,6);
+                c.stroke(x,y,x+.06f,y-.17f,.036f,t.glow,6);
+                block.plate(x+.016f,y-.35f,x+.18f,y-.155f,t.face,4);
+                c.box(x+.036f,y-.30f,x+.09f,y-.19f,t.glow,6);
+                c.box(x+.103f,y-.30f,x+.16f,y-.19f,t.secondary,6);
+                c.stroke(x+.025f,y-.32f,x+.17f,y-.32f,.016f,t.accent,7);
+            }
+            break;
+        }
+        case AtlasHall: {
+            block.masonry();
+            for(int i=0;i<3;++i) {
+                float x=.07f+i*.31f,u=x+.25f,m=(x+u)*.5f;
+                c.poly({{x,.15f},{u,.15f},{u,.55f},{m,.81f},{x,.55f}},t.frame,4);
+                c.wash(x+.012f,.17f,u-.012f,.53f,t.secondary,5);
+                c.stroke(x,.55f,m,.81f,.057f,t.secondary,5);
+                c.stroke(m,.81f,u,.55f,.051f,t.glow,5);
+                c.stroke(x+.019f,.53f,m,.743f,.012f,t.accent,6);
+                c.stroke(x,.16f,x,.55f,.052f,t.secondary,5);
+                c.box(x-.018f,.53f,x+.022f,.59f,t.glow,6);
+                c.stroke(m,.23f,m,.59f,.015f,t.secondary,6);
+                block.lamp(m,.42f,.055f);
+            }
+            break;
+        }
+        default: return;
     }
+    block.rail();
 }
 }

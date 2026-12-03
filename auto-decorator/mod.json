@@ -6,9 +6,9 @@
   },
   "id": "editortools.auto-decorator",
   "name": "Winter Auto Decorator",
-  "version": "v1.36.0",
+  "version": "v1.37.0",
   "developer": "WinterSnowGMD",
-  "description": "Decorate selections with 61 styles, including 20 Atlas platform scenes.",
+  "description": "Decorate selections with 61 styles, including 20 Atlas block designs in metal, stone, timber and glass.",
   "settings": {
     "style": {
       "name": "Decoration style",

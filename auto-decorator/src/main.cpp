@@ -1903,7 +1903,15 @@ namespace {
                     if(hi>lo)brush.sprite(glowID,tex.strip,point((lo+hi)*.5f,inset+depth*.5f),hi-lo,depth,angle,tint,layer);
                 };
                 float middle=float((span.from+span.to)*.5), width=float(span.to-span.from);
-                if (t.aero() || t.atlas()) {
+                if (t.atlas()) {
+                    // Light the upward-facing bevel and sink the underside into shadow.
+                    // Exposure is computed above, including the slanted edge of a ramp.
+                    bool lit = e.inward.y < -.15f;
+                    band(0,.026f*unit,lit ? t.accent : t.secondary,2);
+                    band(.026f*unit,(extra ? .095f : .042f)*unit,lit ? t.glow : t.frame,3);
+                    continue;
+                }
+                if (t.aero()) {
                     band(0,.040f*unit,t.accent,2);
                     band(.033f*unit,(extra?.12f:.055f)*unit,t.glow,3);
                     continue;
