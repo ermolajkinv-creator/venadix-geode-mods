@@ -14,7 +14,7 @@ namespace accents {
 
     inline EdgeFinish edgeFinish(styles::Theme const& t) {
         using enum styles::Style;
-        switch (t.style) {
+        switch (t.pattern) {
             case ZodiacCobalt: case ZodiacNeon: case ZodiacRuins: case ZodiacEmber: case Depressed: case Harbor: case Canyon: case Foundry: case Dusk: case Noir: return {.10f,.02f,0,t.frame,t.glow};
             case Dark:      return {.135f,.041f,.024f,"0a0a-0.48a1a1",t.glow};
             case Classic:   return {.160f,.028f,0,t.secondary,t.accent};
@@ -44,7 +44,7 @@ namespace accents {
             line(x-w,y,x,y+h,.043f,tint); line(x,y+h,x+w,y,.043f,tint);
             line(x+w,y,x,y-h,.043f,tint); line(x,y-h,x-w,y,.043f,tint);
         };
-        switch (t.style) {
+        switch (t.emblem) {
             case Tabby:
                 line(-.20f,-.15f,-.20f,.15f,.08f,t.frame);
                 line(-.20f,.15f,.07f,.15f,.05f,t.glow);
@@ -249,7 +249,7 @@ namespace accents {
         if (!focal || t.realistic()) return;
         // Small material marks occupy the quiet corner of a focal emblem.
         float x=reverse?.22f:-.22f;
-        switch (t.style) {
+        switch (t.pattern) {
             case Dark: case Classic: case Copper: case Magma:
                 disc(x,-.29f,.105f,f,1);
                 disc(x-.012f,-.276f,.038f,a,2);
@@ -281,7 +281,7 @@ namespace accents {
         auto vee = [&](float span,float base,float tip,float weight,std::string_view l,std::string_view r) {
             line(-span,base,0,tip,weight,l);line(0,tip,span,base,weight,r);
         };
-        switch (t.style) {
+        switch (t.emblem) {
             case ZodiacCobalt:
                 line(-s*.22f,.14f,0,.64f,.035f,t.glow);
                 break;

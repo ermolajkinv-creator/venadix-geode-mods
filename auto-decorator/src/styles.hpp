@@ -15,10 +15,16 @@ namespace styles {
         float rim, depth;
         std::string_view frame, face, glow, accent, secondary;
 
+        // Geometry is shared within a family; the public style ID owns the saved
+        // setting, deterministic variation and the z-orders used to recognize edits.
+        Style pattern = style;
+        Style emblem = pattern;
+        std::array<std::string_view,3> reliefColors{};
+
         constexpr bool aero() const { return style >= Style::AeroAquarium && style <= Style::AeroLagoon; }
 
         constexpr bool atlas() const { return style>=Style::AtlasBeacon && style<=Style::AtlasHall; }
-        constexpr bool platformScene() const { return atlas() || aero() || style==Style::BlackBlizzard || style==Style::Tabby; }
+        constexpr bool platformScene() const { return aero() || style==Style::BlackBlizzard || style==Style::Tabby; }
 
         constexpr bool usesLandscape() const {
             return realistic() || zodiac() || studio() || platformScene();
@@ -32,10 +38,13 @@ namespace styles {
 
         constexpr int zodiacHaloOrder() const { return 232 + 3*(int(style)-int(Style::ZodiacCobalt)); }
 
-        constexpr int spikeOrder() const { return realistic() ? frameOrder : 420 + 5 * static_cast<int>(style); }
-        constexpr int accentOrder() const { return 500 + 4 * static_cast<int>(style); }
+        constexpr int spikeOrder() const {
+            if (atlas()) return frameOrder + 10;
+            return realistic() ? frameOrder : 420 + 5 * static_cast<int>(style);
+        }
+        constexpr int accentOrder() const { return atlas() ? frameOrder+20 : 500 + 4 * static_cast<int>(style); }
         constexpr int effectOrder() const {
-            if (atlas()) return 3300 + 10*(int(style)-int(Style::AtlasBeacon));
+            if (atlas()) return frameOrder+32;
             if (style == Style::Tabby) return 1840;
             if (style == Style::BlackBlizzard) return 1810;
             if (aero()) return 1660 + 10 * (int(style) - int(Style::AeroAquarium));
@@ -44,8 +53,8 @@ namespace styles {
             if (zodiac()) return 840 + 10 * (int(style)-int(Style::ZodiacCobalt));
             return 600 + 10 * int(style);
         }
-        constexpr int pulseOrder() const { return 800 + static_cast<int>(style); }
-        constexpr int sideOrder() const { return 400 + static_cast<int>(style); }
+        constexpr int pulseOrder() const { return atlas() ? frameOrder+30 : 800 + static_cast<int>(style); }
+        constexpr int sideOrder() const { return atlas() ? frameOrder+26 : 400 + static_cast<int>(style); }
         constexpr int inlayOrder() const { return frameOrder + 2; }
         constexpr int reliefOrder() const { return frameOrder + (style == Style::Classic ? 1 : 2); }
         constexpr int motifOrder() const { return detailOrder; }
@@ -54,7 +63,7 @@ namespace styles {
             return style == Style::Bloom || style == Style::Prism || style == Style::Mint || style == Style::Lime;
         }
         constexpr bool hasPattern() const {
-            return style != Style::Dark && style != Style::Neon && style != Style::Classic;
+            return pattern != Style::Dark && pattern != Style::Neon && pattern != Style::Classic;
         }
     };
 
@@ -142,47 +151,67 @@ namespace styles {
               "0a0.0222a-0.8235a1a1", "0a0.0000a-0.9490a1a1", "0a0.0185a-0.3647a1a1", "0a0.0195a-0.1961a1a1", "0a0.0196a-0.6000a1a1"},
         Theme{Style::Tabby, "Tabby", 1830, 1837, .025f, .08f,
               "-22.7234a1.0000a-0.0784a1a1", "0.0000a0.0000a-1.0000a1a1", "-19.3722a0.8745a0.0000a1a1", "113.8824a1.0000a0.0000a1a1", "-75.0000a0.0186a-0.1569a1a1"},
-        // The opaque Atlas faces sit above the artwork and outlines saved by 1.36.
-        Theme{Style::AtlasBeacon, "Beacon Bay", 3000, 3007, .025f, .08f,
-              "-144.44a0.7297a-0.8549a1a1", "-157.24a0.7160a-0.6824a1a1", "34.90a0.7686a0.0000a1a1", "48.89a0.3176a0.0000a1a1", "-163.33a0.5255a-0.4627a1a1"},
-        Theme{Style::AtlasAlpine, "Alpine Pass", 3010, 3017, .025f, .08f,
-              "-160.00a0.7714a-0.8627a1a1", "-160.00a0.6429a-0.7255a1a1", "-173.08a0.3768a-0.1882a1a1", "-180.00a0.0902a0.0000a1a1", "-165.82a0.4472a-0.5176a1a1"},
-        Theme{Style::AtlasObservatory, "Observatory", 3020, 3027, .025f, .08f,
-              "-114.55a0.6111a-0.8588a1a1", "-108.89a0.4426a-0.7608a1a1", "35.81a0.5443a-0.0706a1a1", "47.27a0.2588a0.0000a1a1", "-105.71a0.3022a-0.4549a1a1"},
-        Theme{Style::AtlasLantern, "Lantern Grove", 3030, 3037, .025f, .08f,
-              "-77.14a0.3333a-0.9176a1a1", "-12.00a0.2778a-0.7882a1a1", "26.60a0.7608a0.0000a1a1", "50.56a0.3490a0.0000a1a1", "34.74a0.3838a-0.6118a1a1"},
-        Theme{Style::AtlasBridge, "Cable Crossing", 3040, 3047, .025f, .08f,
-              "-142.50a0.4706a-0.8667a1a1", "-144.00a0.2778a-0.7176a1a1", "32.76a0.6552a-0.0902a1a1", "41.49a0.3686a0.0000a1a1", "-155.17a0.2180a-0.4784a1a1"},
-        Theme{Style::AtlasCave, "Ice Cavern", 3050, 3057, .025f, .08f,
-              "-141.82a0.8250a-0.8431a1a1", "-153.23a0.7738a-0.6706a1a1", "-171.59a0.6255a-0.0157a1a1", "-180.00a0.0863a0.0000a1a1", "-165.74a0.7394a-0.3529a1a1"},
-        Theme{Style::AtlasOrbital, "Orbital Dock", 3060, 3067, .025f, .08f,
-              "-137.50a0.7500a-0.8745a1a1", "-140.00a0.5065a-0.6980a1a1", "-165.27a0.6653a-0.0157a1a1", "38.64a0.4627a0.0000a1a1", "-142.62a0.4236a-0.4353a1a1"},
-        Theme{Style::AtlasDistrict, "Rain District", 3070, 3077, .025f, .08f,
-              "-117.14a0.5833a-0.8588a1a1", "-110.77a0.4194a-0.7569a1a1", "-27.95a0.6033a-0.0510a1a1", "41.16a0.3373a0.0000a1a1", "-148.12a0.4776a-0.4745a1a1"},
-        Theme{Style::AtlasSignal, "Signal Circuit", 3080, 3087, .025f, .08f,
-              "-167.50a0.8000a-0.8824a1a1", "-169.33a0.7377a-0.7608a1a1", "163.25a0.8455a-0.0863a1a1", "76.76a0.4353a0.0000a1a1", "174.46a0.5372a-0.5255a1a1"},
-        Theme{Style::AtlasLava, "Lava Delta", 3090, 3097, .025f, .08f,
-              "-54.55a0.4583a-0.9059a1a1", "-17.37a0.5000a-0.7020a1a1", "13.57a0.8667a0.0000a1a1", "46.98a0.5059a0.0000a1a1", "1.33a0.3846a-0.5412a1a1"},
-        Theme{Style::AtlasWind, "Wind Farm", 3100, 3107, .025f, .08f,
-              "-158.82a0.5000a-0.8667a1a1", "175.00a0.3871a-0.7569a1a1", "109.23a0.3594a-0.1490a1a1", "91.20a0.0996a-0.0157a1a1", "154.29a0.2258a-0.5137a1a1"},
-        Theme{Style::AtlasRuins, "Desert Ruins", 3110, 3117, .025f, .08f,
-              "-64.62a0.3824a-0.8667a1a1", "7.50a0.3721a-0.6627a1a1", "32.47a0.6033a-0.0510a1a1", "46.67a0.2471a0.0000a1a1", "27.04a0.4671a-0.4039a1a1"},
-        Theme{Style::AtlasPools, "Tide Pools", 3120, 3127, .025f, .08f,
-              "-156.00a0.8333a-0.8353a1a1", "-163.00a0.7895a-0.7020a1a1", "173.25a0.6623a-0.1059a1a1", "114.00a0.1569a0.0000a1a1", "-170.87a0.6525a-0.4471a1a1"},
-        Theme{Style::AtlasRelay, "Lunar Relay", 3130, 3137, .025f, .08f,
-              "-113.33a0.5455a-0.8706a1a1", "-117.50a0.3529a-0.7333a1a1", "-79.25a0.2454a-0.1529a1a1", "40.34a0.4549a0.0000a1a1", "-96.92a0.1970a-0.4824a1a1"},
-        Theme{Style::AtlasGlasshouse, "Glasshouse", 3140, 3147, .025f, .08f,
-              "-166.36a0.6667a-0.8706a1a1", "178.38a0.6066a-0.7608a1a1", "91.46a0.4769a-0.1529a1a1", "90.00a0.2431a0.0000a1a1", "162.63a0.5390a-0.4471a1a1"},
-        Theme{Style::AtlasPagoda, "Moon Pagoda", 3150, 3157, .025f, .08f,
-              "-45.88a0.5312a-0.8745a1a1", "-24.29a0.5250a-0.6863a1a1", "-1.61a0.4870a-0.0980a1a1", "35.51a0.3843a0.0000a1a1", "-2.14a0.4029a-0.4549a1a1"},
-        Theme{Style::AtlasAurora, "Polar Night", 3160, 3167, .025f, .08f,
-              "-135.48a0.7045a-0.8275a1a1", "-130.91a0.5714a-0.6980a1a1", "162.96a0.6894a-0.0784a1a1", "144.83a0.1137a0.0000a1a1", "-129.73a0.4157a-0.3020a1a1"},
-        Theme{Style::AtlasVault, "Crystal Vault", 3170, 3177, .025f, .08f,
-              "-105.00a0.6512a-0.8314a1a1", "-97.33a0.5696a-0.6902a1a1", "-96.59a0.4881a-0.0118a1a1", "-66.86a0.1373a0.0000a1a1", "-92.17a0.4481a-0.3961a1a1"},
-        Theme{Style::AtlasTram, "Tram Summit", 3180, 3187, .025f, .08f,
-              "-152.73a0.5000a-0.8275a1a1", "-157.24a0.3816a-0.7020a1a1", "22.12a0.6639a-0.0549a1a1", "40.88a0.3569a0.0000a1a1", "-159.55a0.2953a-0.4157a1a1"},
-        Theme{Style::AtlasHall, "Sunken Hall", 3190, 3197, .025f, .08f,
-              "-152.90a0.7750a-0.8431a1a1", "-161.86a0.5890a-0.7137a1a1", "164.12a0.3417a-0.2196a1a1", "70.71a0.2276a-0.0353a1a1", "-165.43a0.5072a-0.4588a1a1"}
+        // Each Atlas design owns 48 orders above all earlier Atlas faces and lights.
+        Theme{Style::AtlasBeacon, "Beacon Bay", 4000, 4005, .10f, .32f,
+              "32.05a0.6902a0.0000a1a1", "-93.10a0.6042a-0.8118a1a1", "41.25a0.6902a0.0000a1a1", "49.74a0.2980a0.0000a1a1", "-93.10a0.5421a-0.1608a1a1",
+              Style::Neon, Style::Stars, {"-8.89a0.3506a-0.6980a1a1", "-93.44a0.5648a-0.5765a1a1", "-2.86a0.2838a-0.7098a1a1"}},
+        Theme{Style::AtlasAlpine, "Alpine Pass", 4048, 4053, .048f, .22f,
+              "177.30a0.5187a-0.1608a1a1", "-152.31a0.7647a-0.7333a1a1", "158.40a0.4065a-0.0353a1a1", "132.86a0.0549a0.0000a1a1", "-143.83a0.5949a-0.0706a1a1",
+              Style::Glacier, Style::Dark, {"-162.86a0.6562a-0.6235a1a1", "-147.14a0.6512a-0.4941a1a1", "-165.56a0.5684a-0.6275a1a1"}},
+        Theme{Style::AtlasObservatory, "Observatory", 4096, 4101, .035f, .17f,
+              "-119.34a0.4461a-0.2000a1a1", "-117.27a0.5000a-0.8275a1a1", "-114.13a0.3608a0.0000a1a1", "45.88a0.4000a0.0000a1a1", "-104.35a0.3690a-0.2667a1a1",
+              Style::Stars, Style::Copper, {"-118.33a0.4737a-0.7020a1a1", "-108.95a0.4000a-0.6275a1a1", "-116.57a0.4167a-0.6706a1a1"}},
+        Theme{Style::AtlasLantern, "Lantern Grove", 4144, 4149, .10f, .32f,
+              "28.28a0.7040a-0.1255a1a1", "-50.00a0.5000a-0.8118a1a1", "31.05a0.6825a-0.0118a1a1", "48.31a0.3020a0.0000a1a1", "110.77a0.3059a-0.3333a1a1",
+              Style::Neon, Style::Copper, {"-1.67a0.4337a-0.6745a1a1", "70.00a0.0779a-0.6980a1a1", "1.67a0.4138a-0.6588a1a1"}},
+        Theme{Style::AtlasBridge, "Cable Crossing", 4192, 4197, .048f, .105f,
+              "-180.00a0.3942a-0.4627a1a1", "-156.36a0.6600a-0.8039a1a1", "177.53a0.4755a-0.2000a1a1", "40.00a0.4706a0.0000a1a1", "26.36a0.6735a-0.2314a1a1",
+              Style::Copper, Style::Magma, {"-163.78a0.5522a-0.7373a1a1", "30.00a0.3210a-0.6824a1a1", "-167.73a0.5641a-0.6941a1a1"}},
+        Theme{Style::AtlasCave, "Ice Cavern", 4240, 4245, .048f, .22f,
+              "-172.55a0.6955a-0.1373a1a1", "-144.00a0.7258a-0.7569a1a1", "-171.97a0.6157a0.0000a1a1", "-180.00a0.0667a0.0000a1a1", "-131.23a0.6596a-0.0784a1a1",
+              Style::Glacier, Style::Neon, {"-156.72a0.7128a-0.6314a1a1", "-135.71a0.6774a-0.5137a1a1", "-156.72a0.6768a-0.6118a1a1"}},
+        Theme{Style::AtlasOrbital, "Orbital Dock", 4288, 4293, .10f, .32f,
+              "-163.80a0.6417a-0.0039a1a1", "-116.13a0.5849a-0.7922a1a1", "-165.71a0.5765a0.0000a1a1", "60.00a0.1961a0.0000a1a1", "-98.78a0.5880a-0.0196a1a1",
+              Style::Neon, Style::Synthwave, {"-144.64a0.6022a-0.6353a1a1", "-103.56a0.5887a-0.5137a1a1", "-143.53a0.5604a-0.6431a1a1"}},
+        Theme{Style::AtlasDistrict, "Rain District", 4336, 4341, .064f, .25f,
+              "-35.06a0.6553a-0.0784a1a1", "-84.55a0.5116a-0.8314a1a1", "-33.73a0.6000a0.0000a1a1", "38.92a0.5850a-0.0078a1a1", "-120.00a0.5616a-0.2039a1a1",
+              Style::Synthwave, Style::Magma, {"-52.68a0.5541a-0.7098a1a1", "-110.36a0.5545a-0.6039a1a1", "-52.50a0.5263a-0.7020a1a1"}},
+        Theme{Style::AtlasSignal, "Signal Circuit", 4384, 4389, .048f, .105f,
+              "159.50a0.7186a-0.3451a1a1", "-169.41a0.7556a-0.8235a1a1", "157.86a0.7029a-0.0627a1a1", "70.79a0.3490a0.0000a1a1", "-166.09a0.6079a-0.1098a1a1",
+              Style::Copper, Style::Neon, {"174.89a0.7231a-0.7451a1a1", "-166.67a0.6486a-0.5647a1a1", "172.36a0.7143a-0.6980a1a1"}},
+        Theme{Style::AtlasLava, "Lava Delta", 4432, 4437, .075f, .16f,
+              "12.08a0.7801a-0.2510a1a1", "-30.97a0.5962a-0.7961a1a1", "19.91a0.8745a0.0000a1a1", "53.33a0.4235a0.0000a1a1", "-6.42a0.7924a-0.0745a1a1",
+              Style::Magma, Style::Glacier, {"-8.57a0.6125a-0.6863a1a1", "-12.41a0.7373a-0.5373a1a1", "1.09a0.6044a-0.6431a1a1"}},
+        Theme{Style::AtlasWind, "Wind Farm", 4480, 4485, .10f, .32f,
+              "87.91a0.5945a-0.1490a1a1", "-133.85a0.4815a-0.7882a1a1", "87.35a0.5574a-0.0431a1a1", "72.41a0.1137a0.0000a1a1", "-146.45a0.4745a-0.2314a1a1",
+              Style::Neon, Style::Glacier, {"144.71a0.2394a-0.7216a1a1", "-142.80a0.4762a-0.5882a1a1", "144.71a0.2297a-0.7098a1a1"}},
+        Theme{Style::AtlasRuins, "Desert Ruins", 4528, 4533, .075f, .16f,
+              "29.71a0.6287a-0.3451a1a1", "-28.57a0.4375a-0.8118a1a1", "30.39a0.6580a-0.0941a1a1", "42.13a0.3686a0.0000a1a1", "7.74a0.6231a-0.2196a1a1",
+              Style::Magma, Style::Copper, {"4.00a0.4167a-0.7176a1a1", "-1.15a0.5098a-0.6000a1a1", "11.05a0.4578a-0.6745a1a1"}},
+        Theme{Style::AtlasPools, "Tide Pools", 4576, 4581, .10f, .32f,
+              "171.75a0.7240a-0.1333a1a1", "-159.47a0.6786a-0.7804a1a1", "164.03a0.6444a-0.0627a1a1", "90.00a0.2588a0.0000a1a1", "-145.71a0.6814a-0.1137a1a1",
+              Style::Neon, Style::Dark, {"-173.79a0.6824a-0.6667a1a1", "-150.00a0.6838a-0.5412a1a1", "-176.54a0.6265a-0.6745a1a1"}},
+        Theme{Style::AtlasRelay, "Lunar Relay", 4624, 4629, .035f, .17f,
+              "-124.76a0.3298a-0.2510a1a1", "-127.20a0.5102a-0.8078a1a1", "-114.10a0.2563a-0.0667a1a1", "39.21a0.3961a0.0000a1a1", "-134.03a0.3468a-0.1294a1a1",
+              Style::Stars, Style::Neon, {"-125.62a0.4156a-0.6980a1a1", "-131.16a0.3874a-0.5647a1a1", "-123.87a0.3647a-0.6667a1a1"}},
+        Theme{Style::AtlasGlasshouse, "Glasshouse", 4672, 4677, .048f, .22f,
+              "145.41a0.4229a-0.2118a1a1", "173.57a0.6364a-0.8275a1a1", "118.48a0.3333a-0.0706a1a1", "76.44a0.2863a0.0000a1a1", "165.38a0.6879a-0.3216a1a1",
+              Style::Glacier, Style::Copper, {"161.54a0.5200a-0.7059a1a1", "168.00a0.6667a-0.6471a1a1", "151.58a0.4691a-0.6824a1a1"}},
+        Theme{Style::AtlasPagoda, "Moon Pagoda", 4720, 4725, .064f, .25f,
+              "-18.39a0.6493a-0.1725a1a1", "-40.00a0.5192a-0.7961a1a1", "4.82a0.4609a-0.0471a1a1", "34.29a0.3020a0.0000a1a1", "-80.80a0.4237a-0.3059a1a1",
+              Style::Synthwave, Style::Stars, {"-28.16a0.5833a-0.6706a1a1", "-64.74a0.4176a-0.6431a1a1", "-19.02a0.4659a-0.6549a1a1"}},
+        Theme{Style::AtlasAurora, "Polar Night", 4768, 4773, .035f, .17f,
+              "-136.05a0.4599a-0.2667a1a1", "-140.00a0.6316a-0.7765a1a1", "176.54a0.4464a-0.0863a1a1", "84.00a0.1765a0.0000a1a1", "-111.32a0.3248a-0.0824a1a1",
+              Style::Stars, Style::Synthwave, {"-138.26a0.5542a-0.6745a1a1", "-125.11a0.3884a-0.5255a1a1", "-157.02a0.5281a-0.6510a1a1"}},
+        Theme{Style::AtlasVault, "Crystal Vault", 4816, 4821, .048f, .22f,
+              "-94.77a0.4954a-0.1529a1a1", "-97.24a0.5370a-0.7882a1a1", "-83.43a0.4118a0.0000a1a1", "-45.71a0.0824a0.0000a1a1", "-98.18a0.5340a-0.1922a1a1",
+              Style::Glacier, Style::Stars, {"-95.45a0.5116a-0.6627a1a1", "-98.28a0.5321a-0.5725a1a1", "-90.70a0.4674a-0.6392a1a1"}},
+        Theme{Style::AtlasTram, "Tram Summit", 4864, 4869, .048f, .105f,
+              "-162.41a0.3671a-0.3804a1a1", "-156.77a0.5849a-0.7922a1a1", "170.77a0.2600a-0.2157a1a1", "34.11a0.3725a0.0000a1a1", "21.51a0.6766a-0.0784a1a1",
+              Style::Copper, Style::Dark, {"-158.33a0.4865a-0.7098a1a1", "20.53a0.3838a-0.6118a1a1", "-165.45a0.4177a-0.6902a1a1"}},
+        Theme{Style::AtlasHall, "Sunken Hall", 4912, 4917, .055f, .24f,
+              "-165.33a0.2778a-0.3647a1a1", "-153.10a0.6444a-0.8235a1a1", "161.67a0.1714a-0.1765a1a1", "80.73a0.2254a-0.0431a1a1", "-159.43a0.2991a-0.5412a1a1",
+              Style::Dark, Style::Stars, {"-157.50a0.4706a-0.7333a1a1", "-154.84a0.4366a-0.7216a1a1", "-162.86a0.3784a-0.7098a1a1"}}
     };
 
     inline constexpr Theme const& resolve(std::string_view name) {

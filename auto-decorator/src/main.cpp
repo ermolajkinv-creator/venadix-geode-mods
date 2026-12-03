@@ -6,7 +6,6 @@
 #include "structure.hpp"
 #include "styles.hpp"
 #include "aero.hpp"
-#include "atlas.hpp"
 #include "panels.hpp"
 #include "black-blizzard.hpp"
 #include "tabby.hpp"
@@ -231,8 +230,8 @@ namespace {
         if (id == panelID || id == circleID) {
             if (order == theme.sideOrder()) return true;
             if (order == theme.inlayOrder() || order == theme.motifOrder()) return true;
-            if ((theme.style == Style::Dark || theme.style == Style::Neon || theme.style == Style::Magma) && order == theme.detailOrder + 1) return true;
-            return theme.style == Style::Stars && id == circleID && order == theme.frameOrder + 3;
+            if ((theme.pattern == Style::Dark || theme.pattern == Style::Neon || theme.pattern == Style::Magma) && order == theme.detailOrder + 1) return true;
+            return theme.pattern == Style::Stars && id == circleID && order == theme.frameOrder + 3;
         }
         return theme.style != Style::Classic && order == theme.frameOrder + 3 &&
                (id == glowID || id == cornerGlowID || id == slopePanelID);
@@ -416,7 +415,7 @@ namespace {
         }
         // Use one focal ornament and leave the flanking panels to carry the terrain.
         if (slot == 3 || slot == 6 || slot == 7) return;
-        if (theme.style == Style::Dark && (slot == 0 || slot == 4)) {
+        if (theme.pattern == Style::Dark && (slot == 0 || slot == 4)) {
             place(panelID,0,.025f,.30f,.30f,45,theme.secondary,theme.inlayOrder());
             bar(0,.025f,.24f,.24f,45,theme.face);
             place(panelID,0,.025f,.091f,.091f,45,theme.glow,theme.detailOrder+1);
@@ -426,7 +425,7 @@ namespace {
         }
         if (slot != 0) {
             int const family = slot % 4;
-            switch (theme.style) {
+            switch (theme.pattern) {
                 case Style::ZodiacCobalt: case Style::ZodiacNeon: case Style::ZodiacRuins: case Style::ZodiacEmber: case Style::Depressed: case Style::Harbor: case Style::Canyon: case Style::Foundry: case Style::Dusk: case Style::Noir: return;
                 case Style::Synthwave:
                     if (family == 1) {
@@ -560,7 +559,7 @@ namespace {
                 case Style::Inferno: case Style::Solar: case Style::Classic: return;
             }
         }
-        switch (theme.style) {
+        switch (theme.pattern) {
             case Style::ZodiacCobalt: case Style::ZodiacNeon: case Style::ZodiacRuins: case Style::ZodiacEmber: case Style::Depressed: case Style::Harbor: case Style::Canyon: case Style::Foundry: case Style::Dusk: case Style::Noir: return;
             case Style::Neon: {
                 float const cx = alternate ? -0.11f : 0.09f;
@@ -680,7 +679,7 @@ namespace {
                       structure::Neighbors n, float angle, Theme const& theme, CCSize glowSize,
                       CCSize cornerSize, float panelWidth, float circleWidth, int glowOrder,
                       int detailOrder, FinishIndex& finishes) {
-        bool const dark = theme.style == Style::Dark;
+        bool const dark = theme.pattern == Style::Dark;
         float const side = std::min(size.width, size.height);
         if (theme.flatSilhouette()) {
             if (!(n.left && n.right && n.top && n.bottom))
@@ -725,7 +724,7 @@ namespace {
                   {depth * side / cornerSize.width, depth * side / cornerSize.height}, turn, theme.glow);
         }
 
-        if (theme.style == Style::Copper) {
+        if (theme.pattern == Style::Copper) {
             for (int dx : {-1, 1}) for (int dy : {-1, 1}) {
                 if ((dx < 0 ? n.left : n.right) || (dy < 0 ? n.bottom : n.top)) continue;
                 // A diagonal copper strap spans the two rails at an exposed corner.
@@ -762,8 +761,8 @@ namespace {
                 ? offsetPosition({0, 0}, (n.right ? 0.16f : -0.16f) * side, 0.f, angle)
                 : CCPoint{0, 0};
             appendPattern(objects, block, position, anchor, hasEndCap ? 0.83f * side : side,
-                          angle + (vertical && theme.style != Style::Synthwave ? -90.f : 0.f), theme, panelWidth, circleWidth, finishes, side);
-            if (theme.style == Style::Synthwave && (n.left || n.right) && !vertical) {
+                          angle + (vertical && theme.pattern != Style::Synthwave ? -90.f : 0.f), theme, panelWidth, circleWidth, finishes, side);
+            if (theme.pattern == Style::Synthwave && (n.left || n.right) && !vertical) {
                 // Adjacent cells sample the same end height, forming one distant ridgeline.
                 auto const column=static_cast<int64_t>(std::floor(position.x/side+.0001f));
                 auto const row=static_cast<int64_t>(std::floor(position.y/side+.0001f));
@@ -906,7 +905,7 @@ namespace {
             triangle(1.f,0,theme.face);
             return;
         }
-        auto spikeRim = theme.style == Style::Dark ? theme.glow : theme.frame;
+        auto spikeRim = theme.pattern == Style::Dark ? theme.glow : theme.frame;
         if (theme.style == Style::Solar) spikeRim = theme.accent;
         if (theme.style == Style::Inferno) spikeRim = theme.secondary;
         triangle(1.f,0,spikeRim);
@@ -939,7 +938,7 @@ namespace {
             appendDecoration(out,block,circleID,pos+point(sign*x,y),diameter*unit/pinWidth,base+4,tint);
         };
         float const apex = .46f + .045f*(variant%4);
-        switch (theme.style) {
+        switch (theme.pattern) {
             case Style::ZodiacCobalt: case Style::ZodiacNeon: case Style::ZodiacRuins: case Style::ZodiacEmber: case Style::Depressed: case Style::Harbor: case Style::Canyon: case Style::Foundry: case Style::Dusk: case Style::Noir: return;
             case Style::Bloom: case Style::Prism: case Style::Mint: case Style::Lime: break;
             case Style::Inferno:
@@ -1104,7 +1103,7 @@ namespace {
                         place(circleID, point(t,depth), size * diameter, size * diameter, 0.f, tint);
                     };
                     float const tip = .16f + .035f * (variant % 4);
-                    switch (theme.style) {
+                    switch (theme.pattern) {
                         case Style::ZodiacCobalt: case Style::ZodiacNeon: case Style::ZodiacRuins: case Style::ZodiacEmber: case Style::Depressed: case Style::Harbor: case Style::Canyon: case Style::Foundry: case Style::Dusk: case Style::Noir: return;
                         case Style::Bloom: case Style::Prism: case Style::Mint: case Style::Lime: break;
                         case Style::Inferno:
@@ -1316,7 +1315,7 @@ namespace {
     void appendSlope(std::string& output, GameObject* block, CCPoint pos, Slope slope,
                      Theme const& theme, bool hasPanel, int frameOrder, int glowOrder, int detailOrder,
                      CCSize triangle, CCSize gradient, float pinWidth, float panelWidth, FinishIndex& finishes) {
-        bool const dark = theme.style == Style::Dark;
+        bool const dark = theme.pattern == Style::Dark;
         float const w = slope.width, h = slope.height;
         if (w < 0.01f || h < 0.01f) return;
         float const diagonal = std::hypot(w, h);
@@ -1726,7 +1725,7 @@ namespace {
             auto [offset,pose] = tile.fringe(span,0,sizes[fringeID(span)-18]);
             auto layer = brush.source->getObjectZLayer();
             if (!placed[layer].claim(tile.row.order,positionKey(brush.source,brush.source->getPosition()+offset),pose)) return;
-            auto tint = brush.theme.style == Style::Stars ? "-78a0.18a0a1a1" : brush.theme.glow;
+            auto tint = brush.theme.pattern == Style::Stars ? "-78a0.18a0a1a1" : brush.theme.glow;
             appendDecoration(brush.out,brush.source,pose.id,brush.saved+offset,1.f,tile.row.order,tint,
                              CCSize{pose.sx,pose.sy},pose.angle,false,false,brush.groupList,layer,true);
         }
@@ -1812,7 +1811,7 @@ namespace {
     // Seat the small fittings inside the face. The incircle also fits flipped and shallow slopes.
     void insetLight(DetailBrush& brush,Slope g,bool ramp,LightSprites const& tex,uint32_t seed) {
         auto const& t=brush.theme;
-        if(t.style==Style::Stars) return;
+        if(t.pattern==Style::Stars) return;
         float unit=std::min(g.width,g.height);
         float radius=ramp ? g.width*g.height/(g.width+g.height+std::hypot(g.width,g.height)) : unit*.5f;
         CCPoint center=ramp ? g.offset(g.width*.5f-radius,radius-g.height*.5f) : CCPoint{0,0};
@@ -1903,14 +1902,6 @@ namespace {
                     if(hi>lo)brush.sprite(glowID,tex.strip,point((lo+hi)*.5f,inset+depth*.5f),hi-lo,depth,angle,tint,layer);
                 };
                 float middle=float((span.from+span.to)*.5), width=float(span.to-span.from);
-                if (t.atlas()) {
-                    // Light the upward-facing bevel and sink the underside into shadow.
-                    // Exposure is computed above, including the slanted edge of a ramp.
-                    bool lit = e.inward.y < -.15f;
-                    band(0,.026f*unit,lit ? t.accent : t.secondary,2);
-                    band(.026f*unit,(extra ? .095f : .042f)*unit,lit ? t.glow : t.frame,3);
-                    continue;
-                }
                 if (t.aero()) {
                     band(0,.040f*unit,t.accent,2);
                     band(.033f*unit,(extra?.12f:.055f)*unit,t.glow,3);
@@ -1953,24 +1944,24 @@ namespace {
                 float lo=std::max<float>(span.from,e.startTaper*(depth+.04f*unit)+.05f*unit);
                 float hi=std::min<float>(span.to,e.length-e.endTaper*(depth+.04f*unit)-.05f*unit);
                 if(hi-lo<unit*.25f)continue;
-                if(!t.realistic() && !t.zodiac() && t.style!=Style::Stars && e.inward.y<-.25f) {
+                if(!t.realistic() && !t.zodiac() && t.pattern!=Style::Stars && e.inward.y<-.25f) {
                     brush.line(point(lo,depth),point(hi,depth),unit*.018f,t.secondary,2);
                 }
                 int stars=static_cast<int>(std::clamp(std::round((hi-lo)/unit),1.f,20.f));
                 auto seed=relief::sample(std::llround(world.x),std::llround(world.y),419+int(t.style));
-                if(!extra && (t.zodiac() || t.style==Style::Stars || e.inward.y>-.30f || seed%5!=0))continue;
+                if(!extra && (t.zodiac() || t.pattern==Style::Stars || e.inward.y>-.30f || seed%5!=0))continue;
                 for(int i=0;i<stars;++i) {
                     float f=(i+.31f+.10f*(seed%4))/stars;
                     auto p=point(lo+(hi-lo)*f,depth);
                     brush.sprite(haloID,tex.halo,p,.49f*unit,.49f*unit,0,t.glow,4);
                     brush.sprite(flareID,tex.flare,p,.29f*unit,.29f*unit,0,t.accent,6);
-                    if(t.style!=Style::Stars && !t.zodiac()) brush.dot(p,.040f*unit,"0a0a0a1a1",6);
+                    if(t.pattern!=Style::Stars && !t.zodiac()) brush.dot(p,.040f*unit,"0a0a0a1a1",6);
                 }
             }
         }
         // Small etched panes remain visible behind the edge light on broad structures.
         auto noise=relief::sample(std::llround(brush.saved.x),std::llround(brush.saved.y),433+int(t.style));
-        if(t.style==Style::Stars && std::all_of(visible.begin(),visible.end(),[](auto const& spans){return spans.empty();})) {
+        if(t.pattern==Style::Stars && std::all_of(visible.begin(),visible.end(),[](auto const& spans){return spans.empty();})) {
             float r=g.width*g.height/(g.width+g.height+std::hypot(g.width,g.height));
             auto center=ramp?g.offset(g.width*.5f-r,r-g.height*.5f):CCPoint{0,0};
             brush.sprite(haloID,tex.halo,center,unit*.32f,unit*.32f,0,t.secondary,1);
@@ -2645,7 +2636,6 @@ namespace {
             styles::blizzard::draw(whole, t, patch, cornerLight);
             return;
         }
-        if(t.atlas()) { styles::drawAtlas(whole,t); return; }
         if(t.aero()) { styles::drawAero(whole,t); return; }
         if(t.style==Style::PolarGradient) { gradient.draw(whole,perimeter); return; }
         if (t.studio()) {
@@ -2799,7 +2789,7 @@ namespace {
             relief::Point center{spike ? .5f : 1.f-radius/w, radius/h};
             mask = {{0,0},{1,0},{spike ? .5f : 1.f,1}};
             float inset = theme.flatSilhouette() ? 0.f : spike ? .15f : theme.style == Style::Classic ? .17f :
-                theme.hasPattern() ? theme.rim*1.8f : theme.style == Style::Dark ? .10f : .17f;
+                theme.hasPattern() ? theme.rim*1.8f : theme.pattern == Style::Dark ? .10f : .17f;
             for (auto& p : mask) {
                 p.x += (center.x-p.x)*inset;
                 p.y += (center.y-p.y)*inset;
@@ -2879,14 +2869,14 @@ namespace {
         GradientPaint gradient;
         Theme theme;
         bool const classic = theme.style == Style::Classic;
-        bool const dark = theme.style == Style::Dark;
+        bool const dark = theme.pattern == Style::Dark;
         bool const heavyGlow=theme.style==Style::PolarGradient && gradient.recipe.glow>=0 ? gradient.recipe.glow==2 : Mod::get()->getSettingValue<bool>("glow-deco");
         bool const triggerDeco=theme.style==Style::NightDesk || gradient.recipe.pulse.value_or(Mod::get()->getSettingValue<bool>("trigger-deco"));
         LightSprites lightSprites;
         int const frameOrder = theme.frameOrder;
         int const glowOrder = frameOrder + 3;
         int const detailOrder = theme.detailOrder;
-        bool const hasLegacyLights = dark || theme.style == Style::Neon;
+        bool const hasLegacyLights = !theme.atlas() && (dark || theme.pattern == Style::Neon);
         int const customID = Mod::get()->getSettingValue<int>("decoration-id");
         bool const fallback = classic && customID != classicDefaultID && !isCustomDecoration(customID);
         int const decorationID = classic ? (fallback ? classicDefaultID : customID) : panelID;
@@ -3332,7 +3322,7 @@ namespace {
                     std::min(blockSize.width * blockScale, blockSize.height * std::abs(block->m_scaleY)),
                     1.f, 120.f);
                 CCSize size{side, side};
-                if (!neighbors.connected() && (theme.style == Style::Copper || std::abs(geometry.width - geometry.height) > .01f)) {
+                if (!neighbors.connected() && (theme.pattern == Style::Copper || std::abs(geometry.width - geometry.height) > .01f)) {
                     size = CCSize{std::max(1.f, geometry.width), std::max(1.f, geometry.height)};
                 }
                 if (!hasPanels) {

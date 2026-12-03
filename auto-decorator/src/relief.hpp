@@ -24,6 +24,11 @@ namespace relief {
 
     inline Stone material(styles::Style style) {
         using enum styles::Style;
+        auto const& preset=styles::themes[int(style)];
+        if (preset.atlas()) {
+            auto const& colors=preset.reliefColors;
+            return {colors[0],colors[1],colors[2],material(preset.pattern).lift};
+        }
         if (styles::themes[int(style)].platformScene()) {
             auto const& theme=styles::themes[int(style)];
             return {theme.face,theme.secondary,theme.glow,.55f};
@@ -225,7 +230,7 @@ namespace relief {
         auto lens = [&](float x,float y,float rx,float ry,std::string_view tint) {
             draw({{x-rx,y},{x,y-ry},{x+rx,y},{x,y+ry}},tint);
         };
-        switch (theme.style) {
+        switch (theme.pattern) {
             case styles::Style::ZodiacCobalt: case styles::Style::ZodiacNeon: case styles::Style::ZodiacRuins: case styles::Style::ZodiacEmber: case styles::Style::Depressed: case styles::Style::Harbor: case styles::Style::Canyon: case styles::Style::Foundry: case styles::Style::Dusk: case styles::Style::Noir: return;
             case Dark:
                 ribbon(-.13f,.11f,stone.body);
@@ -340,7 +345,7 @@ namespace relief {
             inferno::landscape(col,row,theme,stone,emit);
             return;
         }
-        if (!legacy && (theme.style == Dark || theme.style == Classic || theme.style == Copper || theme.style == Magma)) {
+        if (!legacy && (theme.pattern == Dark || theme.style == Classic || theme.pattern == Copper || theme.pattern == Magma)) {
             // A separate shelf carries its own run of inlays, keyed by its height.
             auto alongShelf = [&](Polygon poly,std::string_view tint) {
                 for (auto& p : poly) p = {p.y,1.f-p.x};
@@ -369,7 +374,7 @@ namespace relief {
             if (!upright) for (auto& p : points) p = {1.f-p.y,p.x};
             paint(std::move(points),tint);
         };
-        switch (theme.style) {
+        switch (theme.pattern) {
             case styles::Style::ZodiacCobalt: case styles::Style::ZodiacNeon: case styles::Style::ZodiacRuins: case styles::Style::ZodiacEmber: case styles::Style::Depressed: case styles::Style::Harbor: case styles::Style::Canyon: case styles::Style::Foundry: case styles::Style::Dusk: case styles::Style::Noir: return;
             case Bloom: {
                 // Mauve mountains share endpoints across a run of adjacent blocks.

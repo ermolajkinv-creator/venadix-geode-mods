@@ -1,7 +1,7 @@
 name: Release WinterMod catalogue
 on:
   push:
-    tags: ['v3.15.1']
+    tags: ['v3.15.2']
 permissions:
   contents: write
 jobs:
@@ -29,19 +29,19 @@ jobs:
         run: |
           out="$RUNNER_TEMP/catalog"
           mkdir "$out"
-          gh release download v3.15.0 -D "$out" -p 'hjfod.*' -p 'BetterEdit-*-source.zip'
+          gh release download v3.15.1 -D "$out" -p 'hjfod.*' -p 'BetterEdit-*-source.zip'
           cp packages/{venadix.installer.geode,Material-Winter.zip,Winter-Glow.zip} "$out"
           cp auto-decorator/docs/{frutiger-aero.png,platform-decor.png,atlas.png,atlas-before-after.png} "$out"
           cp auto-decorator/previews/style-39.png "$out/black-blizzard.png"
           cp auto-decorator/previews/style-40.png "$out/tabby.png"
           for file in venadix-installer/packages/*.bundle; do cp "$file" "$out/$(basename "$file" .bundle).geode"; done
           cat > "$RUNNER_TEMP/notes" <<'NOTES'
-          [Скачать полный WinterMod](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.15.1/venadix.installer.geode) для Geometry Dash 2.2091 и Geode 6.0.0 на Android и Windows.
+          [Скачать полный WinterMod](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.15.2/venadix.installer.geode) для Geometry Dash 2.2091 и Geode 6.0.0 на Android и Windows.
 
-          Все 20 стилей **Atlas** в Auto Decorator 1.37 получили новый декор. За основу взяты объёмные панели Black Blizzard, световые дорожки Zodiac и материалы Realistic. У каждого стиля своя палитра и рисунок. Соседние блоки одного слоя и группы делят общую композицию.
+          Все 20 стилей Atlas теперь используют узоры первых семи стилей General. У Ice Cavern кристаллы идут вдоль склона, у Lava Delta видны раскалённые прожилки Magma Forge, а у Observatory огни соединяются в созвездия Star Map.
 
           Обнови **Winter Auto Decorator** через **V → My Mods**, перезапусти игру, выдели исходные блоки и выбери **Atlas → стиль → Decor**.
 
-          [До и после](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.15.1/atlas-before-after.png) · [Все 20 стилей](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.15.1/atlas.png)
+          [General, прежний и новый Atlas](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.15.2/atlas-before-after.png) · [Все 20 стилей](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.15.2/atlas.png)
           NOTES
-          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.15.1 · Atlas block design' --notes-file "$RUNNER_TEMP/notes"
+          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.15.2 · Atlas × General' --notes-file "$RUNNER_TEMP/notes"

@@ -1,69 +1,67 @@
-#include "../src/atlas.hpp"
-#include "polygon.hpp"
+#include "../src/accents.hpp"
+#include "../src/relief.hpp"
 #include <cassert>
 #include <set>
 
-// The editor rediscovers generated pieces in the eight z-orders of the face.
-// Check each generator against that contract, also on very short or long faces.
-struct AtlasProbe {
-    using Tint = std::string_view;
-    float width, height;
-    std::array<int,8> layers{};
-    geometry::Polygon mask;
-    int visibleFacets=0;
-
-    void mark(Tint color,int layer,std::initializer_list<float> coordinates) {
-        assert(!color.empty() && layer>=0 && layer<int(layers.size()));
-        for(float n:coordinates) assert(std::isfinite(n));
-        ++layers[layer];
-    }
-    void countVisibleFacets(geometry::Polygon points) {
-        for(auto p:points) assert(std::isfinite(p.x) && std::isfinite(p.y));
-        auto clipped=geometry::clip(std::move(points),mask);
-        for(size_t i=2;i<clipped.size();++i)
-            if(std::abs(geometry::cross(clipped[0],clipped[i-1],clipped[i]))>1e-6f)
-                ++visibleFacets;
-    }
-    void poly(geometry::Polygon points,Tint color,int layer) {
-        mark(color,layer,{});
-        countVisibleFacets(std::move(points));
-    }
-    void box(float x,float y,float u,float v,Tint color,int layer) {
-        assert(x<u && y<v);
-        mark(color,layer,{x,y,u,v});
-        if(layer>1) countVisibleFacets({{x,y},{u,y},{u,v},{x,v}});
-    }
-    void wash(float x,float y,float u,float v,Tint color,int layer,bool=false) {
-        box(x,y,u,v,color,layer);
-    }
-    void stroke(float x,float y,float u,float v,float w,Tint color,int layer) {
-        assert(w>0);
-        mark(color,layer,{x,y,u,v,w});
-    }
-    void ellipse(float x,float y,float w,float h,Tint color,int layer) {
-        assert(w>0 && h>0);
-        mark(color,layer,{x,y,w,h});
-    }
-    void dot(float x,float y,float d,Tint color,int layer) { ellipse(x,y,d,d,color,layer); }
-    void bloom(float x,float y,float d,Tint color,int layer) { dot(x,y,d,color,layer); }
-};
+// Ignore tint so a new palette can be compared with its original General motif.
+static auto ornament(styles::Theme const& theme, bool spike, bool focal, bool reverse) {
+    std::vector<std::array<float, 6>> pieces;
+    auto line = [&](float x, float y, float u, float v, float width, std::string_view tint, int layer = 0) {
+        assert(width > 0 && !tint.empty());
+        pieces.push_back({x, y, u, v, width, static_cast<float>(layer)});
+    };
+    auto disc = [&](float x, float y, float size, std::string_view tint, int layer = 0) {
+        assert(size > 0 && !tint.empty());
+        pieces.push_back({x, y, x, y, size, static_cast<float>(layer)});
+    };
+    if (spike) accents::spike(theme, reverse, line, disc);
+    else accents::emblem(theme, focal, reverse, line, disc);
+    return pieces;
+}
 
 int main() {
+    std::set<std::pair<styles::Style, styles::Style>> families;
     std::set<int> orders;
-    for(auto id:styles::atlasStyles) {
-        auto const& theme=styles::themes[size_t(id)];
-        assert(styles::resolve(theme.name).style==id);
-        assert(theme.frameOrder>2698); // Must cover an existing 1.36 face and its lighting.
-        for(int layer=0;layer<=7;++layer) assert(orders.insert(theme.frameOrder+layer).second);
-        for(int layer=0;layer<=8;++layer) assert(orders.insert(theme.effectOrder()+layer).second);
-        for(float aspect:{.25f,1.f,3.f,24.f}) {
-            for(auto mask:{geometry::Polygon{{0,0},{1,0},{1,1},{0,1}},
-                           geometry::Polygon{{0,0},{1,0},{1,1}},
-                           geometry::Polygon{{0,0},{1,0},{.5f,1}}}) {
-                AtlasProbe probe{aspect,1.f,{},mask};
-                styles::drawAtlas(probe,theme);
-                assert(probe.layers[0] && probe.layers[7] && probe.visibleFacets);
+    for (auto id : styles::atlasStyles) {
+        auto const& theme = styles::themes[static_cast<size_t>(id)];
+        auto const& pattern = styles::themes[static_cast<size_t>(theme.pattern)];
+        auto const& emblem = styles::themes[static_cast<size_t>(theme.emblem)];
+        assert(styles::resolve(theme.name).style == id && styles::tabFor(id) == styles::Tab::Atlas);
+        assert(pattern.style <= styles::Style::Copper && emblem.style <= styles::Style::Copper);
+        assert(families.emplace(pattern.style, emblem.style).second);
+        assert(!theme.usesLandscape() && theme.rim == pattern.rim && theme.depth == pattern.depth);
+        assert(relief::material(id).lift == relief::material(pattern.style).lift);
+
+        // A saved level may already contain the previous release's artwork.
+        assert(theme.frameOrder > 3498);
+        for (int z = theme.frameOrder; z <= theme.effectOrder() + 8; ++z) {
+            assert(orders.insert(z).second);
+        }
+        for (int z : {theme.spikeOrder(), theme.accentOrder(), theme.pulseOrder(), theme.sideOrder()}) {
+            assert(z >= theme.frameOrder && z < theme.effectOrder());
+        }
+        int facets = 0;
+        auto paint = [&](relief::Polygon points, std::string_view tint) {
+            assert(points.size() >= 3 && !tint.empty());
+            for (auto point : points) assert(std::isfinite(point.x) && std::isfinite(point.y));
+            ++facets;
+        };
+        for (int row = -2; row <= 2; ++row) {
+            relief::columnSurface(theme, 1, row, paint);
+            relief::surface(theme, 1, row, false, paint);
+            relief::surface(theme, 1, row, true, paint);
+        }
+        assert(facets > 0);
+        for (bool spike : {false, true}) for (bool focal : {false, true}) for (bool reverse : {false, true}) {
+            auto geometry = ornament(theme, spike, focal, reverse);
+            auto expected = ornament(emblem, spike, focal, reverse);
+            if (focal && !spike) {
+                // In General the final three marks identify the frame's material.
+                auto frame = ornament(pattern, false, true, reverse);
+                assert(expected.size() >= 3 && frame.size() >= 3);
+                std::copy(frame.end() - 3, frame.end(), expected.end() - 3);
             }
+            assert(!geometry.empty() && geometry == expected);
         }
     }
 }

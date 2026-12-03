@@ -29,8 +29,8 @@ namespace {
     };
 
     const std::array packages{
-        Package{"editortools.auto-decorator", "Winter Auto Decorator", "61 styles, including 20 layered Atlas block designs",
-                {1,37,0}, {6,0,0}, "7c1a81431053226c1410cca65e1e4b2697cc20aa862abd785b527fa98c357df8", true, {151, 240, 104}},
+        Package{"editortools.auto-decorator", "Winter Auto Decorator", "61 styles, including 20 Atlas variants of the first General styles",
+                {1,38,0}, {6,0,0}, "bec54ad2485dea62d595bc805698aba39afee276ded16e2687909df6109a5b17", true, {151, 240, 104}},
         Package{"venadix.collab-rooms", "Winter Collab Rooms", "Share objects, backgrounds and colours with eight editors",
                 {1,7,1}, {6,0,0}, "194b6e59ec6c08a07f55d5c50587820b5d2900ced1461f737b1ba28ea28b2982",
                 true, {96, 207, 244}},
