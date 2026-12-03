@@ -74,6 +74,8 @@ jobs:
           | Selection Slots | У каждого из трёх слотов своя кнопка Clear. |
           | WinterType | Последний выбранный шрифт подставляется при следующем открытии. |
 
+          **Linux x86-64 (Steam / Proton).** Для GD 2.2091 используй Geode 6.0.0 и тот же файл `venadix.installer.geode`. Если кнопка Geode уже видна в игре, закрой GD, открой в Steam **Geometry Dash → Управление → Просмотреть локальные файлы** и положи файл в подпапку игры `geode/mods/`, затем запусти GD. Для первой установки Geode укажи в свойствах игры параметр запуска `WINEDLLOVERRIDES="xinput1_4=n,b" %command%`. В комплекте есть Windows x64-библиотеки для 20 из 21 мода. Jukebox Helper требует Android и Termux. Запуск игры под Proton отдельно не проверялся. [Установщик Geode 6.0.0 для Linux](https://github.com/geode-sdk/geode/releases/download/v6.0.0/geode-installer-v6.0.0-linux.sh)
+
           3.16.0 собран для Windows x64, Android ARM64 и ARM32. Monster Maker доступен на Windows и Android ARM64, Jukebox Helper — на Android. На iPhone доступна отдельная сборка для GD 2.2081 и Geode 5. [Скачать выпуск iOS 2.9.1](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v2.9.1/venadix.installer.geode)
           NOTES
           gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.16.0 · Arc Ribbons & Level Census' --notes-file "$RUNNER_TEMP/notes"

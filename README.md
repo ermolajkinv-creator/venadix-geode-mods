@@ -2,6 +2,8 @@
 
 В WinterMod 3.16.0 для GD 2.2091 и Geode 6 доступен 21 мод на Android и Windows. **V → My Mods → Update installed** обновляет установленные моды. После установки открой паузу редактора. **Arcs** строит дугу между двумя выбранными объектами, **Census** показывает статистику уровня или выделения. [Полный список изменений](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/v3.16.0)
 
+**Linux x86-64 (Steam / Proton).** Для GD 2.2091 используй Geode 6.0.0 и тот же файл `venadix.installer.geode`. Если кнопка Geode уже видна в игре, закрой GD, открой в Steam **Geometry Dash → Управление → Просмотреть локальные файлы** и положи файл в подпапку игры `geode/mods/`, затем запусти GD. Для первой установки Geode укажи в свойствах игры параметр запуска `WINEDLLOVERRIDES="xinput1_4=n,b" %command%`. В комплекте есть Windows x64-библиотеки для 20 из 21 мода. Jukebox Helper требует Android и Termux. Запуск игры под Proton отдельно не проверялся. [Установщик Geode 6.0.0 для Linux](https://github.com/geode-sdk/geode/releases/download/v6.0.0/geode-installer-v6.0.0-linux.sh)
+
 Для iPhone есть отдельный пакет 2.9.1 под GD 2.2081 и Geode 5. [Скачать версию для iOS](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v2.9.1/venadix.installer.geode)
 
 Все 20 стилей Atlas теперь используют узоры первых семи стилей General. У Ice Cavern кристаллы идут вдоль склона, у Lava Delta видны раскалённые прожилки Magma Forge, а у Observatory огни соединяются в созвездия Star Map. В редакторе выдели исходные блоки, нажми название под **Decor**, выбери **Atlas → стиль** и нажми **Decor**. [Сравнить с General и предыдущим Atlas](auto-decorator/docs/atlas-before-after.png) · [Все 20 стилей](auto-decorator/docs/atlas.png)
