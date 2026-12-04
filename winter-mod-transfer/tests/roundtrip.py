@@ -1,5 +1,6 @@
 """Run native archive tests with the path to the archive.cpp test driver."""
 import io
+import os
 import subprocess
 import sys
 import tempfile
@@ -53,6 +54,25 @@ with tempfile.TemporaryDirectory() as work:
         run("import", fixture("bad.zip", entries), restored, expected=False)
     run("import", fixture("deflated.zip", [marker, ("mods/a.geode", files[0].read_bytes())]), restored)
     assert (restored / "a.geode").read_bytes() == files[0].read_bytes()
+    # Reproduce export verification for an Android-sized collection. Hard links
+    # keep the fixture small while every source has a unique archive entry.
+    small = min(files, key=lambda p: p.stat().st_size)
+    collection = root / "collection"
+    collection.mkdir()
+    many = []
+    for i in range(133):
+        item = collection / f"demo-{i}.geode"
+        os.link(small, item)
+        many.append(item)
+    large = root / "133.zip"
+    run("export", large, *many)
+    run("verify", large, "133")
+    with zipfile.ZipFile(large) as zip64:
+        assert len(zip64.namelist()) == 134 and zip64.testzip() is None
+    run("verify", large, "132", expected=False)
+    run("export", root / "missing-dir/test.zip", small, expected=False)
+    run("export", root / "missing-file.zip", root / "absent.geode", expected=False)
+    run("import", root / "absent.zip", restored, expected=False)
     corrupted = bytearray(export.read_bytes())
     # Overwrite local data (not the directory) of the stored first package.
     with zipfile.ZipFile(io.BytesIO(corrupted)) as z:
@@ -62,6 +82,7 @@ with tempfile.TemporaryDirectory() as work:
         corrupted[offset + item.file_size // 2] ^= 0x40
     bad = root / "checksum.zip"
     bad.write_bytes(corrupted)
+    run("verify", bad, str(len(files)), expected=False)
     run("import", bad, restored, expected=False)
     assert not list(restored.glob(".winter-transfer-*"))
     print(f"Verified round trip with {len(files)} real mod packages, disabled flag, collision, CRC and malformed archives.")

@@ -3,7 +3,7 @@
   "gd": { "win": "2.2091", "android": "2.2091" },
   "id": "venadix.mod-transfer",
   "name": "Winter Mod Transfer",
-  "version": "v1.0.1",
+  "version": "v1.0.2",
   "developer": "WinterSnowGMD",
   "description": "Take your installed Geode mods to another device with a ZIP backup.",
   "resources": { "files": ["vendor/miniz/LICENSE"] },

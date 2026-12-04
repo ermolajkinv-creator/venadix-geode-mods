@@ -1,7 +1,7 @@
 name: Release WinterMod catalogue
 on:
   push:
-    tags: ['v3.18.1']
+    tags: ['v3.18.2']
 permissions:
   contents: write
 jobs:
@@ -34,7 +34,7 @@ jobs:
           g++ -std=c++23 winter-empty-cleaner/tests/empty.cpp -lz -o "$RUNNER_TEMP/empty-cleaner"
           "$RUNNER_TEMP/empty-cleaner"
           cc -O2 -DMINIZ_NO_ZLIB_COMPATIBLE_NAMES -c winter-mod-transfer/vendor/miniz/miniz.c -o "$RUNNER_TEMP/miniz.o"
-          g++ -std=c++23 -O2 -DMINIZ_NO_ZLIB_COMPATIBLE_NAMES winter-mod-transfer/tests/archive.cpp "$RUNNER_TEMP/miniz.o" -ldl -o "$RUNNER_TEMP/archive-test"
+          g++ -std=c++23 -O2 -fno-exceptions -DMINIZ_NO_ZLIB_COMPATIBLE_NAMES winter-mod-transfer/tests/archive.cpp "$RUNNER_TEMP/miniz.o" -ldl -o "$RUNNER_TEMP/archive-test"
           python3 winter-mod-transfer/tests/roundtrip.py "$RUNNER_TEMP/archive-test"
           python3 tools/check_packages.py packages/venadix.installer.geode
       - name: Publish catalogue
@@ -50,9 +50,11 @@ jobs:
           cp auto-decorator/previews/style-40.png "$out/tabby.png"
           for file in venadix-installer/packages/*.bundle; do cp "$file" "$out/$(basename "$file" .bundle).geode"; done
           cat > "$RUNNER_TEMP/notes" <<'NOTES'
-          **Winter Mod Transfer 1.0.1** переносит установленные моды Geode между устройствами через ZIP. Пакет для Geometry Dash 2.2091 и Geode 6 содержит сборки для Windows x64, Steam на Linux через Proton и Android ARM64/ARM32.
+          В версии 1.0.2 исправлен вылет при проверке ZIP64 после экспорта на Android. Ошибки чтения, записи и проверки архива выводятся в окне мода.
 
-          [Скачать Winter Mod Transfer](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.18.1/venadix.mod-transfer.geode) · [Скачать полный WinterMod](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.18.1/venadix.installer.geode)
+          **Winter Mod Transfer 1.0.2** переносит установленные моды Geode между устройствами через ZIP. Пакет для Geometry Dash 2.2091 и Geode 6 содержит сборки для Windows x64, Steam на Linux через Proton и Android ARM64/ARM32.
+
+          [Скачать Winter Mod Transfer](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.18.2/venadix.mod-transfer.geode) · [Скачать полный WinterMod](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.18.2/venadix.installer.geode)
 
           1. Положи файл мода в `geode/mods` на обоих устройствах и перезапусти игру. В полном WinterMod мод доступен через **Tab → My Mods**.
           2. В настройках **Winter Mod Transfer** нажми **Mod Transfer → Export ZIP**, выбери папку и передай архив на второе устройство.
@@ -61,4 +63,4 @@ jobs:
           Уже установленные моды сохраняются. Для каждого нового мода проверяются версия игры, Geode, обязательные зависимости и наличие сборки для платформы. Архив содержит пакеты модов и состояние отключения. Музыка, настройки и сохранения игры хранятся отдельно.
 
           NOTES
-          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.18.1 · Mod Transfer' --notes-file "$RUNNER_TEMP/notes"
+          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.18.2 · Mod Transfer' --notes-file "$RUNNER_TEMP/notes"

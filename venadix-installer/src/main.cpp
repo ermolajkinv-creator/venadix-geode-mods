@@ -77,7 +77,7 @@ namespace {
         Package{"venadix.empty-cleaner", "Winter Empty Level Cleaner", "Review empty local drafts before deleting them.",
                 {1,0,1}, {6,0,0}, "09ff707e05902dd23e0ac1ba96ee7c825540348d20aa610e40ab2b764a03b09c", true, {112,220,203}},
         Package{"venadix.mod-transfer", "Winter Mod Transfer", "Export installed mods to ZIP and restore on another device.",
-                {1,0,1}, {6,0,0}, "082578609ecdc2ac02a5e125d310bd8cfecc61d3fc69aabd44bc1c1cb2d0e5ba", true, {115,222,219}}
+                {1,0,2}, {6,0,0}, "0bfde277e5016ace3e9e52a98d9dc0592a9d6d8156b0b3c9bbf47b9f9d732881", true, {115,222,219}}
     };
     constexpr size_t count = packages.size();
     constexpr size_t rows = count;

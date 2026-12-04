@@ -38,71 +38,76 @@ inline bool packagePath(fs::path const& p) {
     auto key = venadix::filenameKey(p);
     return key.ends_with(u8".geode") || key.ends_with(u8".geode.disabled");
 }
-inline std::vector<fs::path> diskFiles(Device const& device) {
+inline Outcome<std::vector<fs::path>> diskFiles(Device const& device) {
     auto files = device.otherPackages;
-    for (auto const& entry : fs::directory_iterator(device.directory))
-        if (packagePath(entry.path()) && entry.is_regular_file()) files.insert(entry.path());
-    return {files.begin(), files.end()};
+    std::error_code ec;
+    fs::directory_iterator it(device.directory, ec), end;
+    while (!ec && it != end) {
+        if (packagePath(it->path()) && it->is_regular_file(ec)) files.insert(it->path());
+        if (!ec) it.increment(ec);
+    }
+    if (ec) return fail("Cannot read the mods folder: " + ec.message());
+    return std::vector<fs::path>(files.begin(), files.end());
 }
-inline ModMetadata metadata(Reader& nested) {
-    if (nested.count() > 32768) throw Error("Too many files in package.");
+inline Outcome<ModMetadata> metadata(Reader& nested) {
+    if (nested.count() > 32768) return fail("Too many files in package.");
     auto slot = nested.find("mod.json");
-    if (slot < 0) throw Error("Missing mod.json.");
-    auto parsed = matjson::parse(nested.read(slot, 2u << 20));
-    if (!parsed) throw Error("Invalid mod.json.");
+    if (slot < 0) return fail("Missing mod.json.");
+    auto raw = nested.read(slot, 2u << 20);
+    if (!raw) return fail(raw.error());
+    auto parsed = matjson::parse(*raw);
+    if (!parsed) return fail("Invalid mod.json.");
     auto meta = ModMetadata::create(parsed.unwrap());
-    if (meta.wasCompletelyUnparseable() || !ModMetadata::validateID(meta.getID())) throw Error("Invalid mod ID.");
+    if (meta.wasCompletelyUnparseable() || !ModMetadata::validateID(meta.getID())) return fail("Invalid mod ID.");
     return meta;
 }
-inline std::string knownID(fs::path const& file) {
-    try { Reader r(file); return metadata(r).getID(); }
-    catch (std::exception const&) { return {}; }
+inline Outcome<ModMetadata> fileMetadata(fs::path const& path) {
+    Reader reader;
+    if (auto opened = reader.open(path); !opened) return fail(opened.error());
+    return metadata(reader);
 }
-inline void refreshInstalled(Device& device) {
-    for (auto const& file : diskFiles(device)) {
-        try {
-            Reader zip(file);
-            auto meta = metadata(zip);
-            auto id = std::string(meta.getID());
-            device.installed[id] = meta.getVersion();
-            if (venadix::filenameKey(file).ends_with(u8".disabled")) device.disabled.insert(id);
-        } catch (std::exception const&) { /* Corrupt files still reserve their filename at publish time. */ }
+inline Outcome<> refreshInstalled(Device& device) {
+    auto files = diskFiles(device);
+    if (!files) return fail(files.error());
+    for (auto const& file : *files) {
+        auto meta = fileMetadata(file);
+        if (!meta) continue; // Invalid files still reserve their filename at publish time.
+        auto id = std::string(meta->getID());
+        device.installed[id] = meta->getVersion();
+        if (venadix::filenameKey(file).ends_with(u8".disabled")) device.disabled.insert(id);
     }
+    return {};
 }
 
 struct Message { std::string text; std::string detail; };
 inline Message exportTo(Device const& device, fs::path const& dir) {
-    try {
-        WorkDir work(dir);
-        std::vector<Source> mods;
-        std::set<std::string> names;
-        for (auto const& p : diskFiles(device)) {
-            auto id = knownID(p);
-            auto stem = id.empty() ? std::string("package") : id;
-            auto name = stem + ".geode";
-            for (size_t i = 2; !names.insert(name).second; ++i) name = stem + "-" + std::to_string(i) + ".geode";
-            mods.push_back({p, name, device.disabled.contains(id) || venadix::filenameKey(p).ends_with(u8".disabled")});
-        }
-        auto partial = work.path / "export.partial";
-        writeBackup(partial, mods);
-        {
-            Reader zip(partial);
-            auto entries = members(zip);
-            if (entries.size() != mods.size()) throw Error("Export verification failed.");
-            for (auto const& entry : entries)
-                if (!mz_zip_validate_file(&zip.zip, entry.index, 0)) throw Error("Export checksum failed.");
-        }
-        auto stamp = std::chrono::duration_cast<std::chrono::seconds>(
-            std::chrono::system_clock::now().time_since_epoch()).count();
-        auto stem = "Winter-Mods-" + std::to_string(stamp);
-        for (unsigned seq = 0;; ++seq) {
-            auto filename = stem + (seq ? "-" + std::to_string(seq) : "") + ".zip";
-            auto target = dir / filename;
-            auto ec = venadix::publishNew(partial, target);
-            if (!ec) return {"Exported " + std::to_string(mods.size()) + " mods", asp::fs::Path::fromStdPath(target).string()};
-            if (ec != std::errc::file_exists) throw Error("Cannot save ZIP in this folder.");
-        }
-    } catch (std::exception const& e) { return {"Export failed", e.what()}; }
+    WorkDir work;
+    if (auto result = work.create(dir); !result) return {"Export failed", result.error()};
+    std::vector<Source> mods;
+    std::set<std::string> names;
+    auto files = diskFiles(device);
+    if (!files) return {"Export failed", files.error()};
+    for (auto const& p : *files) {
+        auto meta = fileMetadata(p);
+        auto id = meta ? std::string(meta->getID()) : std::string{};
+        auto stem = id.empty() ? std::string("package") : id;
+        auto name = stem + ".geode";
+        for (size_t i = 2; !names.insert(name).second; ++i) name = stem + "-" + std::to_string(i) + ".geode";
+        mods.push_back({p, name, device.disabled.contains(id) || venadix::filenameKey(p).ends_with(u8".disabled")});
+    }
+    auto partial = work.path / "export.partial";
+    if (auto result = writeBackup(partial, mods); !result) return {"Export failed", result.error()};
+    if (auto result = verifyBackup(partial, mods.size()); !result) return {"Export failed", result.error()};
+    auto stamp = std::chrono::duration_cast<std::chrono::seconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+    auto stem = "Winter-Mods-" + std::to_string(stamp);
+    for (unsigned seq = 0;; ++seq) {
+        auto filename = stem + (seq ? "-" + std::to_string(seq) : "") + ".zip";
+        auto target = dir / filename;
+        auto ec = venadix::publishNew(partial, target);
+        if (!ec) return {"Exported " + std::to_string(mods.size()) + " mods", asp::fs::Path::fromStdPath(target).string()};
+        if (ec != std::errc::file_exists) return {"Export failed", "Cannot save ZIP: " + ec.message()};
+    }
 }
 
 struct Candidate {
@@ -125,17 +130,22 @@ inline std::string compatible(Reader& pkg, ModMetadata const& meta) {
     if (meta.hasErrors()) return "Invalid mod metadata";
     auto binary = std::string(meta.getBinaryName());
     auto bin = pkg.find(binary.c_str());
-    if (bin < 0 || !pkg.stat(bin).m_uncomp_size) return "No build for this device";
+    if (bin < 0) return "No build for this device";
+    auto binaryInfo = pkg.stat(bin);
+    if (!binaryInfo || !binaryInfo->m_uncomp_size) return "Invalid package binary";
     std::set<std::string> names;
     uint64_t total = 0;
     for (unsigned i = 0; i < pkg.count(); ++i) {
-        auto s = pkg.stat(i);
-        auto name = pkg.name(i);
+        auto info = pkg.stat(i);
+        auto entryName = pkg.name(i);
+        if (!info || !entryName) return "Invalid package entry";
+        auto& s = *info;
+        auto& name = *entryName;
         if (!safeEntry(name) || !names.insert(name).second || s.m_is_encrypted || !s.m_is_supported ||
             ((s.m_external_attr >> 16) & 0170000) == 0120000) return "Invalid package entry";
         if (s.m_uncomp_size > maxPackage || s.m_uncomp_size > (2ull<<30)-total) return "Package too large";
         total += s.m_uncomp_size;
-        if (!s.m_is_directory && !mz_zip_validate_file(&pkg.zip, i, 0)) return "Package checksum failed";
+        if (!s.m_is_directory && !pkg.verify(i)) return "Package checksum failed";
     }
     return {};
 }
@@ -164,40 +174,41 @@ inline void checkDependencies(Plan& plan, Device const& device) {
         }
     } while (changed);
 }
+inline Candidate inspect(Reader& archive, Member const& entry, fs::path const& dir, Device const& device) {
+    Candidate row;
+    row.off = entry.off;
+    row.label = entry.name;
+    row.staged = dir / (std::to_string(entry.index) + ".partial");
+    Reader pkg;
+    if (auto extracted = archive.extract(entry.index, row.staged); !extracted) row.reason = extracted.error();
+    else if (auto opened = pkg.open(row.staged); !opened) row.reason = opened.error();
+    else if (auto meta = metadata(pkg); !meta) row.reason = meta.error();
+    else {
+        row.id = meta->getID();
+        row.label = row.id + " " + meta->getVersion().toVString();
+        row.reason = device.installed.contains(row.id) ? "Already installed" : compatible(pkg, *meta);
+        row.meta.emplace(std::move(*meta));
+    }
+    return row;
+}
 inline std::shared_ptr<Plan> preview(Device device, fs::path const& source) {
     auto plan = std::make_shared<Plan>();
-    try {
-        Reader zip(source);
-        auto entries = members(zip);
-        plan->work = std::make_shared<WorkDir>(device.directory);
-        refreshInstalled(device);
-        for (auto const& entry : entries) {
-            Candidate row;
-            row.off = entry.off;
-            row.label = entry.name;
-            row.staged = plan->work->path / (std::to_string(entry.index) + ".partial");
-            try {
-                zip.extract(entry.index, row.staged);
-                Reader pkg(row.staged);
-                auto meta = metadata(pkg);
-                row.id = meta.getID();
-                row.label = row.id + " " + meta.getVersion().toVString();
-                if (device.installed.contains(row.id)) row.reason = "Already installed";
-                else row.reason = compatible(pkg, meta);
-                row.meta.emplace(std::move(meta));
-            } catch (std::exception const& e) { row.reason = e.what(); }
-            plan->rows.push_back(std::move(row));
-        }
-        std::map<std::string, unsigned> counts;
-        for (auto& row : plan->rows) if (!row.id.empty()) ++counts[row.id];
-        for (auto& row : plan->rows) if (row.ready() && counts[row.id] > 1) row.reason = "Duplicate mod ID";
-        checkDependencies(*plan, device);
-        std::sort(plan->rows.begin(), plan->rows.end(), [](auto& a, auto& b){ return a.label < b.label; });
-        for (auto const& row : plan->rows) if (!row.ready()) fs::remove(row.staged);
-    } catch (std::exception const& e) {
-        plan->error = e.what();
-        plan->rows.clear();
-        plan->work.reset();
+    Reader zip;
+    if (auto result = zip.open(source); !result) { plan->error = result.error(); return plan; }
+    auto entries = members(zip);
+    if (!entries) { plan->error = entries.error(); return plan; }
+    if (auto result = refreshInstalled(device); !result) { plan->error = result.error(); return plan; }
+    plan->work = std::make_shared<WorkDir>();
+    if (auto result = plan->work->create(device.directory); !result) { plan->error = result.error(); return plan; }
+    for (auto const& entry : *entries) plan->rows.push_back(inspect(zip, entry, plan->work->path, device));
+    std::map<std::string, unsigned> counts;
+    for (auto& row : plan->rows) if (!row.id.empty()) ++counts[row.id];
+    for (auto& row : plan->rows) if (row.ready() && counts[row.id] > 1) row.reason = "Duplicate mod ID";
+    checkDependencies(*plan, device);
+    std::sort(plan->rows.begin(), plan->rows.end(), [](auto& a, auto& b){ return a.label < b.label; });
+    for (auto const& row : plan->rows) if (!row.ready()) {
+        std::error_code ignored;
+        fs::remove(row.staged, ignored);
     }
     return plan;
 }
@@ -208,47 +219,48 @@ struct Installed {
 inline Installed install(Device device, Plan& plan) {
     Installed result;
     size_t added = 0, failed = 0;
-    try {
-        refreshInstalled(device);
-        for (auto& row : plan.rows) if (row.ready() && device.installed.contains(row.id)) {
-            row.reason = "Already installed";
+    if (auto scan = refreshInstalled(device); !scan) {
+        result.msg = {"Install failed", scan.error()};
+        return result;
+    }
+    for (auto& row : plan.rows) if (row.ready() && device.installed.contains(row.id)) {
+        row.reason = "Already installed";
+    }
+    checkDependencies(plan, device);
+    // Publish prerequisites first. Recheck after each pass so a disk error
+    // cannot leave a dependent installed without its required package.
+    while (plan.readyCount()) {
+        bool progressed = false;
+        for (auto& row : plan.rows) if (row.ready()) {
+            auto const& dependencies = row.meta->getDependencies();
+            bool waiting = std::any_of(dependencies.begin(), dependencies.end(), [&](auto const& dep) {
+                return dep.isRequired() && !device.installed.contains(dep.getID());
+            });
+            if (waiting) continue;
+            progressed = true;
+            auto ec = venadix::publishNew(row.staged, device.directory / (row.id + ".geode"));
+            if (ec) {
+                row.reason = ec == std::errc::file_exists ? "Filename occupied" : "Could not write package";
+                ++failed;
+                continue;
+            }
+            device.installed[row.id] = row.meta->getVersion();
+            if (row.off) device.disabled.insert(row.id);
+            result.state.emplace_back(row.id, row.off);
+            row.reason = "Installed";
+            ++added;
         }
         checkDependencies(plan, device);
-        // Publish prerequisites first. Recheck after each pass so a disk error
-        // cannot leave a dependent installed without its required package.
-        while (plan.readyCount()) {
-            bool progressed = false;
+        if (!progressed) {
             for (auto& row : plan.rows) if (row.ready()) {
-                auto const& dependencies = row.meta->getDependencies();
-                bool waiting = std::any_of(dependencies.begin(), dependencies.end(), [&](auto const& dep) {
-                    return dep.isRequired() && !device.installed.contains(dep.getID());
-                });
-                if (waiting) continue;
-                progressed = true;
-                auto ec = venadix::publishNew(row.staged, device.directory / (row.id + ".geode"));
-                if (ec) {
-                    row.reason = ec == std::errc::file_exists ? "Filename occupied" : "Could not write package";
-                    ++failed;
-                    continue;
-                }
-                device.installed[row.id] = row.meta->getVersion();
-                if (row.off) device.disabled.insert(row.id);
-                result.state.emplace_back(row.id, row.off);
-                row.reason = "Installed";
-                ++added;
-            }
-            checkDependencies(plan, device);
-            if (!progressed) {
-                for (auto& row : plan.rows) if (row.ready()) {
-                    row.reason = "Cyclic dependency";
-                    ++failed;
-                }
+                row.reason = "Cyclic dependency";
+                ++failed;
             }
         }
-        result.msg = {"Installed " + std::to_string(added) + " mods",
-                      failed ? std::to_string(failed) + " could not be installed. Review the list." :
-                      (added ? "Restart Geometry Dash to load them." : "No new mods to install.")};
-    } catch (std::exception const& e) { result.msg = {"Installed " + std::to_string(added) + " mods", e.what()}; }
+    }
+    result.msg = {"Installed " + std::to_string(added) + " mods",
+                  failed ? std::to_string(failed) + " could not be installed. Review the list." :
+                  (added ? "Restart Geometry Dash to load them." : "No new mods to install.")};
     return result;
 }
 }
