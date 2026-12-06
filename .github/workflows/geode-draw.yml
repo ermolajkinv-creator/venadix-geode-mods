@@ -1,7 +1,7 @@
 name: Release WinterMod catalogue
 on:
   push:
-    tags: ['v3.18.2']
+    tags: ['v3.19.0']
 permissions:
   contents: write
 jobs:
@@ -10,6 +10,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
+          g++ -std=c++23 -O2 winter-worlds/tests/world.cpp -o "$RUNNER_TEMP/world"
+          "$RUNNER_TEMP/world"
           g++ -std=c++23 -pthread winter-gmd-export/tests/export.cpp -o "$RUNNER_TEMP/gmd-export"
           "$RUNNER_TEMP/gmd-export" "$(mktemp -d)"
           g++ -std=c++23 venadix-ruler/tests/measurement.cpp -o "$RUNNER_TEMP/ruler"
@@ -45,22 +47,11 @@ jobs:
           mkdir "$out"
           gh release download v3.15.2 -D "$out" -p 'hjfod.*' -p 'BetterEdit-*-source.zip'
           cp packages/{venadix.installer.geode,Material-Winter.zip,Winter-Glow.zip} "$out"
-          cp auto-decorator/docs/{frutiger-aero.png,platform-decor.png,atlas.png,atlas-before-after.png} "$out"
+          cp auto-decorator/docs/{frutiger-aero.png,platform-decor.png,atlas.png,atlas-before-after.png,world-styles.png} "$out"
           cp auto-decorator/previews/style-39.png "$out/black-blizzard.png"
           cp auto-decorator/previews/style-40.png "$out/tabby.png"
           for file in venadix-installer/packages/*.bundle; do cp "$file" "$out/$(basename "$file" .bundle).geode"; done
           cat > "$RUNNER_TEMP/notes" <<'NOTES'
-          В версии 1.0.2 исправлен вылет при проверке ZIP64 после экспорта на Android. Ошибки чтения, записи и проверки архива выводятся в окне мода.
-
-          **Winter Mod Transfer 1.0.2** переносит установленные моды Geode между устройствами через ZIP. Пакет для Geometry Dash 2.2091 и Geode 6 содержит сборки для Windows x64, Steam на Linux через Proton и Android ARM64/ARM32.
-
-          [Скачать Winter Mod Transfer](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.18.2/venadix.mod-transfer.geode) · [Скачать полный WinterMod](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/v3.18.2/venadix.installer.geode)
-
-          1. Положи файл мода в `geode/mods` на обоих устройствах и перезапусти игру. В полном WinterMod мод доступен через **Tab → My Mods**.
-          2. В настройках **Winter Mod Transfer** нажми **Mod Transfer → Export ZIP**, выбери папку и передай архив на второе устройство.
-          3. Нажми **Import ZIP**, проверь список, затем **Install** и перезапусти Geometry Dash.
-
-          Уже установленные моды сохраняются. Для каждого нового мода проверяются версия игры, Geode, обязательные зависимости и наличие сборки для платформы. Архив содержит пакеты модов и состояние отключения. Музыка, настройки и сохранения игры хранятся отдельно.
-
+          Six editor generators share deterministic worlds with 32-block chunks. Open the editor pause menu and select Worlds. Winter Auto Decorator adds 100 new presets under Levels.
           NOTES
-          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.18.2 · Mod Transfer' --notes-file "$RUNNER_TEMP/notes"
+          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.19.0 · Procedural Worlds' --notes-file "$RUNNER_TEMP/notes"

@@ -1,5 +1,9 @@
 # Winter Auto Decorator
 
+Версия 1.40.0 добавляет во вкладку **Levels** десять серий по десять стилей. Первая карточка каждой серии носит название уровня. Остальные девять меняют палитру, рельеф, положение и штрихи эмблемы. Рисунок карточки строится той же функцией, которая наносит его на блок. Всего доступен 161 стиль. [Посмотреть все 100 новых пресетов](docs/world-styles.png)
+
+Серии по мотивам Amethyst, Acu, Thinking Space II, Grief, Bloodlust и Firework дополняют четыре визуальных ориентира. Фиолетовые орбиты отсылают к KOCMOC, ключи и контакты к LIMBO, а цепи и трещины в красно-оранжевом камне к Bloodbath и Cataclysm. Все орнаменты нарисованы для этого набора. [KOCMOC](https://geometrydash.wiki.gg/wiki/KOCMOC) · [LIMBO](https://geometrydash.wiki.gg/wiki/LIMBO) · [Bloodbath](https://geometrydash.wiki.gg/wiki/Bloodbath) · [Cataclysm](https://geometrydash.wiki.gg/wiki/Cataclysm)
+
 Все 20 стилей Atlas теперь используют узоры первых семи стилей General. У Ice Cavern кристаллы идут вдоль склона, у Lava Delta видны раскалённые прожилки Magma Forge, а у Observatory огни соединяются в созвездия Star Map. В редакторе выдели исходные блоки, нажми название под **Decor**, выбери **Atlas → стиль** и нажми **Decor**.
 
 [Первые General, Atlas 1.37 и Atlas 1.38 на одинаковых блоках](docs/atlas-before-after.png)

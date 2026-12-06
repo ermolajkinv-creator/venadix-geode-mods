@@ -1,0 +1,12 @@
+{
+  "geode": "6.0.0",
+  "gd": {
+    "win": "2.2091",
+    "android": "2.2091"
+  },
+  "id": "venadix.skyline",
+  "name": "Winter Skyline",
+  "version": "v1.0.0",
+  "developer": "WinterSnowGMD",
+  "description": "Build two continuous layers of distant mountains and a scattered night sky."
+}

@@ -6,7 +6,7 @@
 #include <string_view>
 
 namespace styles {
-    enum class Style { Neon, Dark, Glacier, Magma, Stars, Synthwave, Copper, Classic, Inferno, Solar, Bloom, Prism, Mint, Lime, Depressed, Harbor, Canyon, Foundry, Dusk, Noir, ZodiacCobalt, ZodiacNeon, ZodiacRuins, ZodiacEmber, Winter, NightDesk, AuroraRibbon, AmberGlass, PolarGradient, AeroAquarium, AeroMeadow, AeroOrbit, AeroReef, AeroMetro, AeroCanopy, AeroTide, AeroCirrus, AeroPrism, AeroLagoon, BlackBlizzard, Tabby, AtlasBeacon, AtlasAlpine, AtlasObservatory, AtlasLantern, AtlasBridge, AtlasCave, AtlasOrbital, AtlasDistrict, AtlasSignal, AtlasLava, AtlasWind, AtlasRuins, AtlasPools, AtlasRelay, AtlasGlasshouse, AtlasPagoda, AtlasAurora, AtlasVault, AtlasTram, AtlasHall };
+    enum class Style { Neon, Dark, Glacier, Magma, Stars, Synthwave, Copper, Classic, Inferno, Solar, Bloom, Prism, Mint, Lime, Depressed, Harbor, Canyon, Foundry, Dusk, Noir, ZodiacCobalt, ZodiacNeon, ZodiacRuins, ZodiacEmber, Winter, NightDesk, AuroraRibbon, AmberGlass, PolarGradient, AeroAquarium, AeroMeadow, AeroOrbit, AeroReef, AeroMetro, AeroCanopy, AeroTide, AeroCirrus, AeroPrism, AeroLagoon, BlackBlizzard, Tabby, AtlasBeacon, AtlasAlpine, AtlasObservatory, AtlasLantern, AtlasBridge, AtlasCave, AtlasOrbital, AtlasDistrict, AtlasSignal, AtlasLava, AtlasWind, AtlasRuins, AtlasPools, AtlasRelay, AtlasGlasshouse, AtlasPagoda, AtlasAurora, AtlasVault, AtlasTram, AtlasHall, WorldFirst };
 
     struct Theme {
         Style style;
@@ -20,6 +20,11 @@ namespace styles {
         Style pattern = style;
         Style emblem = pattern;
         std::array<std::string_view,3> reliefColors{};
+
+        unsigned faceRGB = 0, accentRGB = 0, secondaryRGB = 0;
+        constexpr bool world() const { return style >= Style::WorldFirst; }
+        constexpr unsigned worldIndex() const { return unsigned(style) - unsigned(Style::WorldFirst); }
+        constexpr bool layered() const { return atlas() || world(); }
 
         constexpr bool aero() const { return style >= Style::AeroAquarium && style <= Style::AeroLagoon; }
 
@@ -39,12 +44,12 @@ namespace styles {
         constexpr int zodiacHaloOrder() const { return 232 + 3*(int(style)-int(Style::ZodiacCobalt)); }
 
         constexpr int spikeOrder() const {
-            if (atlas()) return frameOrder + 10;
+            if (layered()) return frameOrder + 10;
             return realistic() ? frameOrder : 420 + 5 * static_cast<int>(style);
         }
-        constexpr int accentOrder() const { return atlas() ? frameOrder+20 : 500 + 4 * static_cast<int>(style); }
+        constexpr int accentOrder() const { return layered() ? frameOrder+20 : 500 + 4 * static_cast<int>(style); }
         constexpr int effectOrder() const {
-            if (atlas()) return frameOrder+32;
+            if (layered()) return frameOrder+32;
             if (style == Style::Tabby) return 1840;
             if (style == Style::BlackBlizzard) return 1810;
             if (aero()) return 1660 + 10 * (int(style) - int(Style::AeroAquarium));
@@ -53,8 +58,8 @@ namespace styles {
             if (zodiac()) return 840 + 10 * (int(style)-int(Style::ZodiacCobalt));
             return 600 + 10 * int(style);
         }
-        constexpr int pulseOrder() const { return atlas() ? frameOrder+30 : 800 + static_cast<int>(style); }
-        constexpr int sideOrder() const { return atlas() ? frameOrder+26 : 400 + static_cast<int>(style); }
+        constexpr int pulseOrder() const { return layered() ? frameOrder+30 : 800 + static_cast<int>(style); }
+        constexpr int sideOrder() const { return layered() ? frameOrder+26 : 400 + static_cast<int>(style); }
         constexpr int inlayOrder() const { return frameOrder + 2; }
         constexpr int reliefOrder() const { return frameOrder + (style == Style::Classic ? 1 : 2); }
         constexpr int motifOrder() const { return detailOrder; }
@@ -66,6 +71,15 @@ namespace styles {
             return pattern != Style::Dark && pattern != Style::Neon && pattern != Style::Classic;
         }
     };
+
+    constexpr Theme makeWorldTheme(int index, std::string_view name, Style pattern, Style emblem,
+        float rim, float depth, std::string_view frame, std::string_view face, std::string_view glow,
+        std::string_view accent, std::string_view secondary, std::array<std::string_view,3> relief,
+        unsigned faceRGB, unsigned accentRGB, unsigned secondaryRGB) {
+        int order = 5100 + index * 48;
+        return {static_cast<Style>(int(Style::WorldFirst) + index), name, order, order+5,
+            rim, depth, frame, face, glow, accent, secondary, pattern, emblem, relief, faceRGB, accentRGB, secondaryRGB};
+    }
 
     inline constexpr std::array themes{
         Theme{Style::Neon, "Neon Lime", 294, 304, 0.10f, 0.32f,
@@ -211,7 +225,8 @@ namespace styles {
               Style::Copper, Style::Dark, {"-158.33a0.4865a-0.7098a1a1", "20.53a0.3838a-0.6118a1a1", "-165.45a0.4177a-0.6902a1a1"}},
         Theme{Style::AtlasHall, "Sunken Hall", 4912, 4917, .055f, .24f,
               "-165.33a0.2778a-0.3647a1a1", "-153.10a0.6444a-0.8235a1a1", "161.67a0.1714a-0.1765a1a1", "80.73a0.2254a-0.0431a1a1", "-159.43a0.2991a-0.5412a1a1",
-              Style::Dark, Style::Stars, {"-157.50a0.4706a-0.7333a1a1", "-154.84a0.4366a-0.7216a1a1", "-162.86a0.3784a-0.7098a1a1"}}
+              Style::Dark, Style::Stars, {"-157.50a0.4706a-0.7333a1a1", "-154.84a0.4366a-0.7216a1a1", "-162.86a0.3784a-0.7098a1a1"}},
+#include "../../winter-worlds/themes.inc"
     };
 
     inline constexpr Theme const& resolve(std::string_view name) {
@@ -233,7 +248,12 @@ namespace styles {
 
     inline constexpr std::array studio{Style::NightDesk, Style::AuroraRibbon, Style::AmberGlass, Style::PolarGradient};
     inline constexpr std::array aeroStyles{Style::AeroAquarium, Style::AeroMeadow, Style::AeroOrbit, Style::AeroReef, Style::AeroMetro, Style::AeroCanopy, Style::AeroTide, Style::AeroCirrus, Style::AeroPrism, Style::AeroLagoon};
-    inline constexpr std::array levelStyles{Style::BlackBlizzard, Style::Tabby};
+    inline constexpr auto levelStyles = [] {
+        constexpr size_t first = static_cast<size_t>(Style::WorldFirst);
+        std::array<Style, 2 + themes.size() - first> result{Style::BlackBlizzard, Style::Tabby};
+        for (size_t i = first; i < themes.size(); ++i) result[2+i-first] = themes[i].style;
+        return result;
+    }();
     inline constexpr std::array atlasStyles{Style::AtlasBeacon, Style::AtlasAlpine, Style::AtlasObservatory, Style::AtlasLantern, Style::AtlasBridge, Style::AtlasCave, Style::AtlasOrbital, Style::AtlasDistrict, Style::AtlasSignal, Style::AtlasLava, Style::AtlasWind, Style::AtlasRuins, Style::AtlasPools, Style::AtlasRelay, Style::AtlasGlasshouse, Style::AtlasPagoda, Style::AtlasAurora, Style::AtlasVault, Style::AtlasTram, Style::AtlasHall};
     inline constexpr std::array<std::span<Style const>, 8> pages{
         general, minimalistic, realistic, zodiacStyles, studio, aeroStyles, levelStyles, atlasStyles

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "styles.hpp"
+#include "../../winter-worlds/engraving.hpp"
 #include "prompt.hpp"
 #include <Geode/ui/TextInput.hpp>
 #include <Geode/Geode.hpp>
@@ -126,25 +127,15 @@ public:
             pageLabel->setVisible(levels && count>1);
             if (levels && count>1)
                 pageLabel->setString(fmt::format("{} / {}",levelPage+1,count).c_str());
-            for (auto const& theme : themes) {
-                if (theme.style == Style::Winter) continue;
-                auto category = tabFor(theme.style);
-                if (paged(category)) {
-                    cards[static_cast<size_t>(theme.style)]->setVisible(false);
-                    cards[static_cast<size_t>(theme.style)]->setEnabled(false);
-                    continue;
-                }
-                bool show = category == tab;
-                auto* card = cards[static_cast<size_t>(theme.style)];
-                card->setVisible(show);
-                card->setEnabled(show);
+            for (auto& card : cards) {
+                if (card) { card->removeFromParent(); card=nullptr; }
             }
-            for (size_t i=0; levels && i<visibleStyles.size(); ++i) {
-                auto card=cards[static_cast<size_t>(visibleStyles[i])];
-                bool show=levels && onLevelPage(i,levelPage);
-                card->setVisible(show);
-                card->setEnabled(show);
-            }
+            auto first = levels ? levelPage*levelsPerPage : 0;
+            auto last = levels ? std::min(first+levelsPerPage, visibleStyles.size()) : visibleStyles.size();
+            auto selected = resolve(Mod::get()->getSettingValue<std::string>("style")).style;
+            for (size_t i=first; i<last; ++i)
+                addCard(visibleStyles[i], i-first, last-first, selected);
+
         }
 
         void changePage(CCObject* sender) {
@@ -200,12 +191,30 @@ public:
             auto const& theme = themes[id];
             auto* card = CCLayerColor::create({27,32,47,255},102.f,47.f);
             card->ignoreAnchorPointForPosition(false);
+            if (theme.world()) {
+                auto drawing = CCDrawNode::create();
+                card->addChild(drawing);
+                auto color = [](unsigned rgb) {
+                    return ccColor4F{float((rgb>>16)&255)/255,float((rgb>>8)&255)/255,float(rgb&255)/255,1};
+                };
+                drawing->drawRect({2,16},{100,44},color(theme.faceRGB),0,color(theme.faceRGB));
+                for (int i=0;i<3;++i) {
+                    float cx=20.f+i*31.f;
+                    winter::world::engrave(theme.worldIndex(), i==1, i==2,
+                        [&](float x,float y,float u,float v,float width,int ink) {
+                            drawing->drawSegment({cx+x*40,30+y*40},{cx+u*40,30+v*40},width*22,color(ink?theme.secondaryRGB:theme.accentRGB));
+                        }, [&](float x,float y,float size,int ink) {
+                            drawing->drawDot({cx+x*40,30+y*40},size*20,color(ink?theme.secondaryRGB:theme.accentRGB));
+                        });
+                }
+            } else {
             auto file = Mod::get()->expandSpriteName(fmt::format("style-{}.png",id));
             if (auto* preview = CCSprite::create(file.c_str())) {
                 auto size = preview->getContentSize();
                 preview->setScale(std::min(98.f/size.width,29.f/size.height));
                 preview->setPosition({51,30});
                 card->addChild(preview);
+            }
             }
             auto* title = CCLabelBMFont::create(theme.name.data(),"bigFont.fnt");
             title->limitLabelWidth(96.f,.40f,.25f);
@@ -266,18 +275,9 @@ public:
             m_mainLayer->addChild(line,2);
             underline = line;
             auto current = resolve(Mod::get()->getSettingValue<std::string>("style")).style;
-            // Reuse the same six card positions on each page of level presets.
-            size_t currentPage=0;
-            for (size_t t=0; t<pages.size(); ++t) {
-                auto page=pages[t];
-                for (size_t i=0; i<page.size(); ++i) {
-                    if (paged(static_cast<Tab>(t))) {
-                        auto first=i-i%levelsPerPage;
-                        addCard(page[i],i-first,std::min(levelsPerPage,page.size()-first),current);
-                        if (page[i]==current) currentPage=i/levelsPerPage;
-                    } else addCard(page[i],i,page.size(),current);
-                }
-            }
+            auto currentTab = pages[static_cast<size_t>(tabFor(current))];
+            auto selectedIt = std::find(currentTab.begin(),currentTab.end(),current);
+            size_t currentPage = selectedIt == currentTab.end() ? 0 : (selectedIt-currentTab.begin())/levelsPerPage;
             emptyLevels=caption("No level presets yet.",14,ccc3(220,230,242));
             emptyLevels->setID("levels-empty");
             emptyLevels->setPosition({173,125});

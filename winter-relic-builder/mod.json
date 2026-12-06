@@ -1,0 +1,12 @@
+{
+  "geode": "6.0.0",
+  "gd": {
+    "win": "2.2091",
+    "android": "2.2091"
+  },
+  "id": "venadix.relic-builder",
+  "name": "Winter Relic Builder",
+  "version": "v1.0.0",
+  "developer": "WinterSnowGMD",
+  "description": "Place seeded stone arches and roof spans behind the playfield."
+}

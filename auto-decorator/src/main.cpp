@@ -2876,7 +2876,7 @@ namespace {
         int const frameOrder = theme.frameOrder;
         int const glowOrder = frameOrder + 3;
         int const detailOrder = theme.detailOrder;
-        bool const hasLegacyLights = !theme.atlas() && (dark || theme.pattern == Style::Neon);
+        bool const hasLegacyLights = !theme.layered() && (dark || theme.pattern == Style::Neon);
         int const frameBudget = std::clamp<int>(Mod::get()->getSettingValue<int64_t>("frame-budget"), 1, 12);
         int const customID = Mod::get()->getSettingValue<int>("decoration-id");
         bool const fallback = classic && customID != classicDefaultID && !isCustomDecoration(customID);

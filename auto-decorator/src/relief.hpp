@@ -25,7 +25,7 @@ namespace relief {
     inline Stone material(styles::Style style) {
         using enum styles::Style;
         auto const& preset=styles::themes[int(style)];
-        if (preset.atlas()) {
+        if (preset.layered()) {
             auto const& colors=preset.reliefColors;
             return {colors[0],colors[1],colors[2],material(preset.pattern).lift};
         }
