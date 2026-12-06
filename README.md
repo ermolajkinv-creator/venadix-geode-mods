@@ -2,6 +2,8 @@
 
 **WinterMod 3.20.0** для Geometry Dash 2.2091 и Geode 6 включает **46 отдельных модов**. В **My Mods** установи нужные модули, перезапусти игру и открой **Пауза редактора → Workshop**. Там появятся установленные инструменты этого выпуска. [Скачать установщик](packages/venadix.installer.geode)
 
+Для раскладки редактора 2.2081 есть отдельный **Winter Classic Editor** под GD 2.2091. На Android с Tinker доступна сборка с ручными копиями BetterEdit. **Пауза → Controls** открывает Copy, Paste, Undo и другие команды. [Winter Classic Editor](ports/classic-editor/packages/venadix.classic-editor.geode) · [BetterEdit для Tinker и установка](ports/betteredit/README.md)
+
 | Новые модули | Для чего нужны |
 | --- | --- |
 | Cable Bridge, Rail Track, City Facades | Подвесной мост, рельсы со шпалами и фасады с окнами |

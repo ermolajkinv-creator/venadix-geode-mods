@@ -9,7 +9,7 @@ index 6a9d2e5..686a045 100644
  
  The ultimate editor improvement mod. Adds a ton of <cp>utilities</c> and <cj>improvements</c> to the level editor, such as <cd>redesigned menus</c>, <cp>bug fixes</c>, <ca>keybinds</c>, and more!
 diff --git a/mod.json b/mod.json
-index fb81084..a090329 100644
+index fb81084..b3bbf85 100644
 --- a/mod.json
 +++ b/mod.json
 @@ -1,11 +1,8 @@
@@ -17,7 +17,7 @@ index fb81084..a090329 100644
 -	"geode": "5.6.1",
 -	"version": "6.10.0",
 +	"geode": "6.0.0",
-+	"version": "6.10.0-beta.7",
++	"version": "6.10.0-beta.8",
  	"gd": {
 -		"win": "2.2081",
 -		"mac": "2.2081",
@@ -27,7 +27,7 @@ index fb81084..a090329 100644
  	},
  	"id": "hjfod.betteredit",
  	"name": "BetterEdit",
-@@ -17,10 +14,10 @@
+@@ -17,12 +14,13 @@
  		"community": "https://discord.gg/UGHDfzQtpz"
  	},
  	"dependencies": {
@@ -41,7 +41,43 @@ index fb81084..a090329 100644
 +		"alphalaneous.editortab_api": "3.0.0-beta.5"
  	},
  	"resources": {
++		"files": ["LICENSE"],
  		"spritesheets": {
+ 			"UISheet": [
+ 				"resources/*.png"
+diff --git a/src/features/BackToContentButton.cpp b/src/features/BackToContentButton.cpp
+index fe58cf5..e4f9e11 100644
+--- a/src/features/BackToContentButton.cpp
++++ b/src/features/BackToContentButton.cpp
+@@ -16,7 +16,10 @@ class $modify(ScrollBackLayer, EditorPauseLayer) {
+         if (!EditorPauseLayer::init(lel))
+             return false;
+ 
+-        auto menu = this->getChildByID("small-actions-menu");
++        auto menu = typeinfo_cast<CCMenu*>(getChildByID("small-actions-menu"));
++        if (!menu) menu = typeinfo_cast<CCMenu*>(getChildByID("settings-menu"));
++        if (!menu) menu = typeinfo_cast<CCMenu*>(getChildByID("top-menu"));
++        if (!menu) return true;
+         
+         auto resetScrollSpr = ButtonSprite::create(
+             "Reset\nScroll", 30, 0, .4f, true,
+@@ -27,7 +30,7 @@ class $modify(ScrollBackLayer, EditorPauseLayer) {
+             resetScrollSpr, this, menu_selector(ScrollBackLayer::onResetScroll)
+         );
+         farFromContentBtn->setID("far-from-content-button"_spr);
+-        menu->insertBefore(farFromContentBtn, nullptr);
++        menu->addChild(farFromContentBtn);
+ 
+         menu->updateLayout();
+         
+@@ -35,6 +38,7 @@ class $modify(ScrollBackLayer, EditorPauseLayer) {
+     }
+ 
+     void onResetScroll(CCObject*) {
++        if (!m_editorLayer || !m_editorLayer->m_objectLayer || !m_editorLayer->m_editorUI) return;
+         m_editorLayer->m_objectLayer->setPosition(ccp(0, 0));
+         m_editorLayer->m_editorUI->updateZoom(1.f);
+     }
 diff --git a/src/features/BetterColorSelect.cpp b/src/features/BetterColorSelect.cpp
 index c8152ea..16194a4 100644
 --- a/src/features/BetterColorSelect.cpp
@@ -298,6 +334,20 @@ index 803b125..d4aa83f 100644
              Notification::create("Level saved", NotificationIcon::Success)->show();
          });
          this->defineKeybind("keybind-pause-resume-playtest", [this]() {
+diff --git a/src/features/LDMObjectCount.cpp b/src/features/LDMObjectCount.cpp
+index 199f915..dad39c4 100644
+--- a/src/features/LDMObjectCount.cpp
++++ b/src/features/LDMObjectCount.cpp
+@@ -10,7 +10,8 @@ class $modify(EditorPauseLayer) {
+         if (!EditorPauseLayer::init(lel))
+             return false;
+ 
+-        if (auto label = static_cast<CCLabelBMFont*>(this->querySelector("object-count-label"))) {
++        if (!lel || !lel->m_objects) return true;
++        if (auto label = typeinfo_cast<CCLabelBMFont*>(this->querySelector("object-count-label"))) {
+             size_t ldmCount = 0;
+             for (auto obj : CCArrayExt<GameObject*>(lel->m_objects)) {
+                 ldmCount += obj->m_isHighDetail;
 diff --git a/src/features/MoveMenu.cpp b/src/features/MoveMenu.cpp
 index 834b634..6157d2c 100644
 --- a/src/features/MoveMenu.cpp
@@ -824,6 +874,86 @@ index 96dabc9..7926857 100644
  
      $override
      void selectObject(GameObject* obj, bool filter) {
+diff --git a/src/features/about/AboutBEButton.cpp b/src/features/about/AboutBEButton.cpp
+index c12af18..83ee884 100644
+--- a/src/features/about/AboutBEButton.cpp
++++ b/src/features/about/AboutBEButton.cpp
+@@ -12,9 +12,13 @@ class $modify(AboutBEPauseLayer, EditorPauseLayer) {
+         if (!EditorPauseLayer::init(lel))
+             return false;
+ 
+-        auto menu = this->getChildByID("guidelines-menu");
++        auto menu = typeinfo_cast<CCMenu*>(getChildByID("guidelines-menu"));
++        if (!menu) menu = typeinfo_cast<CCMenu*>(getChildByID("settings-menu"));
++        if (!menu) menu = typeinfo_cast<CCMenu*>(getChildByID("top-menu"));
++        if (!menu) return true;
+ 
+         auto spr = CCSprite::createWithSpriteFrameName("be-button.png"_spr);
++        if (!spr) return true;
+         spr->setScale(.92f);
+         auto btn = CCMenuItemSpriteExtra::create(
+             spr, this, menu_selector(AboutBEPauseLayer::onAbout)
+@@ -23,56 +27,14 @@ class $modify(AboutBEPauseLayer, EditorPauseLayer) {
+         menu->addChild(btn);
+         menu->updateLayout();
+ 
+-        if (!Mod::get()->template getSavedValue<bool>("highlighted-be-button")) {
+-            auto overlay = CCLayerColor::create({ 0, 0, 0, 150 });
+-            overlay->setOpacity(0);
+-            overlay->runAction(CCFadeTo::create(.25f, 185));
+-            overlay->setZOrder(500);
+-            overlay->setID("be-highlight-overlay"_spr);
+-            this->addChild(overlay);
+-
+-            btn->setPosition(btn->getParent()->convertToWorldSpace(btn->getPosition()));
+-            {
+-                auto ref = Ref(btn);
+-                btn->removeFromParent();
+-                overlay->addChild(btn);
+-            }
+-
+-            btn->runAction(CCSequence::create(
+-                CCDelayTime::create(.1f),
+-                CCEaseElasticOut::create(CCScaleTo::create(.75f, 2.f), 2.f),
+-                CCTintTo::create(.15f, 0, 155, 255),
+-                CCTintTo::create(.15f, 255, 255, 255),
+-                CCDelayTime::create(.1f),
+-                CCTintTo::create(.15f, 0, 155, 255),
+-                CCTintTo::create(.15f, 255, 255, 255),
+-                CCEaseElasticIn::create(CCScaleTo::create(.75f, .92f), 2.f),
+-                CCCallFunc::create(this, callfunc_selector(AboutBEPauseLayer::markButtonAsHighlighted)),
+-                nullptr
+-            ));
++        if (!Mod::get()->getSavedValue<bool>("highlighted-be-button")) {
++            Mod::get()->setSavedValue("highlighted-be-button", true);
++            spr->runAction(CCSequence::create(CCScaleTo::create(.15f, 1.05f),
++                                              CCScaleTo::create(.15f, .92f), nullptr));
+         }
+-        
+         return true;
+     }
+ 
+-    void markButtonAsHighlighted() {
+-        Mod::get()->setSavedValue("highlighted-be-button", true);
+-        auto overlay = this->getChildByID("be-highlight-overlay"_spr);
+-        {
+-            auto btn = overlay->getChildByID("about"_spr);
+-            auto menu = this->getChildByID("guidelines-menu");
+-            auto ref = Ref(btn);
+-            btn->removeFromParent();
+-            menu->addChild(btn);
+-            menu->updateLayout();
+-        }
+-        overlay->runAction(CCSequence::create(
+-            CCFadeTo::create(.25f, 0),
+-            CCRemoveSelf::create(),
+-            nullptr
+-        ));
+-    }
+-
+     void onAbout(CCObject*) {
+         AboutBEPopup::create()->show();
+     }
 diff --git a/src/features/backups/Backup.cpp b/src/features/backups/Backup.cpp
 index 8778afa..1d79a85 100644
 --- a/src/features/backups/Backup.cpp
@@ -908,7 +1038,7 @@ index 09a9707..964533d 100644
  
  #include <Geode/binding/GJGameLevel.hpp>
 diff --git a/src/features/backups/BackupItem.cpp b/src/features/backups/BackupItem.cpp
-index d4eb08f..7a11581 100644
+index d4eb08f..ef48bea 100644
 --- a/src/features/backups/BackupItem.cpp
 +++ b/src/features/backups/BackupItem.cpp
 @@ -1,3 +1,6 @@
@@ -918,6 +1048,40 @@ index d4eb08f..7a11581 100644
  #include "BackupItem.hpp"
  #include "BackupListPopup.hpp"
  #include <fmt/chrono.h>
+@@ -46,6 +49,7 @@ bool BackupItem::init(BackupPtr backup) {
+     );
+     menu->addChild(restoreBtn);
+ 
++#ifndef WINTER_TINKER_PROFILE
+     auto viewSpr = CircleButtonSprite::createWithSpriteFrameName(
+         "eye-white.png"_spr, 1.f, CircleBaseColor::Green, CircleBaseSize::Small
+     );
+@@ -54,6 +58,8 @@ bool BackupItem::init(BackupPtr backup) {
+     );
+     menu->addChild(viewBtn);
+ 
++
++#endif
+     if (backup->isAutomated()) {
+         bg->setColor({ 30, 93, 156 });
+ 
+@@ -97,6 +103,7 @@ void BackupItem::onConvertAutomated(CCObject*) {
+         }
+     );
+ }
++#ifndef WINTER_TINKER_PROFILE
+ void BackupItem::onView(CCObject*) {
+     auto scene = CCScene::create();
+     scene->addChild(be::createViewOnlyEditor(m_backup->getLevel(), [level = m_backup->getOriginalLevel()]() {
+@@ -109,6 +116,8 @@ void BackupItem::onView(CCObject*) {
+     }));
+     CCDirector::get()->replaceScene(CCTransitionFade::create(.5f, scene));
+ }
++#endif
++
+ void BackupItem::onRestore(CCObject*) {
+     createQuickPopup(
+         "Restore Backup",
 diff --git a/src/features/backups/QuickSave.cpp b/src/features/backups/QuickSave.cpp
 index f41b412..7049d63 100644
 --- a/src/features/backups/QuickSave.cpp
@@ -1031,18 +1195,277 @@ index f41b412..7049d63 100644
              if (!data) continue;
              auto imported = *data;
 diff --git a/src/features/scaling/EditorUIScaling.cpp b/src/features/scaling/EditorUIScaling.cpp
-index 0d39b4d..efa1569 100644
+index 0d39b4d..5b60ed5 100644
 --- a/src/features/scaling/EditorUIScaling.cpp
 +++ b/src/features/scaling/EditorUIScaling.cpp
-@@ -236,7 +236,7 @@ class $modify(ScaledUI, EditorUI) {
+@@ -1,243 +1,36 @@
+-#include <Geode/Geode.hpp>
+-#include <Geode/cocos/sprite_nodes/CCSprite.h>
+-#include <Geode/binding/EditButtonBar.hpp>
+-#include <Geode/binding/EditorUI.hpp>
+-#include <Geode/binding/Slider.hpp>
+-#include <Geode/utils/cocos.hpp>
+ #include <Geode/modify/EditorUI.hpp>
+-#include <Geode/modify/EditButtonBar.hpp>
+-#include <Geode/modify/EditorPauseLayer.hpp>
++#include <Geode/binding/EditButtonBar.hpp>
++#include "UIScaling.hpp"
  
-         // Make the builds tabs be center-aligned
-         auto winSize = CCDirector::get()->getWinSize();
+ using namespace geode::prelude;
+ 
+-// class $modify(BetterEditButtonBar, EditButtonBar) {
+-
+-//     static void onModify(auto& self) {
+-//         (void)self.setHookPriority("EditButtonBar::loadFromItems", -100);
+-//     }
+-
+-//     struct Fields {
+-//         int m_cols = 0;
+-//         int m_rows = 0;
+-//     };
+-
+-//     $override
+-//     void loadFromItems(CCArray* items, int c, int r, bool persist) {
+-//         EditButtonBar::loadFromItems(items, c, r, persist);
+-
+-//         // do not update if no change is made to prevent lag
+-//         if (m_fields->m_cols == c && m_fields->m_rows == r && !persist) return;
+-
+-//         m_fields->m_cols = c;
+-//         m_fields->m_rows = r;
+-//         updateUI();
+-//     }
+-
+-//     void updateUI() {
+-//         EditButtonBar::loadFromItems(m_buttonArray, m_fields->m_cols, m_fields->m_rows, false);
+-//         if (auto ui = typeinfo_cast<EditorUI*>(getParent())) {
+-//             // fix visible pages when opening editor, can be assumed as 0 as loadFromItems resets the page to 0
+-//             for (auto barPages : CCArrayExt<CCNode*>(m_pagesArray)) {
+-//                 barPages->setVisible(false);
+-//             }
+-//             if (CCNode* firstPage = typeinfo_cast<CCNode*>(m_pagesArray->objectAtIndex(0))){
+-//                 firstPage->setVisible(true);
+-//             }
+-
+-//             auto winSize = CCDirector::get()->getWinSize();
+-
+-//             setPositionX(winSize.width / 2);
+-//             m_scrollLayer->setPositionX(-(winSize.width / 2));
+-
+-//             if (auto menu = this->getChildByType<CCMenu>(0)) {
+-//                 menu->setVisible(false);
+-            
+-//                 // easier to create a new menu than work with the old one
+-//                 CCMenu* navMenu = CCMenu::create();
+-
+-//                 navMenu->setPosition({-winSize.width / 2, 0});
+-//                 navMenu->setContentSize(menu->getContentSize());
+-//                 navMenu->setScale(menu->getScale());
+-
+-//                 float xOffset = (winSize.width / getScale())/2 - 108;
+-
+-//                 CCSprite* prevSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
+-//                 prevSpr->setScale(0.6f);
+-//                 CCSprite* nextSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
+-//                 nextSpr->setFlipX(true);
+-//                 nextSpr->setScale(0.6f);
+-
+-//                 CCMenuItemSpriteExtra* prevButton = CCMenuItemSpriteExtra::create(prevSpr, this, menu_selector(EditButtonBar::onLeft));
+-//                 CCMenuItemSpriteExtra* nextButton = CCMenuItemSpriteExtra::create(nextSpr, this, menu_selector(EditButtonBar::onRight));
+-
+-//                 prevButton->setPositionX(menu->getContentWidth()/2 - xOffset);
+-//                 prevButton->setPositionY((ui->m_toolbarHeight/2) / getScale());
+-                
+-//                 nextButton->setPositionX(menu->getContentWidth()/2 + xOffset);
+-//                 nextButton->setPositionY((ui->m_toolbarHeight/2) / getScale());
+-
+-//                 navMenu->addChild(prevButton);
+-//                 navMenu->addChild(nextButton);
+-
+-//                 addChild(navMenu);
+-//             }
+-
+-//             // layout the pages and set their widths and heights according to the row and column counts, scale accordingly
+-//             for (ButtonPage* page : CCArrayExt<ButtonPage*>(m_scrollLayer->m_pages)) {
+-//                 if (CCMenu* buttonMenu = page->getChildByType<CCMenu>(0)) {
+-//                     RowLayout* layout = RowLayout::create();
+-//                     layout->setAxisAlignment(AxisAlignment::Start);
+-//                     layout->setCrossAxisAlignment(AxisAlignment::End);
+-//                     layout->setAutoScale(true);
+-//                     layout->setGrowCrossAxis(true);
+-//                     layout->setCrossAxisOverflow(false);
+-//                     buttonMenu->setLayout(layout);
+-
+-//                     float width = (m_fields->m_cols * 40 + m_fields->m_cols * layout->getGap()) - layout->getGap();
+-//                     float height = (m_fields->m_rows * 40 + m_fields->m_rows * layout->getGap()) - layout->getGap();
+-
+-//                     buttonMenu->setContentSize({width, height});
+-//                     buttonMenu->setAnchorPoint({0.5, 1});
+-//                     buttonMenu->setPositionY(ui->m_toolbarHeight / getScale() - 7);
+-//                     buttonMenu->updateLayout();
+-
+-//                     float outerWidth = (winSize.width / getScale()) - 240;
+-//                     float outerHeight = (ui->m_toolbarHeight / getScale()) - 15;
+-//                     float scaleW = outerWidth / width;
+-//                     float scaleH = outerHeight / height;
+-
+-//                     buttonMenu->setScale(std::min(scaleW, scaleH));
+-//                 }
+-//             }
+-//         }
+-//     }
+-// };
+-
+ class $modify(ScaledUI, EditorUI) {
+-    static void onModify(auto& self) {
+-        (void)self.setHookPriority("EditorUI::init", -100);
+-    }
+-
+     $override
+-    bool init(LevelEditorLayer* p0) {
+-        if (!EditorUI::init(p0))
+-            return false;
+-
+-        // todo: pro compatability
+-        
++    bool init(LevelEditorLayer* layer) {
++        if (!EditorUI::init(layer)) return false;
+         float scale = Mod::get()->getSettingValue<double>("scale-factor");
+-        auto size = CCDirector::get()->getWinSize();
+-
+-        if (auto slider = this->getChildByType<Slider>(0)) {
+-            slider->ignoreAnchorPointForPosition(false);
+-            slider->setContentSize(ccp(0, 0));
+-            slider->setScale(scale);
+-            slider->setPositionY(size.height - (size.height - slider->getPositionY()) * scale);
+-        }
+-        
+-        if (auto settingsMenu = this->getChildByID("settings-menu")) {
+-            settingsMenu->setPosition(size);
+-            settingsMenu->setAnchorPoint(ccp(1, 1));
+-            settingsMenu->setScale(scale);
+-        }
+-
+-        if (auto buttonsMenu = this->getChildByID("editor-buttons-menu")) {
+-            buttonsMenu->setPositionX((buttonsMenu->getPositionX() + buttonsMenu->getContentSize().width / 2));
+-            buttonsMenu->setAnchorPoint(ccp(1, 0.5f));
+-            buttonsMenu->setScale(scale);
+-
+-            if (auto layerMenu = this->getChildByID("layer-menu")) {
+-                layerMenu->setPositionX(layerMenu->getPositionX() + layerMenu->getContentSize().width / 2);
+-                layerMenu->setPositionY(buttonsMenu->getPositionY() - (buttonsMenu->getPositionY() - layerMenu->getPositionY()) * scale);
+-                layerMenu->setAnchorPoint(ccp(1, 0.5f));
+-                layerMenu->setScale(scale);
++        if (!std::isfinite(scale) || scale < 0.6f || scale >= 1.f) return true;
++
++        // Node IDs 1.24 anchors these menus to the correct edges before this pass.
++        // Scale about those anchors without changing the existing row/column layout.
++        for (auto id : {"settings-menu", "editor-buttons-menu", "undo-menu", "playtest-menu",
++                        "playback-menu", "zoom-menu", "link-menu", "layer-menu", "lock-layer-menu",
++                        "toolbar-categories-menu", "toolbar-toggles-menu", "delete-category-menu"}) {
++            if (auto menu = getChildByID(id)) {
++                menu->setScaleX(menu->getScaleX() * scale);
++                menu->setScaleY(menu->getScaleY() * scale);
+             }
+         }
+-
+-        if (auto undoMenu = this->getChildByID("undo-menu")) {
+-            undoMenu->setPosition(ccp((undoMenu->getPositionX() - undoMenu->getContentSize().width / 2) * scale, size.height));
+-            undoMenu->setAnchorPoint(ccp(0, 1));
+-            undoMenu->setScale(scale);
+-        }
+-
+-        if (auto testMenu = this->getChildByID("playtest-menu")) {
+-            testMenu->setPosition(ccp((testMenu->getPositionX() - testMenu->getContentSize().width / 2) * scale, testMenu->getPositionY()));
+-            testMenu->setAnchorPoint(ccp(0, 0.5f));
+-            testMenu->setScale(scale);
+-
+-            if (auto playMenu = this->getChildByID("playback-menu")) {
+-                playMenu->setPosition(ccp((playMenu->getPositionX() - playMenu->getContentSize().width / 2) * scale, testMenu->getPositionY() + (playMenu->getPositionY() - testMenu->getPositionY()) * scale));
+-                playMenu->setAnchorPoint(ccp(0, 0.5f));
+-                playMenu->setScale(scale);
+-            }
+-
+-            if (auto zoomMenu = this->getChildByID("zoom-menu")) {
+-                zoomMenu->setPosition(ccp((zoomMenu->getPositionX() - zoomMenu->getContentSize().width / 2) * scale, testMenu->getPositionY() + (zoomMenu->getPositionY() - testMenu->getPositionY()) * scale));
+-                zoomMenu->setAnchorPoint(ccp(0, 0.5f));
+-                zoomMenu->setScale(scale);
+-            }
+-
+-            if (auto linkMenu = this->getChildByID("link-menu")) {
+-                linkMenu->setPosition(ccp((linkMenu->getPositionX() - linkMenu->getContentSize().width / 2) * scale, testMenu->getPositionY() + (linkMenu->getPositionY() - testMenu->getPositionY()) * scale));
+-                linkMenu->setAnchorPoint(ccp(0, 0.5f));
+-                linkMenu->setScale(scale);
+-            }
+-        }
+-
+-        // i am very sorry for using object indexes but no id
+-        // doggo for the love of god at least use getChildByType
+-
+-        if (auto objBG = this->getChildByType<CCSprite>(0)) {
+-            objBG->setScaleY(scale);
+-        }
+-
+-        if (auto objTabs = this->getChildByID("build-tabs-menu")) {
+-            objTabs->setPositionY(objTabs->getPositionY() * scale - 1);
+-            if (Mod::get()->getSettingValue<bool>("scale-build-tabs")) {
+-                objTabs->setScale(scale);
+-            }
+-            m_toolbarHeight = objTabs->getPositionY();
+-        }
+-
+-        if (auto leftTabs = this->getChildByID("toolbar-categories-menu")) {
+-            leftTabs->setAnchorPoint(ccp(0, 0));
+-            leftTabs->setPosition(ccp(leftTabs->getPositionX() - leftTabs->getContentSize().width / 2, 0));
+-            leftTabs->setScale(scale);
+-        }
+-
+-        if (auto rightTabs = this->getChildByID("toolbar-toggles-menu")) {
+-            rightTabs->setAnchorPoint(ccp(1, 0));
+-            rightTabs->setPosition(ccp(rightTabs->getPositionX() + rightTabs->getContentSize().width / 2, 0));
+-            rightTabs->setScale(scale);
+-        }
+-
+-        if (auto leftLine = this->getChildByType<CCSprite>(1)) {
+-            leftLine->setScale(scale);
+-            leftLine->setPosition(leftLine->getPosition() * scale);
+-        }
+-
+-        if (auto rightLine = this->getChildByType<CCSprite>(2)) {
+-            rightLine->setScale(scale);
+-            rightLine->setPosition(ccp(size.width - (size.width - rightLine->getPositionX()) * scale, rightLine->getPositionY() * scale));
+-        }
+-
+-        if (auto deleteTabs = this->getChildByID("delete-category-menu")) {
+-            deleteTabs->setContentSize(ccp(0, 0));
+-            deleteTabs->setPositionY(deleteTabs->getPositionY() * scale);
+-            deleteTabs->setScale(scale);
++        if (Mod::get()->getSettingValue<bool>("scale-build-tabs")) {
++            if (auto tabs = getChildByID("build-tabs-menu")) tabs->setScale(tabs->getScale() * scale);
+         }
+-
+-        // The EditButtonBar changes make this work!
+-        for (auto c : CCArrayExt<CCNode*>(this->getChildren())) {
+-            if (auto bar = typeinfo_cast<EditButtonBar*>(c)) {
+-                bar->setScale(scale);
+-            }
++        for (auto child : CCArrayExt<CCNode*>(getChildren())) {
++            if (auto bar = typeinfo_cast<EditButtonBar*>(child)) bar->setScale(bar->getScale() * scale);
+         }
+-
+-        // Make the builds tabs be center-aligned
+-        auto winSize = CCDirector::get()->getWinSize();
 -        this->getChildByID("build-tabs-menu")->setPositionX(winSize.width / 2);
-+        if (auto tabs = getChildByID("build-tabs-menu")) tabs->setPositionX(winSize.width / 2);
- 
+-
          return true;
      }
+-};
+\ No newline at end of file
++
++    static void onModify(auto& self) {
++        (void)self.setHookPriorityPost("EditorUI::init", Priority::LatePost);
++    }
++};
 diff --git a/src/features/supporters/ActivateLicensePopup.cpp b/src/features/supporters/ActivateLicensePopup.cpp
 index 5500d58..0f98c35 100644
 --- a/src/features/supporters/ActivateLicensePopup.cpp

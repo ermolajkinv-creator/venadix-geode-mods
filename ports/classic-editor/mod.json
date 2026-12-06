@@ -1,0 +1,15 @@
+{
+  "geode": "6.0.0",
+  "gd": { "win": "2.2091", "android": "2.2091" },
+  "id": "venadix.classic-editor",
+  "name": "Winter Classic Editor",
+  "version": "v1.0.0",
+  "developer": "WinterSnowGMD",
+  "description": "Classic editor controls, visible side panels and the legacy movement toolbar.",
+  "dependencies": { "geode.node-ids": ">=1.24.0-beta.1" },
+  "settings": {
+    "classic-modes": { "type": "bool", "name": "Classic mode buttons", "default": true, "description": "Stack Build, Edit and Delete. View stays beside them. Reopen the editor to apply." },
+    "classic-move": { "type": "bool", "name": "Classic movement buttons", "default": true, "description": "Use the game's legacy Edit toolbar. Reopen the editor to apply." },
+    "fit-menus": { "type": "bool", "name": "Keep editor buttons on screen", "default": true, "description": "Fit visible editor panels inside the usable screen area." }
+  }
+}

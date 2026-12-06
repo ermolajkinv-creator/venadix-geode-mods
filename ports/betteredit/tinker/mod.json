@@ -1,0 +1,54 @@
+{
+  "geode": "6.0.0",
+  "gd": {
+    "android": "2.2091"
+  },
+  "id": "venadix.betteredit-tinker",
+  "name": "Winter BetterEdit for Tinker",
+  "version": "v1.0.0",
+  "description": "Classic editor panels and manual BetterEdit level backups alongside Tinker.",
+  "dependencies": {
+    "geode.node-ids": ">=1.24.0-beta.1",
+    "alphalaneous.tinker": ">=1.2.0-beta.1",
+    "hjfod.gmd-api": ">=1.5.1",
+    "cvolton.level-id-api": ">=2.1.0"
+  },
+  "settings": {
+    "classic-modes": {
+      "type": "bool",
+      "name": "Classic mode buttons",
+      "default": true,
+      "description": "Stack Build, Edit and Delete. View stays beside them. Reopen the editor to apply."
+    },
+    "classic-move": {
+      "type": "bool",
+      "name": "Classic movement buttons",
+      "default": true,
+      "description": "Use the game's legacy Edit toolbar. Reopen the editor to apply."
+    },
+    "fit-menus": {
+      "type": "bool",
+      "name": "Keep editor buttons on screen",
+      "default": true,
+      "description": "Fit visible editor panels inside the usable screen area."
+    }
+  },
+  "developers": [
+    "HJfod (BetterEdit)",
+    "WinterSnowGMD (port)"
+  ],
+  "incompatibilities": {
+    "venadix.classic-editor": ">=1.0.0",
+    "hjfod.betteredit": ">=6.0.0"
+  },
+  "resources": {
+    "spritesheets": {
+      "BackupSheet": [
+        "resources/*.png"
+      ]
+    },
+    "files": [
+      "LICENSE"
+    ]
+  }
+}
