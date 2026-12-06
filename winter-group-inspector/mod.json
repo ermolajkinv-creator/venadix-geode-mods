@@ -1,0 +1,12 @@
+{
+  "geode": "6.0.0",
+  "gd": {
+    "win": "2.2091",
+    "android": "2.2091"
+  },
+  "id": "venadix.group-inspector",
+  "name": "Winter Group Inspector",
+  "version": "v1.0.0",
+  "developer": "WinterSnowGMD",
+  "description": "Rank groups by membership and select their objects."
+}

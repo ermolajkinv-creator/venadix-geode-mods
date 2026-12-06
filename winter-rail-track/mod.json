@@ -1,0 +1,12 @@
+{
+  "geode": "6.0.0",
+  "gd": {
+    "win": "2.2091",
+    "android": "2.2091"
+  },
+  "id": "venadix.rail-track",
+  "name": "Winter Rail Track",
+  "version": "v1.0.0",
+  "developer": "WinterSnowGMD",
+  "description": "Lay parallel rails, sleepers and tie plates."
+}

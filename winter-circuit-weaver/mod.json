@@ -1,0 +1,12 @@
+{
+  "geode": "6.0.0",
+  "gd": {
+    "win": "2.2091",
+    "android": "2.2091"
+  },
+  "id": "venadix.circuit-weaver",
+  "name": "Winter Circuit Weaver",
+  "version": "v1.0.0",
+  "developer": "WinterSnowGMD",
+  "description": "Route stepped parallel traces with solder pads."
+}

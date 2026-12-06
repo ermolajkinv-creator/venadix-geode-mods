@@ -1,0 +1,12 @@
+{
+  "geode": "6.0.0",
+  "gd": {
+    "win": "2.2091",
+    "android": "2.2091"
+  },
+  "id": "venadix.aurora-loom",
+  "name": "Winter Aurora Loom",
+  "version": "v1.0.0",
+  "developer": "WinterSnowGMD",
+  "description": "Weave light curtains between flowing aurora ribbons."
+}

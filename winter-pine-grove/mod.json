@@ -1,0 +1,12 @@
+{
+  "geode": "6.0.0",
+  "gd": {
+    "win": "2.2091",
+    "android": "2.2091"
+  },
+  "id": "venadix.pine-grove",
+  "name": "Winter Pine Grove",
+  "version": "v1.0.0",
+  "developer": "WinterSnowGMD",
+  "description": "Draw a layered stand of pines along a ridge."
+}

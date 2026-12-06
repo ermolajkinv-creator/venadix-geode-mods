@@ -1,7 +1,7 @@
 name: Release WinterMod catalogue
 on:
   push:
-    tags: ['v3.19.0']
+    tags: ['v3.20.0']
 permissions:
   contents: write
 jobs:
@@ -10,6 +10,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
+          g++ -std=c++23 -O2 winter-workshop/tests/workshop.cpp -o "$RUNNER_TEMP/workshop"
+          "$RUNNER_TEMP/workshop"
           g++ -std=c++23 -O2 winter-worlds/tests/world.cpp -o "$RUNNER_TEMP/world"
           "$RUNNER_TEMP/world"
           g++ -std=c++23 -pthread winter-gmd-export/tests/export.cpp -o "$RUNNER_TEMP/gmd-export"
@@ -52,6 +54,6 @@ jobs:
           cp auto-decorator/previews/style-40.png "$out/tabby.png"
           for file in venadix-installer/packages/*.bundle; do cp "$file" "$out/$(basename "$file" .bundle).geode"; done
           cat > "$RUNNER_TEMP/notes" <<'NOTES'
-          Six editor generators share deterministic worlds with 32-block chunks. Open the editor pause menu and select Worlds. Winter Auto Decorator adds 100 new presets under Levels.
+          The catalogue contains 46 mods. Install any of the 17 new drawing and inspection tools through My Mods, restart the game and open Workshop in the editor pause menu.
           NOTES
-          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.19.0 · Procedural Worlds' --notes-file "$RUNNER_TEMP/notes"
+          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.20.0 · Workshop' --notes-file "$RUNNER_TEMP/notes"

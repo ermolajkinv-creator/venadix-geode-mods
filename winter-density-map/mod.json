@@ -1,0 +1,12 @@
+{
+  "geode": "6.0.0",
+  "gd": {
+    "win": "2.2091",
+    "android": "2.2091"
+  },
+  "id": "venadix.density-map",
+  "name": "Winter Density Map",
+  "version": "v1.0.0",
+  "developer": "WinterSnowGMD",
+  "description": "Locate the most crowded region at three grid sizes."
+}

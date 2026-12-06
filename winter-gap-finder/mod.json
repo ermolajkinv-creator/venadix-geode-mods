@@ -1,0 +1,12 @@
+{
+  "geode": "6.0.0",
+  "gd": {
+    "win": "2.2091",
+    "android": "2.2091"
+  },
+  "id": "venadix.gap-finder",
+  "name": "Winter Gap Finder",
+  "version": "v1.0.0",
+  "developer": "WinterSnowGMD",
+  "description": "Measure the widest horizontal gap between object centres."
+}

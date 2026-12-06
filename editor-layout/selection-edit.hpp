@@ -1,5 +1,5 @@
 #pragma once
-#include <Geode/Geode.hpp>
+#include "insert-paste.hpp"
 #include <Geode/modify/LevelEditorLayer.hpp>
 #include <locale>
 #include <sstream>
@@ -103,25 +103,6 @@ class $modify(SelectionGroupHistory, LevelEditorLayer) {
     void undoLastAction() { step(true); }
     void redoLastAction() { step(false); }
 };
-inline std::optional<CCPoint> fileOffset(GameObject* anchor, LevelEditorLayer* ed) {
-    std::string text = anchor->getSaveString(ed);
-    if (text.empty())
-        return {};
-    if (text.back() == ';')
-        text.pop_back();
-    auto fields = geode::utils::string::split(text, ",");
-    CCPoint saved{};
-    for (size_t i = 0; i + 1 < fields.size(); i += 2) {
-        if (fields[i] != "2" && fields[i] != "3")
-            continue;
-        auto v = numFromString<float>(fields[i + 1]);
-        if (!v || !std::isfinite(v.unwrap()))
-            return {};
-        (fields[i] == "2" ? saved.x : saved.y) = v.unwrap();
-    }
-    return saved - anchor->getPosition();
-}
-
 // All generators preflight their complete selection before adding objects to the editor.
 struct EditBatch {
     LevelEditorLayer* ed;
@@ -187,41 +168,22 @@ struct EditBatch {
         return point + fileShift;
     }
     std::string commit(std::string const& records, size_t count) {
-        if (!count)
-            return "Nothing to place.";
-        auto added = ed->createObjectsFromString(records, true, false);
-        auto rollback = [&] {
-            if (added)
-                for (auto o : CCArrayExt<GameObject*>(added))
-                    ed->removeObject(o, true);
-        };
-        if (!added || added->count() != count) {
-            rollback();
-            return "Could not insert every object.";
-        }
-        auto undo = UndoObject::createWithArray(added, UndoCommand::Paste);
-        if (!undo) {
-            rollback();
-            return "Could not create an Undo entry.";
-        }
-        for (auto const& item : changes->assignments) {
-            for (auto o : CCArrayExt<GameObject*>(item.targets.data())) {
-                ed->addObjectToGroup(o, item.group);
-                if (!inGroup(o, item.group)) {
-                    for (auto const& assigned : changes->assignments)
-                        assigned.change(ed, false, live);
-                    rollback();
-                    return "Could not group all objects.";
+        return insertPaste(ed, records, count, [&](UndoObject* undo) -> std::string {
+            for (auto const& item : changes->assignments) {
+                for (auto o : CCArrayExt<GameObject*>(item.targets.data())) {
+                    ed->addObjectToGroup(o, item.group);
+                    if (!inGroup(o, item.group)) {
+                        for (auto const& assigned : changes->assignments)
+                            assigned.change(ed, false, live);
+                        return "Could not group all objects.";
+                    }
                 }
             }
-        }
-        if (changes->updateProperties) changes->updateProperties(ed, true);
-        if (!changes->assignments.empty() || changes->updateProperties)
-            EditJournal::get(ed, true)->attach(undo, changes);
-        ed->addToUndoList(undo, false);
-        ed->m_editorUI->updateButtons();
-        ed->m_editorUI->updateObjectInfoLabel();
-        return {};
+            if (changes->updateProperties) changes->updateProperties(ed, true);
+            if (!changes->assignments.empty() || changes->updateProperties)
+                EditJournal::get(ed, true)->attach(undo, changes);
+            return {};
+        });
     }
 };
 
