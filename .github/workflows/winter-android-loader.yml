@@ -1,0 +1,66 @@
+name: Winter Loader Android
+on:
+  push:
+    branches: ['build/winter-loader-android-*']
+    paths: ['android-loader/**', '.github/workflows/winter-android-loader.yml', 'venadix-installer/packages/venadix.winter-loader.bundle']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: geode-sdk/android-launcher
+          ref: 9178cc219226289515ad484484d53833812916c9
+          path: launcher
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Apply Winter profile support
+        run: python3 android-loader/prepare.py launcher
+      - name: Build and verify profile transfers
+        working-directory: launcher
+        run: ./gradlew --console=plain -PdisableAbiSplits :app:assembleStandardRelease :app:testStandardReleaseUnitTest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: winter-loader-android
+          path: launcher/app/build/outputs/apk/standard/release/*-unsigned.apk
+          if-no-files-found: error
+  device:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: winter-loader-android
+          path: apk
+      - name: Sign ephemeral device-test copy
+        run: |
+          keytool -genkeypair -storepass android -keypass android -alias test -dname CN=DeviceTest -keystore "$RUNNER_TEMP/test.p12" -keyalg RSA -validity 2
+          signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          "$signer" sign --ks "$RUNNER_TEMP/test.p12" --ks-pass pass:android --out "$RUNNER_TEMP/winter-test.apk" apk/*.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: python3 android-loader/test/device.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: winter-loader-device
+          path: device-check/
