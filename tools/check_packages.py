@@ -50,7 +50,8 @@ def check():
         catalog_source)
     catalog = {key: ("v" + version.replace(",", "."), loader.replace(",", "."), digest, arm32 == "true")
                for key, version, loader, digest, arm32 in entries}
-    source = {mod["id"]: mod for mod in map(manifest, root.glob("*/mod.json"))}
+    manifests = [*root.glob("*/mod.json"), *root.glob("extensions/*/mod.json")]
+    source = {mod["id"]: mod for mod in map(manifest, manifests)}
     expected_ids = set(source) - {installer_meta["id"]}
     for mod in source.values():
         if mod["geode"] != "6.0.0" or set(mod["gd"].values()) != {"2.2091"}:

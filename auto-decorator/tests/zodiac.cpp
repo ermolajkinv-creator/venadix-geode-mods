@@ -130,7 +130,7 @@ int main() {
         });
         assert(count>=25);
     }
-    for(int variant=0;variant<winter::world::routePaletteCount;++variant) {
+    for(int variant=0;variant<winter::world::externalMaterial;++variant) {
         auto const& sheet=styles::art::reference::sheetFor(variant);
         unsigned colors=0;
         for(auto const& tile:sheet) {

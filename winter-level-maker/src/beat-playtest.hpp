@@ -45,7 +45,7 @@ inline std::string insertTake(LevelEditorLayer* ed, Take const& take, world::Opt
         if (!options.bare) {
             auto tile = int(std::floor((beat.press.x + shift->x) / 30.f));
             auto palette = world::palette(options, std::max(tile,0));
-            auto theme = styles::themeForPalette(palette,light);
+            auto theme = wmod::bind(styles::themeForPalette(palette,light));
             color = fmt::format(",21,1011,22,1011,41,1,42,1,43,{},44,{}", theme.accent, theme.accent);
         }
         for(auto span:section.platforms) {
@@ -63,7 +63,7 @@ inline std::string insertTake(LevelEditorLayer* ed, Take const& take, world::Opt
                 ++count;
                 if(!options.bare) {
                     auto palette=world::palette(options,std::max(0,int(std::floor(left/30))));
-                    auto theme=styles::themeForPalette(palette,light);
+                    auto theme=wmod::bind(styles::themeForPalette(palette,light));
                     count+=world::appendTileArt(records,theme,left,top-depth,width,depth,batch.layer,triangle,true);
                 }
             }

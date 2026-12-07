@@ -29,8 +29,8 @@ namespace {
     };
 
     const std::array packages{
-        Package{"editortools.auto-decorator", "Winter Auto Decorator", "175 styles with medieval architecture, a layered GRIEF ravine and new level-inspired materials.",
-                {1,44,0}, {6,0,0}, "359fcb4a85e61519419e91d1f613b52d43610f7db53f32617ee13d3ca0cdf9ce", true, {151, 240, 104}},
+        Package{"editortools.auto-decorator", "Winter Auto Decorator", "Decorate platforms and slopes with built-in styles or materials from Winter Loader.",
+                {1,45,0}, {6,0,0}, "07cad329830b7971720a6b2d86189e0858331748d65abf8e4f7d418a1bafc608", true, {151, 240, 104}},
         Package{"venadix.collab-rooms", "Winter Collab Rooms", "Share objects, backgrounds and colours with eight editors",
                 {1,8,0}, {6,0,0}, "a351b7961b70b017faf276d9452a7e118bba990051d049f9eab86c52eeb1a91b",
                 true, {96, 207, 244}},
@@ -78,8 +78,8 @@ namespace {
                 {1,0,1}, {6,0,0}, "09ff707e05902dd23e0ac1ba96ee7c825540348d20aa610e40ab2b764a03b09c", true, {112,220,203}},
         Package{"venadix.mod-transfer", "Winter Mod Transfer", "Export installed mods to ZIP and restore on another device.",
                 {1,0,2}, {6,0,0}, "0bfde277e5016ace3e9e52a98d9dc0592a9d6d8156b0b3c9bbf47b9f9d732881", true, {115,222,219}},
-        Package{"venadix.level-maker", "Winter Level Maker", "Build rhythm routes from playtest jumps with decorated landings, medieval architecture and level-inspired materials.",
-                {1,8,0}, {6,0,0}, "a91823a6af7af98ac6af9da3c19c7589c0da6c9cd35c3da83fa1bf128d79a978", true, {124,198,217}},
+        Package{"venadix.level-maker", "Winter Level Maker", "Build rhythm routes from playtest jumps and apply your chosen WMOD material.",
+                {1,9,0}, {6,0,0}, "adf81b455b5a8c853675de7b532301ae229334c958fdb73554079a42776c5404", true, {124,198,217}},
         Package{"venadix.cave-painter", "Winter Cave Painter", "Paint stratified cave walls and crystal pockets below a seeded route.",
                 {1,0,0}, {6,0,0}, "2a2404e0f47b842c8a0ee6e07014a48228a0204cba49bc94e51b3706d1366dda", true, {124,198,217}},
         Package{"venadix.skyline", "Winter Skyline", "Build two continuous layers of distant mountains and a scattered night sky.",
@@ -123,7 +123,9 @@ namespace {
         Package{"venadix.overlap-finder", "Winter Overlap Finder", "Find stacked objects sharing type, pose, scale and editor layers.",
                 {1,0,0}, {6,0,0}, "55f0304cd3c1ef1eff6e9a26641e8e9e04fc9ba2c05dc41650c18f21ea34d032", true, {124,198,217}},
         Package{"venadix.rotation-meter", "Winter Rotation Meter", "Find rotations outside the chosen angular increments.",
-                {1,0,0}, {6,0,0}, "a982da4eb74eaf08bea21011b4eec3b0c85b3c1acbb2b8c9c9bdb168e3de263a", true, {124,198,217}}
+                {1,0,0}, {6,0,0}, "a982da4eb74eaf08bea21011b4eec3b0c85b3c1acbb2b8c9c9bdb168e3de263a", true, {124,198,217}},
+        Package{"venadix.winter-loader", "Winter Loader", "Find community mods in the Geode Index, import files and use 54 bundled WMOD packs.",
+                {1,0,0}, {6,0,0}, "aeb0047fc93d873c33b6999eb688e0650444c3d1d6c062cdc30fce8f9e8498b9", true, {130,210,239}}
     };
     constexpr size_t count = packages.size();
     constexpr size_t rows = count;

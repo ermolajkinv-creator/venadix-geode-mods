@@ -1,7 +1,7 @@
 name: Release WinterMod catalogue
 on:
   push:
-    tags: ['v3.28.0']
+    tags: ['v3.29.0']
 permissions:
   contents: write
 jobs:
@@ -54,8 +54,9 @@ jobs:
           cp auto-decorator/docs/{frutiger-aero.png,platform-decor.png,atlas.png,atlas-before-after.png,world-styles.png,medieval-facades.png,reference-levels.png} "$out"
           cp auto-decorator/previews/style-39.png "$out/black-blizzard.png"
           cp auto-decorator/previews/style-40.png "$out/tabby.png"
+          cp downloads/WMOD-Collection-1.0.0.zip "$out"
           for file in venadix-installer/packages/*.bundle; do cp "$file" "$out/$(basename "$file" .bundle).geode"; done
           cat > "$RUNNER_TEMP/notes" <<'NOTES'
-          Eleven architectural scenes for Medieval, reworked GRIEF, KOCMOC, LIMBO, Bloodbath and Cataclysm materials, and three new level-inspired presets. Includes 46 mods.
+          Winter Loader adds the live Geode library, local package import and 54 WMOD packs. Auto Decorator and Level Maker can apply the selected material. Includes 47 native mods.
           NOTES
-          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.28.0 · Medieval architecture and level materials' --notes-file "$RUNNER_TEMP/notes"
+          gh release create "$GITHUB_REF_NAME" "$out"/* --verify-tag --title 'WinterMod 3.29.0 · Winter Loader and Geode Library' --notes-file "$RUNNER_TEMP/notes"

@@ -3530,7 +3530,7 @@ namespace {
         DecorationRun(LevelEditorLayer* layer, CCArray* selected, std::optional<styles::prompt::Recipe> recipe)
           : editor(layer), selection(CCArray::create()), levelObjects(CCArray::create()),
             gradient(recipe.value_or(styles::prompt::Recipe{})),
-            theme(styles::resolve(recipe ? "Polar Gradient" : Mod::get()->getSettingValue<std::string>("style"))) {
+            theme(wmod::bind(styles::resolve(recipe ? "Polar Gradient" : Mod::get()->getSettingValue<std::string>("style")))) {
             if(theme.medieval()) theme=styles::medievalTheme(theme.medievalIndex(),medievalLight);
             if(theme.style==Style::PolarGradient) {
                 theme.face=gradient.bands.front(); theme.frame=gradient.edge; theme.glow=gradient.bands.back();

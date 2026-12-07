@@ -6,9 +6,9 @@
   },
   "id": "editortools.auto-decorator",
   "name": "Winter Auto Decorator",
-  "version": "v1.44.0",
+  "version": "v1.45.0",
   "developer": "WinterSnowGMD",
-  "description": "175 styles with medieval architecture, a layered GRIEF ravine and new level-inspired materials.",
+  "description": "Decorate platforms with 175 built-in styles or the active material from Winter Loader.",
   "settings": {
     "frame-budget": {
       "name": "Work per frame (ms)",
@@ -197,7 +197,8 @@
         "Golden Brown",
         "Mechanical Showdown",
         "Tabby Spectrum",
-        "Black Blizzard 2"
+        "Black Blizzard 2",
+        "WMOD Material"
       ],
       "description": "Select the preset applied by the Decor button."
     },

@@ -64,7 +64,7 @@ class WorldEditor final : public Popup {
     ButtonSprite *lightControl=nullptr,*layoutControl=nullptr,*artControl=nullptr;
     bool hasSky() const { return medievalPalette(options.palette) && !options.bare; }
     styles::Theme themeFor(unsigned palette) const {
-        return styles::themeForPalette(palette,routeLight);
+        return wmod::bind(styles::themeForPalette(palette,routeLight));
     }
     TextInput *seedBox=nullptr,*chunkBox=nullptr;
     ButtonSprite *length=nullptr,*feature=nullptr,*styleButton=nullptr;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "style-art.hpp"
+#include "../../extensions/winter-loader/src/bridge.hpp"
 #include "../../winter-worlds/engraving.hpp"
 #include "prompt.hpp"
 #include <Geode/ui/TextInput.hpp>
@@ -206,7 +207,7 @@ public:
             auto* card = CCLayerColor::create({27,32,47,255},102.f,47.f);
             card->ignoreAnchorPointForPosition(false);
             if (theme.tileMaterial()) {
-                auto active=theme.medieval()?medievalTheme(theme.medievalIndex(),lightingIndex()):theme;
+                auto active=theme.medieval()?medievalTheme(theme.medievalIndex(),lightingIndex()):wmod::bind(theme);
                 auto palette=art::colors(active);
                 auto drawing=CCDrawNode::create();
                 card->addChild(drawing);

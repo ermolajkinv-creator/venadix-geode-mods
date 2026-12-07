@@ -1,0 +1,26 @@
+{
+  "geode": "6.0.0",
+  "gd": {
+    "win": "2.2091",
+    "android": "2.2091"
+  },
+  "id": "venadix.winter-loader",
+  "name": "Winter Loader",
+  "version": "v1.0.0",
+  "developer": "WinterSnowGMD",
+  "description": "Browse the live Geode Index, import Geode mods and use portable WMOD editor tools, artwork and HUDs.",
+  "resources": {
+    "files": [
+      "packs/*.wmod",
+      "LICENSE.miniz"
+    ]
+  },
+  "settings": {
+    "catalog": {
+      "type": "button",
+      "buttons": {
+        "open": "Open Winter Loader"
+      }
+    }
+  }
+}

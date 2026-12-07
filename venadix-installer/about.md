@@ -1,5 +1,7 @@
 # WinterMod
 
+**3.29.0.** В My Mods появился Winter Loader. Открой WMOD → Geode Library для поиска модов сообщества или выбери материал, штамп и HUD из встроенной коллекции. Материалы работают с Auto Decorator 1.45.0 и Level Maker 1.9.0.
+
 **3.28.0.** В Medieval появились крепостные ворота, фахверковые дома, водяная мельница и другие постройки. Вкладка Levels получила обновлённый GRIEF и новые материалы по Mechanical Showdown, Tabby и Black Blizzard 2. Чтобы перенести выбранный стиль в генератор, нажми **Level Maker → Use Decor** и выбери **With decor**.
 
 **3.27.0.** В Auto Decorator и Level Maker обновлены 60 вариантов из серий Amethyst, Acu, Thinking Space II, GRIEF, Bloodlust и Firework. На соседних блоках складываются цельные рисунки с гранями, вырезами, цепями и подсветкой. Сравнить их можно в галерее **Decor → Levels**.

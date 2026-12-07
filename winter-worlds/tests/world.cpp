@@ -25,7 +25,7 @@ int main() {
         assert(!drawing.empty() && insignias.insert(drawing).second);
         assert(t.frameOrder+47<10000);
     }
-    assert(names.size()==100 && styles::levelStyles.size()==105);
+    assert(names.size()==100 && styles::levelStyles.size()==106);
     for(auto seed:{0u,42u,99991u,UINT32_MAX}) for(unsigned i=0;i<titles.size();++i) {
         auto tool=static_cast<Tool>(i);
         Options all{seed,3,8,2,-1};
@@ -101,7 +101,7 @@ int main() {
                 one.first=c;auto chunk=generate(Tool::Route,one);joined.insert(joined.end(),chunk.begin(),chunk.end());
             }
             assert(joined==base);
-            for(int palette:{0,99,100,110,111,112,113}) {
+            for(int palette:{0,99,100,110,111,112,113,114}) {
                 o.palette=palette;o.bare=false;
                 auto decorated=generate(Tool::Route,o);
                 assert(decorated.size()>base.size());

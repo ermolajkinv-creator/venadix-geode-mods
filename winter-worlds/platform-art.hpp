@@ -1,6 +1,7 @@
 #pragma once
 #include "../auto-decorator/src/style-art.hpp"
 #include <Geode/Geode.hpp>
+#include "../extensions/winter-loader/src/bridge.hpp"
 
 namespace winter::world {
 inline cocos2d::CCSize artSpriteSize(int id) {

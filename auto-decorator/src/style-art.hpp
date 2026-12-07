@@ -9,6 +9,14 @@ using Colors = std::array<unsigned,ToneCount>;
 inline Colors colors(Theme const& t) {
     using winter::medieval::blend;
     auto body=t.faceRGB, pigment=t.secondaryRGB, light=t.accentRGB;
+    if(t.grid.valid()){
+        Colors palette{};
+        for(unsigned i=0;i<t.grid.colorCount;++i)palette[WashFirst+i]=t.grid.colors[i];
+        palette[Body]=t.grid.colors[0];palette[Plane]=blend(palette[Body],0,18);
+        palette[Edge]=blend(palette[Body],t.grid.colors[t.grid.colorCount-1],40);
+        palette[Light]=t.grid.colors[t.grid.colorCount-1];
+        return palette;
+    }
     if(t.world() || t.showcase()) {
         // Canonical colours taken from the look of each reference scene. The
         // nine companion editions keep their own tints in the same tonal roles.
@@ -59,6 +67,14 @@ inline Rim rim(Theme const& t,bool upper) {
 template<class Emit>
 void tile(Theme const& t,int64_t col,int64_t row,Emit paint) {
     paint(Polygon{{0,0},{1,0},{1,1},{0,1}},Body,0);
+    if(t.grid.valid()){
+        int span=int(t.grid.span);int slot=int((col%span+span)%span);
+        t.grid.rectangles([&](float x,float y,float u,float v,unsigned c){
+            x=std::max(0.f,x*span-slot);u=std::min(1.f,u*span-slot);
+            if(x<u)paint(Polygon{{x,y},{u,y},{u,v},{x,v}},static_cast<Tone>(WashFirst+c),2);
+        });
+        return;
+    }
     bool mirror=t.world() && t.worldIndex()%10>=5;
     reference::paint(int(t.worldIndex()),mirror?-col-1:col,row,[&](Polygon p,Tone tone,int z){
         if(mirror){

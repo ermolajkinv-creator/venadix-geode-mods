@@ -6,9 +6,9 @@
   },
   "id": "venadix.installer",
   "name": "WinterMod",
-  "version": "v3.28.0",
+  "version": "v3.29.0",
   "developer": "WinterSnowGMD",
-  "description": "Gameplay, creator tools, icon colours, HUD, speed controls, replays and a catalog of 46 Winter mods.",
+  "description": "Gameplay, creator tools, icon colours, HUD, speed controls, replays and a catalog of 47 Winter mods.",
   "resources": {
     "files": [
       "packages/*.bundle",
