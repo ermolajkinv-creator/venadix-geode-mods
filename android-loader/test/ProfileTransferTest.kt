@@ -1,13 +1,9 @@
 package com.geode.launcher
 
-import org.junit.Test
-import org.junit.Assert.*
 import java.io.File
-import java.io.IOException
 import java.nio.file.Files
 
-class ProfileTransferTest {
-    @Test fun mergeAndPublish() {
+fun main() {
         val temp = Files.createTempDirectory("winter-profile").toFile()
         try {
             val old = File(temp,"current")
@@ -22,19 +18,18 @@ class ProfileTransferTest {
             put(src,"save/geode/mods/third.party/saved.json","{}")
             put(src,"game/geode/logs/debug.log","unrelated")
             val picked=ProfileTransfer.scan(DiskNode(src))
-            assertTrue(picked.hasAccount); assertFalse(picked.hasLevels);assertEquals(1,picked.mods)
+            check(picked.hasAccount); check(!picked.hasLevels);check(1 == picked.mods)
             val plan = ProfileTransfer.overlay(ProfileTransfer.scan(DiskNode(old)),picked)
             val result = ProfileTransfer.copy(plan,File(temp,"profiles"),{}, {})
-            assertEquals("new",File(result,"save/CCGameManager.dat").readText())
-            assertEquals("my levels",File(result,"save/CCLocalLevels.dat").readText())
-            assertEquals("old",File(old,"save/CCGameManager.dat").readText())
-            assertTrue(File(result,"game/geode/mods/sample.geode.disabled").isFile)
-            assertFalse(File(result,"game/geode/logs").exists())
-            assertTrue(File(result,"save/geode/mods/third.party/saved.json").isFile)
+            check("new" == File(result,"save/CCGameManager.dat").readText())
+            check("my levels" == File(result,"save/CCLocalLevels.dat").readText())
+            check("old" == File(old,"save/CCGameManager.dat").readText())
+            check(File(result,"game/geode/mods/sample.geode.disabled").isFile)
+            check(!File(result,"game/geode/logs").exists())
+            check(File(result,"save/geode/mods/third.party/saved.json").isFile)
             val failRoot=File(temp,"failed")
             val broken=File(src,"save/CCGameManager.dat");broken.delete()
-            assertTrue(runCatching { ProfileTransfer.copy(plan,failRoot,{}, {}) }.isFailure)
-            assertEquals(0,failRoot.list()!!.size)
+            check(runCatching { ProfileTransfer.copy(plan,failRoot,{}, {}) }.isFailure)
+            check(0 == failRoot.list()!!.size)
         } finally { temp.deleteRecursively() }
     }
-}

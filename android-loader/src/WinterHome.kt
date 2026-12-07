@@ -68,7 +68,7 @@ internal fun WinterHome(onPlay: () -> Unit, model: WinterProfileModel = viewMode
                     if(preview==null) {
                         Text("В системном окне выбери Geode и папку нужного профиля. Можно также выбрать отдельные файлы сохранений и модов.")
                         FilledTonalButton(onClick={
-                            folderPicker.launch(DocumentsContract.buildRootUri("com.geode.launcher.user","root"))
+                            folderPicker.launch(DocumentsContract.buildDocumentUri("com.geode.launcher.user","root"))
                         },enabled=!busy,modifier=Modifier.fillMaxWidth()) { Text("Выбрать папку Geode") }
                         OutlinedButton(onClick={ filePicker.launch(arrayOf("*/*")) },enabled=!busy,modifier=Modifier.fillMaxWidth()) { Text("Выбрать файлы") }
                         Text("Из обычной Geometry Dash: сохрани прогресс через Account → Save, затем в игре через Winter Loader войди в аккаунт и нажми Load.",style=MaterialTheme.typography.bodyMedium)

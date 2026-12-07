@@ -24,9 +24,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Apply Winter profile support
         run: python3 android-loader/prepare.py launcher
-      - name: Build and verify profile transfers
+      - name: Verify profile transfer transactions
+        run: |
+          kotlinc android-loader/src/ProfileTransfer.kt android-loader/test/ProfileTransferTest.kt -include-runtime -d "$RUNNER_TEMP/transfer-test.jar"
+          java -jar "$RUNNER_TEMP/transfer-test.jar"
+      - name: Build release APK
         working-directory: launcher
-        run: ./gradlew --console=plain -PdisableAbiSplits :app:assembleStandardRelease :app:testStandardReleaseUnitTest
+        run: ./gradlew --console=plain -PdisableAbiSplits :app:assembleStandardRelease
       - uses: actions/upload-artifact@v4
         with:
           name: winter-loader-android

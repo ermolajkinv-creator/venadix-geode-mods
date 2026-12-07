@@ -40,7 +40,10 @@ replace(package+"MainActivity.kt", '                        AltMainScreen(launch
                             launchViewModel.beginLaunchFlow()
                             AltMainScreen(launchViewModel)
                         } else {
-                            WinterHome(onPlay = { startingGame = true })
+                            WinterHome(onPlay = {
+                                launchViewModel.beginLaunchFlow(isRestart = true)
+                                startingGame = true
+                            })
                         }''')
 for path in (here / "src").glob("*"):
     shutil.copyfile(path, root / package / path.name)
@@ -49,7 +52,3 @@ assets.mkdir(exist_ok=True, parents=True)
 shutil.copyfile(here.parent / "venadix-installer/packages/venadix.winter-loader.bundle", assets / "venadix.winter-loader.geode")
 replace(package+"preferences/ApplicationIconActivity.kt", '${context.packageName.removeSuffix(".play")}.${iconData.component}', 'com.geode.launcher.${iconData.component}')
 replace(package+"preferences/SettingsActivity.kt", 'geode-launcher://main/launch', 'winter-loader://main/launch')
-tests = root / "app/src/test/java/com/geode/launcher"
-tests.mkdir(parents=True,exist_ok=True)
-shutil.copyfile(here/"test/ProfileTransferTest.kt", tests/"ProfileTransferTest.kt")
-replace("app/build.gradle.kts", '    debugImplementation ("androidx.compose.ui:ui-tooling")', '    testImplementation("junit:junit:4.13.2")\n    debugImplementation ("androidx.compose.ui:ui-tooling")')
