@@ -6,7 +6,7 @@
   },
   "id": "venadix.level-maker",
   "name": "Winter Level Maker",
-  "version": "v1.0.0",
+  "version": "v1.8.0",
   "developer": "WinterSnowGMD",
-  "description": "Generate seeded cube routes in connected chunks with biome colours and three hazard settings."
+  "description": "Build rhythm routes from playtest jumps with decorated landings, medieval architecture and level-inspired materials."
 }

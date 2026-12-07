@@ -6,9 +6,9 @@
   },
   "id": "editortools.auto-decorator",
   "name": "Winter Auto Decorator",
-  "version": "v1.40.0",
+  "version": "v1.44.0",
   "developer": "WinterSnowGMD",
-  "description": "Decorate selections with 61 styles, including 20 Atlas variations on the original General block designs.",
+  "description": "175 styles with medieval architecture, a layered GRIEF ravine and new level-inspired materials.",
   "settings": {
     "frame-budget": {
       "name": "Work per frame (ms)",
@@ -183,7 +183,21 @@
         "Cataclysm Eruption",
         "Cataclysm Core",
         "Cataclysm Obsidian",
-        "Cataclysm Crust"
+        "Cataclysm Crust",
+        "Marcher Keep",
+        "Rose Abbey",
+        "Timber Borough",
+        "Moss Aqueduct",
+        "River Mill",
+        "Ember Smithy",
+        "Saffron Market",
+        "Border Beacon",
+        "Merchants Wharf",
+        "Royal Gatehouse",
+        "Golden Brown",
+        "Mechanical Showdown",
+        "Tabby Spectrum",
+        "Black Blizzard 2"
       ],
       "description": "Select the preset applied by the Decor button."
     },
@@ -214,6 +228,24 @@
       "default": 0.65,
       "min": 0.15,
       "max": 2.0
+    },
+    "medieval-light": {
+      "name": "Medieval lighting",
+      "type": "string",
+      "default": "Original",
+      "one-of": [
+        "Original",
+        "Morning",
+        "Overcast",
+        "Sunset",
+        "Moonlight"
+      ]
+    },
+    "medieval-sky": {
+      "name": "Set medieval sky",
+      "type": "bool",
+      "default": true,
+      "description": "Place an editable BG color trigger at the start of the decorated selection."
     }
   },
   "resources": {

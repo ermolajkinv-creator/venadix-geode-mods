@@ -1507,7 +1507,7 @@ namespace {
                 // Keep the bright edge (or the bright corner of 504) on the original contour.
                 if(id==1011 || id==glowID) p=p+offsetPosition({0,0},0,(h-oldH)*.5f,turn);
                 if(id==cornerGlowID) p=p+offsetPosition({0,0},(oldW-w)*.5f,(h-oldH)*.5f,turn);
-                if(outer && (!zodiacRim || layer!=2)) tint=theme.style==Style::PolarGradient?theme.face:relief::material(theme.style).body;
+                if(outer && (!zodiacRim || layer!=2)) tint=theme.style==Style::PolarGradient?theme.face:relief::material(theme).body;
             }
             if(retireOnly) {retire();return;}
             CCSize scale{w/native.width,h/native.height};
@@ -1973,7 +1973,7 @@ namespace {
         auto origin=ramp?g.offset(g.width*.5f-radius,radius-g.height*.5f):CCPoint{0,0};
         auto pane=[&](float x,float y){return origin+g.offset((x-y)*radius*.52f,(x+y)*radius*.52f);};
         brush.sprite(panelID,{brush.square,brush.square},origin,radius*.78f,radius*.78f,g.angle+45.f,
-                     relief::material(t.style).plane,3);
+                     relief::material(t).plane,3);
         for(float a:{-.5f,-.17f,.17f,.5f}){
             brush.line(pane(a,-.5f),pane(a,.5f),unit*.013f,t.face,4);
             brush.line(pane(-.5f,a),pane(.5f,a),unit*.013f,t.face,4);
@@ -2576,7 +2576,7 @@ namespace {
     void landscape(DetailBrush brush,Slope g,bool ramp,bool spike,classic::Edges const& perimeter,CCSize triangle,LightSprites const& light,bool strongGlow, GradientPaint const& gradient, styles::Panels<GameObject*>::Bounds const* panel) {
         if (std::min(g.width,g.height)<.05f) return;
         auto const& t=brush.theme;
-        brush.baseOrder=t.frameOrder;
+        brush.baseOrder=t.landscapeOrder();
         // Work in world axes so snow settles on the upper side of a flipped roof.
         relief::Polygon outline;
         auto corner=[&](float x,float y) {
@@ -2674,12 +2674,44 @@ namespace {
             top|=sky && !spans.empty();
             base|=dx>.8f && !spans.empty();
             for(auto span:spans) {
+                if(t.tileMaterial()) {
+                    auto bevel=[&](float width,unsigned rgb,int layer) {
+                        auto ink=winter::medieval::hsv(rgb);
+                        auto at=[&](float d){return relief::Point{a.x+dx*d-dy*width*.5f,a.y+dy*d+dx*width*.5f};};
+                        whole.segment(at(span.from),at(span.to),width,ink.data(),layer);
+                    };
+                    auto palette=styles::art::colors(t);
+                    auto edge=styles::art::rim(t,sky);
+                    bevel(unit*edge.bevel,palette[edge.bevelInk],6);
+                    bevel(unit*edge.line,palette[edge.lineInk],7);
+                    continue;
+                }
                 float thick=(sky?.037f:.018f)*unit;
                 auto point=[&](float distance) {
                     return relief::Point{a.x+dx*distance-dy*thick*.5f,a.y+dy*distance+dx*thick*.5f};
                 };
                 whole.segment(point(span.from),point(span.to),thick,sky?t.glow:t.frame,7);
             }
+        }
+        if (t.tileMaterial()) {
+            auto palette=styles::art::colors(t);
+            std::array<std::array<char,32>,styles::art::ToneCount> ink{};
+            for(size_t i=0;i<ink.size();++i) ink[i]=winter::medieval::hsv(palette[i]);
+            int nx=std::clamp(int(std::round(whole.width/unit)),1,32);
+            int ny=std::clamp(int(std::round(whole.height/unit)),1,32);
+            float w=whole.width/nx,h=whole.height/ny;
+            for(int j=0;j<ny;++j) for(int i=0;i<nx;++i) {
+                auto x=x0+i*w,y=y0+j*h;
+                int64_t col=int64_t(std::floor((brush.saved.x+x+.5f*w)/30.f));
+                int64_t row=int64_t(std::floor((brush.saved.y+y+.5f*h)/30.f));
+                LandscapeCanvas tile{brush,triangle,light.halo,light.strip,outline,x,y,w,h};
+                styles::art::platformTile(t,col,row,top && base && ny==1 && !ramp && !spike,[&](relief::Polygon p,styles::art::Tone tone,int layer){
+                    if(auto box=styles::art::rectangularFace(p))
+                        tile.box(box->left,box->bottom,box->right,box->top,ink[tone].data(),layer);
+                    else tile.poly(std::move(p),ink[tone].data(),layer);
+                });
+            }
+            return;
         }
         if (spike) {
             whole.box(0,0,1,1,t.face,0);
@@ -2867,7 +2899,12 @@ namespace {
         Ref<CCArray> selection;
         Ref<CCArray> levelObjects;
         GradientPaint gradient;
+        size_t const medievalLight=winter::medieval::lightIndex(Mod::get()->getSettingValue<std::string>("medieval-light"));
         Theme theme;
+        bool const paintSky=theme.medieval() && Mod::get()->getSettingValue<bool>("medieval-sky");
+        GameObject* skySource=nullptr;
+        std::vector<GameObject*> skyTriggers;
+        static constexpr int skyOrder=10650;
         bool const classic = theme.style == Style::Classic;
         bool const dark = theme.pattern == Style::Dark;
         bool const heavyGlow=theme.style==Style::PolarGradient && gradient.recipe.glow>=0 ? gradient.recipe.glow==2 : Mod::get()->getSettingValue<bool>("glow-deco");
@@ -3093,11 +3130,14 @@ namespace {
             // A bright core also upgrades lamps from the old, permanently dim pair.
             brush.dot(p,.17f*unit,theme.glow,6);
             if(theme.style==Style::PolarGradient && gradient.recipe.glow==0) return;
-            brush.sprite(haloID,lightSprites.halo,p,.68f*unit,.68f*unit,0,theme.style==Style::PolarGradient?theme.face:relief::material(theme.style).body,7);
-            brush.sprite(flareID,lightSprites.flare,p,.38f*unit,.38f*unit,0,theme.style==Style::PolarGradient?theme.secondary:relief::material(theme.style).plane,8);
+            brush.sprite(haloID,lightSprites.halo,p,.68f*unit,.68f*unit,0,theme.style==Style::PolarGradient?theme.face:relief::material(theme).body,7);
+            brush.sprite(flareID,lightSprites.flare,p,.38f*unit,.38f*unit,0,theme.style==Style::PolarGradient?theme.secondary:relief::material(theme).plane,8);
         }
 
         void indexObject(GameObject* object) {
+            if(paintSky && object->m_objectID==899 && object->m_zOrder==skyOrder &&
+               object->m_targetColor==1000)
+                skyTriggers.push_back(object);
             if (hiddenSource(object) && object->m_objectID != pulseID && object->m_objectID != 1007) return;
             if (generatedFringe(object)) { pitBackings.index(object); return; }
             if (hasLegacyLights && object->m_objectID == 1754 && object->m_zOrder == (dark ? 86 : 87)
@@ -3129,7 +3169,8 @@ namespace {
                 return;
             }
             if (theme.usesLandscape()) {
-                if (onDecorationLayer && object->m_zOrder>=frameOrder && object->m_zOrder<=frameOrder+7 &&
+                int landscapeOrder=theme.landscapeOrder();
+                if (onDecorationLayer && object->m_zOrder>=landscapeOrder && object->m_zOrder<=landscapeOrder+7 &&
                     (object->m_objectID==panelID || object->m_objectID==circleID || object->m_objectID==slopePanelID || object->m_objectID==haloID || object->m_objectID==glowID || (theme.zodiac() && object->m_objectID==1292) ||
                      (theme.style==Style::BlackBlizzard && object->m_objectID==cornerGlowID) ||
                      (theme.style==Style::Tabby && (object->m_objectID==styles::tabby::gradientID ||
@@ -3164,6 +3205,8 @@ namespace {
 
         void mapStructure(GameObject* block) {
             if (hiddenSource(block)) return;
+            if(paintSky && (isBlockSource(block) || block->m_objectType==GameObjectType::Slope || isSpike(block)) &&
+               (!skySource || block->getPositionX()<skySource->getPositionX())) skySource=block;
             if (ridges::isPit(block->m_objectID)) pitBackings.select(block,theme);
             if(triggerDeco)planLamp(block);
             bool const slope = block->m_objectType == GameObjectType::Slope;
@@ -3218,6 +3261,25 @@ namespace {
             }
         }
 
+        void appendSky() {
+            if(!skySource) return;
+            auto pos=savedPosition(skySource,editor);
+            if(!pos) return;
+            float x=std::max(0.f,pos->x-15.f);
+            auto const rgb=winter::medieval::paints[theme.medievalIndex()][medievalLight].sky;
+            bool exists=false;
+            for(auto* obj:skyTriggers) {
+                if(obj->m_editorLayer!=skySource->m_editorLayer || obj->m_editorLayer2!=skySource->m_editorLayer2) continue;
+                auto old=savedPosition(obj,editor);
+                if(!old || std::abs(old->x-x)>.05f) continue;
+                auto c=static_cast<EffectGameObject*>(obj)->m_triggerTargetColor;
+                if(!exists && ((unsigned(c.r)<<16)|(unsigned(c.g)<<8)|c.b)==rgb) exists=true;
+                else markReplacement(obj);
+            }
+            if(!exists) batches.append(fmt::format(
+                "1,899,2,{:.3f},3,{:.3f},7,{},8,{},9,{},10,0,23,1000,35,1,36,1,20,{},61,{},24,{},25,{};",
+                x,pos->y-45.f,rgb>>16,(rgb>>8)&255,rgb&255,skySource->m_editorLayer,skySource->m_editorLayer2,int(ZLayer::T3),skyOrder));
+        }
         bool decorateBlock(GameObject* block) {
             if (hiddenSource(block)) return true;
             bool const slope = block->m_objectType == GameObjectType::Slope;
@@ -3469,6 +3531,7 @@ namespace {
           : editor(layer), selection(CCArray::create()), levelObjects(CCArray::create()),
             gradient(recipe.value_or(styles::prompt::Recipe{})),
             theme(styles::resolve(recipe ? "Polar Gradient" : Mod::get()->getSettingValue<std::string>("style"))) {
+            if(theme.medieval()) theme=styles::medievalTheme(theme.medievalIndex(),medievalLight);
             if(theme.style==Style::PolarGradient) {
                 theme.face=gradient.bands.front(); theme.frame=gradient.edge; theme.glow=gradient.bands.back();
                 theme.secondary=gradient.bands[gradient.bands.size()/2]; theme.accent=gradient.accent;
@@ -3562,6 +3625,7 @@ namespace {
                             mapStructure(static_cast<GameObject*>(selection->objectAtIndex(cursor++)));
                         } else {
                             perimeter.merge();
+                            appendSky();
                             if(theme.platformScene()) panels.finish();
                             cursor = 0;
                             nextZone=zones.begin();

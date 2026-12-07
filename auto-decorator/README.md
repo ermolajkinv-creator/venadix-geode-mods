@@ -1,5 +1,16 @@
 # Winter Auto Decorator
 
+В **1.44.0** все 11 стилей Medieval получили отдельные архитектурные сцены. Для узких по высоте платформ рендерер уменьшает весь фасад. В Levels переработаны серии Grief, KOCMOC, LIMBO, Bloodbath и Cataclysm. Добавлены Mechanical Showdown, Tabby Spectrum и Black Blizzard 2. [Галерея Medieval](docs/medieval-facades.png) · [Галерея Levels](docs/reference-levels.png)
+
+В **1.43.0** обновлены шесть серий из вкладки **Levels**, по десять вариантов в каждой. В Amethyst переплетаются голубые и фиолетовые грани, у Acu светлые шевроны проходят поверх розовых и мятных панелей. Thinking Space II сочетает тёмные скальные грани с металлическими опорами. GRIEF складывает из огня и зубчатых теней рогатую маску. В Bloodlust появились цепи и кольцо с алым свечением, в Firework — утопленные панели, тонкие подвесы и зубчатые колёса. В **Level Maker → With decor** эти же материалы наносятся на сгенерированные платформы. Для сравнения использованы присланные файлы уровней и их игровые кадры. [Amethyst](https://aredl.net/list/119550490) · [Acu](https://aredl.net/list/61079355) · [Thinking Space II](https://aredl.net/list/119544028) · [GRIEF](https://aredl.net/list/149992717) · [Bloodlust](https://aredl.net/list/42584142) · [Firework](https://aredl.net/list/75206202)
+
+В **1.42.0** карточки **Levels** и **Medieval** показывают материал на ступени, склоне и шипе. У Amethyst видны грани кристаллов, у Acu — две матовые плоскости, у Golden Brown — каменные пролёты с золотым карнизом. Выдели платформу, выбери стиль под **Decor** и нажми **Decor**. [Сравнить материалы](docs/world-styles.png)
+
+Версия 1.41.0 добавляет вкладку **Medieval**. Выдели платформы, открой название стиля под **Decor**, нажимай кнопку освещения внизу, выбери карточку и нажми **Decor**. Освещение меняет небо, камень и блики. Для сравнения на том же участке сначала отмени предыдущее оформление. Галочка **Set medieval sky** управляет добавлением BG-триггера.
+
+На двух страницах находятся Marcher Keep, Rose Abbey, Timber Borough, Moss Aqueduct, River Mill, Ember Smithy, Saffron Market, Border Beacon, Merchants Wharf, Royal Gatehouse и Golden Brown. На карточках показаны цвета выбранного освещения. В Level Maker кнопка **Use Decor** переносит выбор из декоратора, а **Medieval** перебирает стили прямо в генераторе. [Пример маршрута](docs/Medieval-Walk.gmd)
+
+
 Версия 1.40.0 добавляет во вкладку **Levels** десять серий по десять стилей. Первая карточка каждой серии носит название уровня. Остальные девять меняют палитру, рельеф, положение и штрихи эмблемы. Рисунок карточки строится той же функцией, которая наносит его на блок. Всего доступен 161 стиль. [Посмотреть все 100 новых пресетов](docs/world-styles.png)
 
 Серии по мотивам Amethyst, Acu, Thinking Space II, Grief, Bloodlust и Firework дополняют четыре визуальных ориентира. Фиолетовые орбиты отсылают к KOCMOC, ключи и контакты к LIMBO, а цепи и трещины в красно-оранжевом камне к Bloodbath и Cataclysm. Все орнаменты нарисованы для этого набора. [KOCMOC](https://geometrydash.wiki.gg/wiki/KOCMOC) · [LIMBO](https://geometrydash.wiki.gg/wiki/LIMBO) · [Bloodbath](https://geometrydash.wiki.gg/wiki/Bloodbath) · [Cataclysm](https://geometrydash.wiki.gg/wiki/Cataclysm)

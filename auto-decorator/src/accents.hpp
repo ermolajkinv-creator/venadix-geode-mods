@@ -41,6 +41,12 @@ namespace accents {
     void emblem(styles::Theme const& t,bool focal,bool reverse,Stroke line,Disc disc) {
         using enum styles::Style;
         auto a=t.accent, b=t.secondary, g=t.glow, f=t.frame;
+        if (t.medieval()) {
+            winter::medieval::engrave(t.medievalIndex(),focal,reverse,
+                [&](float x,float y,float u,float v,float width,int ink){ line(x,y,u,v,width,ink?b:a); },
+                [&](float x,float y,float size,int ink){ disc(x,y,size,ink?b:a); });
+            return;
+        }
         if (t.world()) {
             winter::world::engrave(t.worldIndex(), focal, reverse,
                 [&](float x,float y,float u,float v,float width,int ink) { line(x,y,u,v,width,ink ? b : a); },

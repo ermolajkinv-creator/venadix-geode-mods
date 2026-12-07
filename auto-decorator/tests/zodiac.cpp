@@ -1,8 +1,10 @@
+#include <bit>
 #include "../src/relief.hpp"
 #include "../src/black-blizzard.hpp"
 #include "../src/tabby.hpp"
 #include "../src/panels.hpp"
 #include <cassert>
+#include "../src/style-art.hpp"
 
 int main() {
     // Adjacent chunks and independently decorated selections must agree about the
@@ -28,6 +30,7 @@ int main() {
     for (size_t i=0; i<styles::pages.size(); ++i) {
         auto page=styles::pages[i];
         if (i==static_cast<size_t>(styles::Tab::FrutigerAero)) assert(page.size()==10);
+        else if(i==static_cast<size_t>(styles::Tab::Medieval)) assert(page.size()==11 && styles::levelPageCount(page.size())==2);
         else if(i==static_cast<size_t>(styles::Tab::Atlas)) assert(page.size()==20 && styles::levelPageCount(page.size())==4);
         else if (i!=static_cast<size_t>(styles::Tab::Levels)) assert(!page.empty() && page.size()<=9);
         for (auto style:page) {
@@ -112,4 +115,57 @@ int main() {
         assert(styles::tabFor(style)==styles::Tab::Zodiac);
         assert(theme.zodiacHaloOrder()+2<theme.frameOrder);
     }
+
+    for(auto const& t:styles::themes) if(t.tileMaterial()) {
+        assert(t.usesLandscape() && t.landscapeOrder()>t.accentOrder()+3);
+        assert(t.landscapeOrder()+7<t.effectOrder());
+        int count=0;
+        styles::art::preview(t,[&](auto const& shape,auto tone) {
+            assert(shape.size()>=3 && tone<styles::art::ToneCount);
+            float area=0;
+            for(size_t i=2;i<shape.size();++i) area+=geometry::cross(shape[0],shape[i-1],shape[i]);
+            assert(std::abs(area)>.000005f);
+            for(auto p:shape) assert(p.x>=0 && p.x<=8 && p.y>=0 && p.y<=3);
+            ++count;
+        });
+        assert(count>=25);
+    }
+    for(int variant=0;variant<winter::world::routePaletteCount;++variant) {
+        auto const& sheet=styles::art::reference::sheetFor(variant);
+        unsigned colors=0;
+        for(auto const& tile:sheet) {
+            assert(!tile.empty() && tile.size()<100);
+            for(auto const& part:tile) {
+                colors|=1u<<part.tone;
+                bool clockwise=false, anticlockwise=false;
+                auto const& p=part.points;
+                for(size_t i=0;i<p.size();++i) {
+                    auto turn=geometry::cross(p[i],p[(i+1)%p.size()],p[(i+2)%p.size()]);
+                    clockwise|=turn<-.00001f; anticlockwise|=turn>.00001f;
+                }
+                assert(!(clockwise && anticlockwise));
+                assert(part.layer>0 && part.layer<6);
+            }
+        }
+        assert(std::popcount(colors)>=7);
+    }
+    assert(styles::art::rectangularFace({{1,1},{1,0},{0,0},{0,1}}));
+    assert(!styles::art::rectangularFace({{0,.5f},{.5f,1},{1,.5f},{.5f,0}}));
+    // A tall crystal crossing a block seam has the same painted interval in the
+    // top of the lower block and the bottom of the upper one.
+    auto edgeCrossings=[](int row,float y){
+        std::vector<std::pair<int,int>> points;
+        auto const& amethyst=styles::resolve("Amethyst");
+        styles::art::tile(amethyst,0,row,[&](auto const& shape,auto tone,int) {
+            if(tone==styles::art::Body) return;
+            for(auto p:shape) if(std::abs(p.y-y)<.00001f)
+                points.emplace_back(tone,int(std::round(p.x*10000)));
+        });
+        std::sort(points.begin(),points.end());
+        points.erase(std::unique(points.begin(),points.end()),points.end());
+        return points;
+    };
+    auto below=edgeCrossings(0,1);
+    assert(below.size()>=4 && below==edgeCrossings(1,0));
+    for(auto name:{"Glacier","Plum Bloom"}) assert(!styles::resolve(name).usesLandscape());
 }

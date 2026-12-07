@@ -1,6 +1,6 @@
 #pragma once
 
-#include "styles.hpp"
+#include "style-art.hpp"
 #include "../../winter-worlds/engraving.hpp"
 #include "prompt.hpp"
 #include <Geode/ui/TextInput.hpp>
@@ -85,20 +85,31 @@ public:
         static constexpr std::array tabButtons{
             TabButton{"General","general-tab",52,240}, TabButton{"Minimalistic","minimalistic-tab",133,240},
             TabButton{"Realistic","realistic-tab",214,240}, TabButton{"Zodiac","zodiac-tab",295,240},
-            TabButton{"Studio","studio-tab",48,208}, TabButton{"Frutiger Aero","frutiger-aero-tab",137,208},
-            TabButton{"Levels","levels-tab",229,208}, TabButton{"Atlas","atlas-tab",302,208}
+            TabButton{"Studio","studio-tab",36,208}, TabButton{"Frutiger Aero","frutiger-aero-tab",109,208},
+            TabButton{"Levels","levels-tab",180,208}, TabButton{"Atlas","atlas-tab",240,208},
+            TabButton{"Medieval","medieval-tab",306,208}
         };
         static_assert(tabButtons.size()==pages.size());
         CCLabelTTF* emptyLevels = nullptr;
+        CCMenuItemSpriteExtra* lightButton = nullptr;
         CCLabelBMFont* pageLabel = nullptr;
         CCMenuItemSpriteExtra *previousPage = nullptr, *nextPage = nullptr, *winterShortcut = nullptr;
         size_t levelPage = 0;
         Tab activeTab=Tab::General;
-        static constexpr bool paged(Tab tab){return tab==Tab::Levels || tab==Tab::Atlas;}
+        static constexpr bool paged(Tab tab){return tab==Tab::Levels || tab==Tab::Atlas || tab==Tab::Medieval;}
         Apply applyPrompt;
         std::string promptText;
         bool hasSelection = false;
 
+        size_t lightingIndex() const {
+            return winter::medieval::lightIndex(Mod::get()->getSettingValue<std::string>("medieval-light"));
+        }
+        void cycleLight(CCObject*) {
+            auto const& lights=winter::medieval::lighting;
+            auto next=lights[(lightingIndex()+1)%lights.size()].name;
+            Mod::get()->setSettingValue<std::string>("medieval-light",std::string(next));
+            showTab(activeTab,levelPage);
+        }
         void onPrompt(CCObject*) {
             PromptPopup::open([self = Ref<Picker>(this)](auto text, auto recipe) {
                 auto apply = std::move(self->applyPrompt);
@@ -120,6 +131,9 @@ public:
             levelPage = count ? std::min(page,count-1) : 0;
             emptyLevels->setVisible(levels && count==0);
             winterShortcut->setVisible(!levels);
+            lightButton->setVisible(tab==Tab::Medieval);
+            if(tab==Tab::Medieval)
+                static_cast<ButtonSprite*>(lightButton->getNormalImage())->setString(winter::medieval::lighting[lightingIndex()].name.data());
             for (auto id : {"glow-deco","trigger-deco"})
                 m_buttonMenu->getChildByID(id)->setVisible(!levels || count>0);
             previousPage->setVisible(levels && levelPage>0);
@@ -191,22 +205,22 @@ public:
             auto const& theme = themes[id];
             auto* card = CCLayerColor::create({27,32,47,255},102.f,47.f);
             card->ignoreAnchorPointForPosition(false);
-            if (theme.world()) {
-                auto drawing = CCDrawNode::create();
+            if (theme.tileMaterial()) {
+                auto active=theme.medieval()?medievalTheme(theme.medievalIndex(),lightingIndex()):theme;
+                auto palette=art::colors(active);
+                auto drawing=CCDrawNode::create();
                 card->addChild(drawing);
-                auto color = [](unsigned rgb) {
-                    return ccColor4F{float((rgb>>16)&255)/255,float((rgb>>8)&255)/255,float(rgb&255)/255,1};
-                };
-                drawing->drawRect({2,16},{100,44},color(theme.faceRGB),0,color(theme.faceRGB));
-                for (int i=0;i<3;++i) {
-                    float cx=20.f+i*31.f;
-                    winter::world::engrave(theme.worldIndex(), i==1, i==2,
-                        [&](float x,float y,float u,float v,float width,int ink) {
-                            drawing->drawSegment({cx+x*40,30+y*40},{cx+u*40,30+v*40},width*22,color(ink?theme.secondaryRGB:theme.accentRGB));
-                        }, [&](float x,float y,float size,int ink) {
-                            drawing->drawDot({cx+x*40,30+y*40},size*20,color(ink?theme.secondaryRGB:theme.accentRGB));
-                        });
+                auto color=[](unsigned c){return ccColor4F{float(c>>16)/255.f,float((c>>8)&255)/255.f,float(c&255)/255.f,1};};
+                if(active.medieval()) {
+                    auto sky=color(winter::medieval::paints[active.medievalIndex()][lightingIndex()].sky);
+                    drawing->drawRect({2,15},{100,46},sky,0,sky);
                 }
+                art::preview(active,[&](geometry::Polygon const& polygon,art::Tone tone){
+                    std::vector<CCPoint> points;
+                    for(auto p:polygon) points.push_back({6.f+11.f*p.x,16.f+9.5f*p.y});
+                    auto ink=color(palette[tone]);
+                    drawing->drawPolygon(points.data(),points.size(),ink,0,ink);
+                });
             } else {
             auto file = Mod::get()->expandSpriteName(fmt::format("style-{}.png",id));
             if (auto* preview = CCSprite::create(file.c_str())) {
@@ -260,11 +274,11 @@ public:
             setTitle("Decoration Styles","goldFont.fnt",.72f,17.f);
             for (size_t i=0; i<tabs.size(); ++i) {
                 auto const& tab=tabButtons[i];
-                auto* sprite = ButtonSprite::create(tab.title, i==5 ? 105 : 75,0,.49f,true);
+                auto* sprite = ButtonSprite::create(tab.title, i==5 ? 88 : (i>=4 ? 67 : 75),0,.49f,true);
                 auto* button = CCMenuItemSpriteExtra::create(sprite,this,menu_selector(Picker::onTab));
                 button->setID(tab.id);
                 button->setTag(static_cast<int>(i));
-                button->setScale(.90f);
+                button->setScale(i>=4 ? .83f : .90f);
                 button->setPosition({tab.x,tab.y});
                 m_buttonMenu->addChild(button);
                 tabs[i] = sprite;
@@ -306,6 +320,9 @@ public:
             winter->setPosition({173,23});
             m_buttonMenu->addChild(winter);
             winterShortcut=winter;
+            lightButton=CCMenuItemSpriteExtra::create(ButtonSprite::create("Original",95,0,.49f,true),this,menu_selector(Picker::cycleLight));
+            lightButton->setID("medieval-light"); lightButton->setScale(.85f);
+            lightButton->setPosition({173,23}); m_buttonMenu->addChild(lightButton);
             addEffect(true);
             addEffect(false);
             showTab(tabFor(current),currentPage);

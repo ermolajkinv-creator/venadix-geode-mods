@@ -55,6 +55,15 @@ namespace relief {
         }
         return {};
     }
+    inline Stone material(styles::Theme const& theme) {
+        auto result=material(theme.style);
+        if(theme.medieval()) {
+            auto const& c=theme.reliefColors;
+            return {c[0],c[1],c[2],result.lift};
+        }
+        return result;
+    }
+
 
     // Independent samples in the level grid keep partial selections reproducible.
     inline std::uint32_t sample(std::int64_t x, std::int64_t y, unsigned salt) {
@@ -193,7 +202,7 @@ namespace relief {
     template<class Paint>
     void columnSurface(styles::Theme const& theme, std::int64_t col, std::int64_t row, Paint& paint) {
         using enum styles::Style;
-        auto stone = material(theme.style);
+        auto stone = material(theme);
         if (theme.style == Inferno) {
             auto vertical = [&](Polygon points, std::string_view tint) {
                 for (auto& p : points) p = {1.f-p.y,p.x};
@@ -321,7 +330,7 @@ namespace relief {
     template<class Paint>
     void surface(styles::Theme const& theme, std::int64_t col, std::int64_t row, bool spike, Paint emit, bool legacy = false, bool upright = false) {
         using enum styles::Style;
-        auto stone = material(theme.style);
+        auto stone = material(theme);
         auto phase = [](std::int64_t v, int n) { return static_cast<int>((v % n + n) % n); };
         auto salt = 421u + 17u*static_cast<unsigned>(theme.style);
         if (spike) {
