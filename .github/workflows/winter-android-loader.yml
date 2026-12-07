@@ -4,7 +4,7 @@ on:
     branches: ['build/winter-loader-android-*']
     paths: ['android-loader/**', '.github/workflows/winter-android-loader.yml', 'venadix-installer/packages/venadix.winter-loader.bundle']
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,6 +22,8 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       - name: Apply Winter profile support
         run: python3 android-loader/prepare.py launcher
       - name: Verify profile transfer transactions
@@ -31,21 +33,23 @@ jobs:
       - name: Build release APK
         working-directory: launcher
         run: ./gradlew --console=plain -PdisableAbiSplits :app:assembleStandardRelease
-      - uses: actions/upload-artifact@v4
-        with:
-          name: winter-loader-android
-          path: launcher/app/build/outputs/apk/standard/release/*-unsigned.apk
-          if-no-files-found: error
+      - name: Stage APK in a private draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="ci-winter-loader-${GITHUB_RUN_ID}"
+          gh release view "$tag" || gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Winter Loader build ${GITHUB_RUN_ID}" --notes "Temporary build and device-test outputs."
+          gh release upload "$tag" launcher/app/build/outputs/apk/standard/release/*-unsigned.apk --clobber
   device:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: winter-loader-android
-          path: apk
+      - name: Retrieve APK from draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "ci-winter-loader-${GITHUB_RUN_ID}" -D apk -p '*-unsigned.apk'
       - name: Sign ephemeral device-test copy
         run: |
           keytool -genkeypair -storepass android -keypass android -alias test -dname CN=DeviceTest -keystore "$RUNNER_TEMP/test.p12" -keyalg RSA -validity 2
@@ -63,8 +67,8 @@ jobs:
           arch: x86_64
           profile: pixel_6
           script: python3 android-loader/test/device.py
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: winter-loader-device
-          path: device-check/
+      - name: Save device results in draft
+        if: always() && hashFiles('device-check/*') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "ci-winter-loader-${GITHUB_RUN_ID}" device-check/* --clobber
