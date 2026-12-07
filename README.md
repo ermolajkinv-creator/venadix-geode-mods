@@ -2,7 +2,9 @@
 
 **WinterMod 3.29.0** для Geometry Dash 2.2091 и Geode 6 включает **47 отдельных модов**. В **My Mods** установи нужные модули, перезапусти игру и открой **Пауза редактора → Workshop**. Там появятся установленные инструменты этого выпуска. [Скачать установщик](packages/venadix.installer.geode)
 
-**Winter Loader** открывает официальный каталог Geode прямо в игре. В главном меню нажми **WMOD → Geode Library** для поиска или **Import file** для локального пакета. В комплекте 54 файла формата WMOD. [Установка и формат пакета](extensions/winter-loader/README.md)
+**Winter Loader для Android** устанавливается отдельным приложением рядом с Geode. Через **Перенести данные** можно скопировать сохранение аккаунта, свои уровни и моды в новый профиль. [Скачать APK](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/winter-loader-android-v1.1.0/Winter-Loader-1.1.0.apk) · [Инструкция по переносу](android-loader/README.md)
+
+**Встроенный мод Winter Loader** открывает официальный каталог Geode прямо в игре. В главном меню нажми **WMOD → Geode Library** для поиска или **Import file** для локального пакета. В комплекте 54 файла формата WMOD. [Установка и формат пакета](extensions/winter-loader/README.md)
 
 Для раскладки редактора 2.2081 есть отдельный **Winter Classic Editor** под GD 2.2091. На Android с Tinker доступна сборка с ручными копиями BetterEdit. **Пауза → Controls** открывает Copy, Paste, Undo и другие команды. [Winter Classic Editor](ports/classic-editor/packages/venadix.classic-editor.geode) · [BetterEdit для Tinker и установка](ports/betteredit/README.md)
 
