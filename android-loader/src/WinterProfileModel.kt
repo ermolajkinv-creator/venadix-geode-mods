@@ -63,20 +63,35 @@ internal class WinterProfileModel(private val app: Application): AndroidViewMode
     val preview = pending.asStateFlow()
     init { refresh() }
 
-    // Install our embedded Geode extension once per profile, preserving renamed, disabled and updated copies.
+    private fun packageId(file: File): String? {
+        if (!file.name.endsWith(".geode", true) && !file.name.endsWith(".geode.disabled", true)) return null
+        return runCatching { ZipFile(file).use { zip ->
+            val entry = zip.getEntry("mod.json") ?: return@use null
+            if (entry.size !in 1..131072) return@use null
+            zip.getInputStream(entry).bufferedReader().use { JSONObject(it.readText()).getString("id") }
+        } }.getOrNull()
+    }
+
+    // Geode identifies packages by manifest ID. An import can replace a renamed or disabled copy.
+    private fun reconcile(stage: File, incoming: ImportPlan) {
+        val added = incoming.files.mapTo(hashSetOf()) { it.relative }
+        val files = File(stage,"game/geode/mods").listFiles().orEmpty()
+        val byId = files.mapNotNull { file -> packageId(file)?.let { it to file } }.groupBy({ it.first }, { it.second })
+        for ((id, copies) in byId) {
+            if (copies.size < 2) continue
+            val chosen = copies.filter { it.relativeTo(stage).invariantSeparatorsPath in added }
+            require(chosen.size == 1) { "Несколько копий мода $id. Выбери одну версию." }
+            for (file in copies) if (file != chosen.first()) check(file.delete())
+        }
+    }
+
+    // Install once per profile, preserving renamed, disabled and updated copies.
     private fun seed(dir: File) {
         val marker = File(dir, ".winter-loader-initialized")
         if (marker.exists()) return
         val mods = File(dir,"game/geode/mods")
         check(mods.isDirectory || mods.mkdirs())
-        val exists = (mods.listFiles() ?: throw IOException("Нет доступа к модам")).any { file ->
-            if (!file.name.endsWith(".geode",true) && !file.name.endsWith(".geode.disabled",true)) false
-            else runCatching { ZipFile(file).use { z ->
-                val manifest = z.getEntry("mod.json") ?: return@use false
-                if (manifest.size !in 1..131072) return@use false
-                z.getInputStream(manifest).bufferedReader().use { JSONObject(it.readText()).optString("id") == ProfileTransfer.loader }
-            } }.getOrDefault(false)
-        }
+        val exists = (mods.listFiles() ?: throw IOException("Нет доступа к модам")).any { packageId(it) == ProfileTransfer.loader }
         if (!exists) {
             val target = File(mods,"${ProfileTransfer.loader}.geode")
             check(!target.exists()) { "В папке mods конфликт имён с Winter Loader" }
@@ -124,7 +139,10 @@ internal class WinterProfileModel(private val app: Application): AndroidViewMode
             val base = LaunchUtils.getBaseDirectory(app,true)
             val active = ProfileTransfer.scan(DiskNode(LaunchUtils.getBaseDirectory(app)),allowEmpty = true)
             val combined = ProfileTransfer.overlay(active,plan)
-            val dir = ProfileTransfer.copy(combined, File(base,"profiles"),::seed) { done ->
+            val dir = ProfileTransfer.copy(combined, File(base,"profiles"), { stage ->
+                reconcile(stage,plan)
+                seed(stage)
+            }) { done ->
                 notice.value = "Копирование · $done из ${combined.files.size}"
             }
             val stamp = DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(Date())
