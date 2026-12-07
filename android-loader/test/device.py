@@ -11,8 +11,17 @@ out.mkdir(exist_ok=True)
 def adb(*args):
     return sp.check_output(["adb",*args])
 def tree():
-    raw = adb("exec-out","uiautomator","dump","/dev/tty")
-    return ET.fromstring(raw[raw.index(b"<?xml"):raw.rindex(b"</hierarchy>")+12])
+    for _ in range(12):
+        adb("shell","rm","-f","/data/local/tmp/winter-ui.xml")
+        adb("shell","uiautomator","dump","/data/local/tmp/winter-ui.xml")
+        raw=sp.run(["adb","exec-out","cat","/data/local/tmp/winter-ui.xml"],capture_output=True).stdout
+        try:
+            root=ET.fromstring(raw)
+            (out/"last-ui.xml").write_bytes(raw)
+            return root
+        except ET.ParseError:
+            time.sleep(.5)
+    raise RuntimeError("DocumentsUI did not provide a complete hierarchy")
 def tap(label, wait=25):
     for _ in range(wait):
         root=tree()
@@ -60,4 +69,5 @@ try:
     tap("Сменить"); tap("Основной")
     tap("Перенести данные")
 finally:
-    (out/"crash.log").write_bytes(adb("logcat","-b","crash","-d"))
+    screenshot("last.png")
+    (out/"crash.log").write_bytes(adb("logcat","-b","crash","-d") or b"No crash entries\n")
