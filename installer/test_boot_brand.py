@@ -1,6 +1,8 @@
 """Checks for boot loader presentation and boot options on the supported image."""
 import pathlib
+import shutil
 import struct
+import subprocess
 import unittest
 
 from boot_brand import brand_menu
@@ -18,13 +20,16 @@ class BootBrandTests(unittest.TestCase):
                 command = f'    linux /arch/boot/x86_64/vmlinuz-linux-cachyos-lts archisobasedir=arch {options} nomodeset'
                 initrd = '    initrd /arch/boot/x86_64/initramfs-linux-cachyos-lts.img'
                 header = 'menuentry "WinterOS 0.1.3 / CachyOS $CACHYOS_VERSION Live ISO $bios_or_uefi" {'
-                text = f'default=cachyos\n{header}\n}}\n{entry}\n{command}\n{initrd}\n}}\n'
+                text = f'default=cachyos\n{header}\ninsmod ext2\n}}\n{entry}\n{command}\n{initrd}\n}}\n'
                 result = brand_menu(path, text)
                 self.assertIn('menuentry "WinterOS 0.1.3 Live ISO $bios_or_uefi"', result)
                 self.assertIn('menuentry "WinterOS Legacy Hardware" --id \'cachyos-fallback\'', result)
                 self.assertIn(f'\n{command}\n{initrd}\n', result)
                 self.assertIn('default=cachyos\n', result)
                 self.assertIn('background_image --mode stretch /boot/grub/splash.png', result)
+                self.assertNotIn('&&', result)
+                if shutil.which('grub-script-check'):
+                    subprocess.run(['grub-script-check'], input=result, text=True, check=True)
                 self.assertEqual(brand_menu(path, result), result)
 
     def test_syslinux_labels_and_multiline_help_only(self):

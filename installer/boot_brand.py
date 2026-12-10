@@ -15,9 +15,11 @@ _GRUB_BASE = re.compile(
     re.IGNORECASE,
 )
 _GRUB_SPLASH = '''# WinterOS boot artwork
-if [ -n "$gfxmode" ] && [ -f /boot/grub/splash.png ]; then
-    if insmod png && insmod gfxterm_background; then
-        background_image --mode stretch /boot/grub/splash.png
+if [ -n "$gfxmode" -a -f /boot/grub/splash.png ]; then
+    if insmod png; then
+        if insmod gfxterm_background; then
+            background_image --mode stretch /boot/grub/splash.png
+        fi
     fi
 fi
 '''
