@@ -69,9 +69,10 @@ def make_iso(source, output, asset, bundle):
         sfs.chmod(0o644)
         boot = w / 'winter-boot'
         boot.mkdir()
+        boot.chmod(0o755)
         (boot / 'init').write_bytes(asset('boot/init'))
         (boot / 'init').chmod(0o755)
-        run('mksquashfs', boot, sfs, '-keep-as-directory', '-all-root', '-no-progress',
+        run('mksquashfs', boot, sfs, '-keep-as-directory', '-all-root', '-root-mode', '0755', '-no-progress',
             '-no-recovery', '-processors', '2')
         result = subprocess.check_output(['unsquashfs', '-cat', str(sfs), 'winter-boot/init'])
         if result != (boot / 'init').read_bytes():
