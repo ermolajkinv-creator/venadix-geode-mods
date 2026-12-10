@@ -1,0 +1,8 @@
+[Unit]
+Description=WinterOS core26 read-only runtime
+
+[Mount]
+What=/usr/local/share/winteros/media/core26.snap
+Where=/opt/winter/core
+Type=squashfs
+Options=loop,ro,nodev,nosuid

@@ -1,0 +1,10 @@
+[Unit]
+Description=WinterOS · Preparing desktop environments and applications from USB
+After=local-fs.target pacman-init.service
+Before=winter-greeter.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/winteros/live-packages
+RemainAfterExit=yes
+TimeoutStartSec=45min
+StandardOutput=journal+console

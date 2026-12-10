@@ -1,0 +1,6 @@
+#!/bin/bash
+set -eu
+file=$(realpath -e -- "${1:?}")
+cd -- "$(dirname -- "$file")"
+shift
+exec wine "$file" "$@"

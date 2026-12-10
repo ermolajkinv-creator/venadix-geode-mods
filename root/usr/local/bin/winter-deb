@@ -1,0 +1,59 @@
+#!/usr/bin/python3 -I
+"""Convert a local Debian package as a regular user, then ask pacman to install it."""
+from pathlib import Path
+import os
+import pwd
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+
+def run(argv,**kwargs):subprocess.run(argv,check=True,**kwargs)
+
+def install(source):
+    if source.suffix.lower()!=".deb" or not source.is_file():
+        raise ValueError("Выберите локальный файл .deb")
+    sudo=[] if os.geteuid()==0 else ["/usr/bin/sudo"]
+    cache=Path("/var/cache/debtap")
+    if not all((cache/s).is_file() for s in ("extended-base-packages-list","aur-packages","virtual-packages","debian-main-packages-files","ubuntu-packages-files")) or not any(Path("/var/cache/pkgfile").glob("*.files*")):
+        print("Первая конвертация: скачиваю базы debtap и pkgfile. Это может занять несколько минут.",flush=True)
+        run([*sudo,"/usr/local/bin/debtap","-u"])
+    # Private /tmp for each invocation: upstream debtap uses fixed scratch names.
+    with tempfile.TemporaryDirectory(prefix="winter-deb-") as work, tempfile.TemporaryDirectory(prefix="winter-install-") as review:
+        wd=Path(work)
+        staged=wd/"input.deb"
+        shutil.copyfile(source,staged)
+        (wd/"out").mkdir()
+        cmd=["/usr/bin/bwrap","--unshare-all","--die-with-parent","--new-session",
+             "--ro-bind","/usr","/usr","--symlink","usr/bin","/bin","--symlink","usr/bin","/sbin",
+             "--symlink","usr/lib","/lib","--symlink","usr/lib","/lib64","--ro-bind","/etc","/etc",
+             "--ro-bind","/var/lib/pacman","/var/lib/pacman","--ro-bind","/var/cache/pkgfile","/var/cache/pkgfile",
+             "--ro-bind","/var/cache/debtap","/var/cache/debtap","--dev","/dev","--proc","/proc","--tmpfs","/tmp",
+             "--bind",work,"/work","--chdir","/work","--clearenv","--setenv","PATH","/usr/local/bin:/usr/bin",
+             "--setenv","HOME","/work","--setenv","LANG","C","--","/usr/local/bin/debtap","-Q","-o","/work/out","/work/input.deb"]
+        if not os.geteuid():
+            uid=int(os.environ.get("SUDO_UID","0")) or pwd.getpwnam("nobody").pw_uid
+            user=pwd.getpwuid(uid)
+            for file in (wd,staged,wd/"out"): os.chown(file,uid,user.pw_gid)
+            cmd=["/usr/bin/runuser","-u",user.pw_name,"--",*cmd]
+        run(cmd)
+        results=list((wd/"out").glob("*.pkg.tar*"))
+        if len(results)!=1 or not stat.S_ISREG(results[0].lstat().st_mode):
+            raise ValueError("Debtap не создал один обычный файл пакета.")
+        converted=Path(review)/"converted.pkg.tar.zst"
+        with os.fdopen(os.open(results[0],os.O_RDONLY|os.O_NOFOLLOW),"rb") as src,converted.open("xb") as dst:
+            if not stat.S_ISREG(os.fstat(src.fileno()).st_mode):raise ValueError("Некорректный архив")
+            shutil.copyfileobj(src,dst)
+        print(f"Исходный файл: {source}",flush=True)
+        run(["/usr/bin/pacman","-Qip","--",str(converted)])
+        run([*sudo,"/usr/bin/pacman","-U","--",str(converted)])
+
+if __name__=="__main__":
+    try:
+        if len(sys.argv)!=2:sys.exit("winter-deb файл.deb")
+        install(Path(sys.argv[1]).absolute())
+    except (ValueError,OSError,subprocess.CalledProcessError) as err:
+        print(err,file=sys.stderr)
+        if sys.stdin.isatty():input("Нажмите Enter, чтобы закрыть окно. ")
+        sys.exit(1)

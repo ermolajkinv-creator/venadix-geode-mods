@@ -1,0 +1,738 @@
+[
+  {
+    "file": "pkgs/windowmaker-0.96.0-5-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/windowmaker-0.96.0-5-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/windowmaker-0.96.0-5-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/w/windowmaker/windowmaker-0.96.0-5-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "880c7098458d61f70bb32ed035cf16b91b852510a3ecffab1188074b2f976183"
+  },
+  {
+    "file": "pkgs/windowmaker-0.96.0-5-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/windowmaker-0.96.0-5-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/windowmaker-0.96.0-5-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/w/windowmaker/windowmaker-0.96.0-5-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "df4d3e9b8e2b6f8ebea4408d280dbfd4255432b12edf1cf732e09f7f2241e471"
+  },
+  {
+    "file": "pkgs/river-classic-0.3.18-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/river-classic-0.3.18-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/river-classic-0.3.18-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/r/river-classic/river-classic-0.3.18-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "dbf56d2fbc8e5e1248782d31fc770c7b408767e6ea188f05134e1c2577907bf4"
+  },
+  {
+    "file": "pkgs/river-classic-0.3.18-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/river-classic-0.3.18-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/river-classic-0.3.18-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/r/river-classic/river-classic-0.3.18-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "febcf458e5d5f15cbe772b62d771c14ff203b2aef7ad8662c15258fd65d1a2c9"
+  },
+  {
+    "file": "pkgs/mangowm-0.18.6-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/mangowm-0.18.6-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/mangowm-0.18.6-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/m/mangowm/mangowm-0.18.6-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "1388fdf0a4b56cddbae68c1a869f1487567d0ab46fc35f140a105f1a77c7db24"
+  },
+  {
+    "file": "pkgs/mangowm-0.18.6-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/mangowm-0.18.6-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/mangowm-0.18.6-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/m/mangowm/mangowm-0.18.6-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "40e3158b39e0efbbddc5f3d59e3aca3853668e402ea9a1ad3d73e729fccf7424"
+  },
+  {
+    "file": "pkgs/herbstluftwm-0.9.6-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/herbstluftwm-0.9.6-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/herbstluftwm-0.9.6-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/h/herbstluftwm/herbstluftwm-0.9.6-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "ea748733cc262767ce51620e25fc62714f8e3c7833b9ee49399d30ee49595f9e"
+  },
+  {
+    "file": "pkgs/herbstluftwm-0.9.6-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/herbstluftwm-0.9.6-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/herbstluftwm-0.9.6-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/h/herbstluftwm/herbstluftwm-0.9.6-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "587282d1804f356e59a88caafc8a6a10f8cfd2e4ab4154b5edc7b26954320fc1"
+  },
+  {
+    "file": "pkgs/dmenu-5.4-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/dmenu-5.4-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/dmenu-5.4-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/d/dmenu/dmenu-5.4-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "4a458cfd846afb795765d75d8586c263b44a0079bf6ac76b8d020ab2c6dad671"
+  },
+  {
+    "file": "pkgs/dmenu-5.4-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/dmenu-5.4-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/dmenu-5.4-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/d/dmenu/dmenu-5.4-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "cee1884723412883043c2e6eba5bf5c13447ab2104fca7b21b8b1eb1538c798a"
+  },
+  {
+    "file": "pkgs/tde-tdebase-14.1.7-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/tde-tdebase-14.1.7-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://ftp.fau.de/trinity/archlinux/x86_64/tde-tdebase-14.1.7-1-x86_64.pkg.tar.zst",
+      "https://mirrorservice.org/sites/trinitydesktop.org/trinity/archlinux/x86_64/tde-tdebase-14.1.7-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "4717f149890ea4d7a5051a5e30cbe098cfb949533f0546c0e470a206c077bd8f"
+  },
+  {
+    "file": "pkgs/tde-tdebase-14.1.7-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/tde-tdebase-14.1.7-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://ftp.fau.de/trinity/archlinux/x86_64/tde-tdebase-14.1.7-1-x86_64.pkg.tar.zst.sig",
+      "https://mirrorservice.org/sites/trinitydesktop.org/trinity/archlinux/x86_64/tde-tdebase-14.1.7-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "a40d9a8fbe0dc1bce6bfe752aaedc08f6e13939f2301408f00b58e270fe72d50"
+  },
+  {
+    "file": "pkgs/spectrwm-git-3.5.1.r10.g2c776df-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/spectrwm-git-3.5.1.r10.g2c776df-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://cdn77.cachyos.org/repo/x86_64/cachyos/spectrwm-git-3.5.1.r10.g2c776df-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "52c72cf23dd820dde7ddaa12d6364b2f6728f8e840357046ce36ef039a1f1e37"
+  },
+  {
+    "file": "pkgs/spectrwm-git-3.5.1.r10.g2c776df-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/spectrwm-git-3.5.1.r10.g2c776df-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://cdn77.cachyos.org/repo/x86_64/cachyos/spectrwm-git-3.5.1.r10.g2c776df-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "f284edd0c14cc202ee77b9812f7df3fa15c21edc09183fa92e93f274b5094308"
+  },
+  {
+    "file": "pkgs/podman-6.2.0-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/podman-6.2.0-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/podman-6.2.0-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/p/podman/podman-6.2.0-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "2ff5ffc3e7a0053f0cee7ef27dc56b2062c201e8a3ebc2ef2fd2f7040e71f262"
+  },
+  {
+    "file": "pkgs/podman-6.2.0-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/podman-6.2.0-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/podman-6.2.0-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/p/podman/podman-6.2.0-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "87b6c62cb7999d7adcb0a37aa27bdad42da2b98eb68181d18258284a4d313251"
+  },
+  {
+    "file": "pkgs/distrobox-1.8.2.5-1-any.pkg.tar.zst",
+    "iso": "/winter/pkgs/distrobox-1.8.2.5-1-any.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/distrobox-1.8.2.5-1-any.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/d/distrobox/distrobox-1.8.2.5-1-any.pkg.tar.zst"
+    ],
+    "sha256": "94b37aa0340e16c9a9e9ac2bbb830f1bec1d1495a1a18b92330c4dd5806affa2"
+  },
+  {
+    "file": "pkgs/distrobox-1.8.2.5-1-any.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/distrobox-1.8.2.5-1-any.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/distrobox-1.8.2.5-1-any.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/d/distrobox/distrobox-1.8.2.5-1-any.pkg.tar.zst.sig"
+    ],
+    "sha256": "11c4a7b9706e96da4f251bfda63dc6f4d9a193d0e15761204018083a7b7a6819"
+  },
+  {
+    "file": "pkgs/slirp4netns-1.3.7-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/slirp4netns-1.3.7-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/slirp4netns-1.3.7-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/s/slirp4netns/slirp4netns-1.3.7-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "f4f620165ce2ea4dd78b1743749638fe57db01c5d8ff10d58a480e356713ba71"
+  },
+  {
+    "file": "pkgs/slirp4netns-1.3.7-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/slirp4netns-1.3.7-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/slirp4netns-1.3.7-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/s/slirp4netns/slirp4netns-1.3.7-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "055b4c5bd77d4acaf5033fa206e0c526e0eb814b3e75adb7f3cb4a92fd5ef4c5"
+  },
+  {
+    "file": "pkgs/fuse-overlayfs-1.18-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/fuse-overlayfs-1.18-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/fuse-overlayfs-1.18-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/f/fuse-overlayfs/fuse-overlayfs-1.18-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "a4f780fb561905c20119dfc9deaa476c2705292a838cbfba1a08883330343de5"
+  },
+  {
+    "file": "pkgs/fuse-overlayfs-1.18-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/fuse-overlayfs-1.18-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/fuse-overlayfs-1.18-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/f/fuse-overlayfs/fuse-overlayfs-1.18-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "449a131ed26f12f60a1662479f7ff39401968df2ef66feb888f9707e0bf51f76"
+  },
+  {
+    "file": "pkgs/imagemagick-7.1.2.36-2-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/imagemagick-7.1.2.36-2-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/imagemagick-7.1.2.36-2-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/i/imagemagick/imagemagick-7.1.2.36-2-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "89c3e76f783c890463c62cd2d1b8b769cceb085794aa8c6ae109ec766e7d4e8c"
+  },
+  {
+    "file": "pkgs/imagemagick-7.1.2.36-2-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/imagemagick-7.1.2.36-2-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/imagemagick-7.1.2.36-2-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/i/imagemagick/imagemagick-7.1.2.36-2-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "dcd72d201eb4b0e9bcb1551404cb05c7271215fa7b005c7b29e1c83c940bbfe7"
+  },
+  {
+    "file": "pkgs/xorg-xset-1.2.6-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/xorg-xset-1.2.6-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/xorg-xset-1.2.6-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/x/xorg-xset/xorg-xset-1.2.6-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "7acf9f5288256310872441b5f3105b8bed7c30e0d046e7851f346db485c0c954"
+  },
+  {
+    "file": "pkgs/xorg-xset-1.2.6-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/xorg-xset-1.2.6-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/xorg-xset-1.2.6-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/x/xorg-xset/xorg-xset-1.2.6-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "5add4cc73aaa52cbd4444c0eae2205bd756d631adbac2911799a800d8a09d4ec"
+  },
+  {
+    "file": "pkgs/scenefx-0.5-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/scenefx-0.5-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/scenefx-0.5-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/s/scenefx/scenefx-0.5-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "3271aac111673e1aa5b4fdef9befd294f6024692b33d8677d9da2f083d8b4c0b"
+  },
+  {
+    "file": "pkgs/scenefx-0.5-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/scenefx-0.5-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/scenefx-0.5-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/s/scenefx/scenefx-0.5-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "f34c15b2b19c2d2ba18c9d9be908df6416e5d382b61be833b8bf8ead8444bfc9"
+  },
+  {
+    "file": "pkgs/htdig-3.2.0b6-11.1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/htdig-3.2.0b6-11.1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://ftp.fau.de/trinity/archlinux/x86_64/htdig-3.2.0b6-11.1-x86_64.pkg.tar.zst",
+      "https://mirrorservice.org/sites/trinitydesktop.org/trinity/archlinux/x86_64/htdig-3.2.0b6-11.1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "086cb16d7142568f78ad3e27c81ab4bdd1680932369daa50ee234159431e198c"
+  },
+  {
+    "file": "pkgs/htdig-3.2.0b6-11.1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/htdig-3.2.0b6-11.1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://ftp.fau.de/trinity/archlinux/x86_64/htdig-3.2.0b6-11.1-x86_64.pkg.tar.zst.sig",
+      "https://mirrorservice.org/sites/trinitydesktop.org/trinity/archlinux/x86_64/htdig-3.2.0b6-11.1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "0bb18a3f5b16a67c9948868a22aa96711ae7b1bc2771c825752a51ac24da4ebf"
+  },
+  {
+    "file": "pkgs/tde-dbus-1-tqt-14.1.7-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/tde-dbus-1-tqt-14.1.7-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://ftp.fau.de/trinity/archlinux/x86_64/tde-dbus-1-tqt-14.1.7-1-x86_64.pkg.tar.zst",
+      "https://mirrorservice.org/sites/trinitydesktop.org/trinity/archlinux/x86_64/tde-dbus-1-tqt-14.1.7-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "907807a2afca0045ed3252c0a2cca5cef21c4505fb61c93a8e010f9c3e37ca10"
+  },
+  {
+    "file": "pkgs/tde-dbus-1-tqt-14.1.7-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/tde-dbus-1-tqt-14.1.7-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://ftp.fau.de/trinity/archlinux/x86_64/tde-dbus-1-tqt-14.1.7-1-x86_64.pkg.tar.zst.sig",
+      "https://mirrorservice.org/sites/trinitydesktop.org/trinity/archlinux/x86_64/tde-dbus-1-tqt-14.1.7-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "0ae3eeb2c11b3e480eaaa5fbcb265d0c26a486280c628bb48fc693d13b836c15"
+  },
+  {
+    "file": "pkgs/tde-tdelibs-14.1.7-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/tde-tdelibs-14.1.7-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://ftp.fau.de/trinity/archlinux/x86_64/tde-tdelibs-14.1.7-1-x86_64.pkg.tar.zst",
+      "https://mirrorservice.org/sites/trinitydesktop.org/trinity/archlinux/x86_64/tde-tdelibs-14.1.7-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "5b7e40c00a54d2ce049d3fa4cf69252dc882c8002d5b5f030e76d321727cf8aa"
+  },
+  {
+    "file": "pkgs/tde-tdelibs-14.1.7-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/tde-tdelibs-14.1.7-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://ftp.fau.de/trinity/archlinux/x86_64/tde-tdelibs-14.1.7-1-x86_64.pkg.tar.zst.sig",
+      "https://mirrorservice.org/sites/trinitydesktop.org/trinity/archlinux/x86_64/tde-tdelibs-14.1.7-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "4cc481553fa85d010137cb640ce67f8a0c055da8029eb257c44fc88ab1a48752"
+  },
+  {
+    "file": "pkgs/gnu-free-fonts-20120503-9-any.pkg.tar.zst",
+    "iso": "/winter/pkgs/gnu-free-fonts-20120503-9-any.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/gnu-free-fonts-20120503-9-any.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/g/gnu-free-fonts/gnu-free-fonts-20120503-9-any.pkg.tar.zst"
+    ],
+    "sha256": "d35b949c4e036647b72e2b3cf337959b7fa85d9e3fcd83daee0e00dba0842014"
+  },
+  {
+    "file": "pkgs/gnu-free-fonts-20120503-9-any.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/gnu-free-fonts-20120503-9-any.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/gnu-free-fonts-20120503-9-any.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/g/gnu-free-fonts/gnu-free-fonts-20120503-9-any.pkg.tar.zst.sig"
+    ],
+    "sha256": "551039c09f1373b0eb453a42d9da1739ce44e8d4fc7a09af356584111785942f"
+  },
+  {
+    "file": "pkgs/terminus-font-4.49.1-8-any.pkg.tar.zst",
+    "iso": "/winter/pkgs/terminus-font-4.49.1-8-any.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/terminus-font-4.49.1-8-any.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/t/terminus-font/terminus-font-4.49.1-8-any.pkg.tar.zst"
+    ],
+    "sha256": "131b20ba0fcdaa98b7b26ae07939d67108b80770ed6ebcb746c4885f9642ea9f"
+  },
+  {
+    "file": "pkgs/terminus-font-4.49.1-8-any.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/terminus-font-4.49.1-8-any.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/terminus-font-4.49.1-8-any.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/t/terminus-font/terminus-font-4.49.1-8-any.pkg.tar.zst.sig"
+    ],
+    "sha256": "e3f534e64efa8f56d5eaf755b7d105f92eeef1cd5c7b28d89c05a763b8a2af9b"
+  },
+  {
+    "file": "pkgs/catatonit-0.2.1-2-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/catatonit-0.2.1-2-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/catatonit-0.2.1-2-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/c/catatonit/catatonit-0.2.1-2-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "882948ffa97bdab28bf8e89b5335073149d42b68de91847b54cbcd8e64fd62b1"
+  },
+  {
+    "file": "pkgs/catatonit-0.2.1-2-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/catatonit-0.2.1-2-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/catatonit-0.2.1-2-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/c/catatonit/catatonit-0.2.1-2-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "49705da2c81b5cc3e7d766d61a6da63fea237cff86a14c85148c85c46f0f2201"
+  },
+  {
+    "file": "pkgs/conmon-1:2.2.1-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/conmon-1:2.2.1-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/conmon-1:2.2.1-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/c/conmon/conmon-1:2.2.1-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "3cc9679725446c229735055f36d417cc0a00d38fd5c619cb7367faa54276caae"
+  },
+  {
+    "file": "pkgs/conmon-1:2.2.1-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/conmon-1:2.2.1-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/conmon-1:2.2.1-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/c/conmon/conmon-1:2.2.1-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "370ecf193d2f933237b361824b6609bad90c8de9f1b48171a5067e998fcaa4d0"
+  },
+  {
+    "file": "pkgs/containers-common-1:0.70.0-2-any.pkg.tar.zst",
+    "iso": "/winter/pkgs/containers-common-1:0.70.0-2-any.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/containers-common-1:0.70.0-2-any.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/c/containers-common/containers-common-1:0.70.0-2-any.pkg.tar.zst"
+    ],
+    "sha256": "03699765cfcf8bf30c63c359d2a8189868b2763b0ef3f808ffb5592d8315ab26"
+  },
+  {
+    "file": "pkgs/containers-common-1:0.70.0-2-any.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/containers-common-1:0.70.0-2-any.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/containers-common-1:0.70.0-2-any.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/c/containers-common/containers-common-1:0.70.0-2-any.pkg.tar.zst.sig"
+    ],
+    "sha256": "cc83b451e1a8e9b2f459fa7e2d3d5737d4ee056fca92f6693cbd5a6eb871dc4a"
+  },
+  {
+    "file": "pkgs/passt-2026_10_02.cba3570-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/passt-2026_10_02.cba3570-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/passt-2026_10_02.cba3570-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/p/passt/passt-2026_10_02.cba3570-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "66cb32c7bceeb4f24fa46444ef61f61183ffef9d08a27b0ade572bb645b7dc31"
+  },
+  {
+    "file": "pkgs/passt-2026_10_02.cba3570-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/passt-2026_10_02.cba3570-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/passt-2026_10_02.cba3570-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/p/passt/passt-2026_10_02.cba3570-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "b802adfb2d3f9a61245cb25aa875cdb3ea5708828dbdac5efee78370bd79cb5f"
+  },
+  {
+    "file": "pkgs/liblqr-0.4.3-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/liblqr-0.4.3-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/liblqr-0.4.3-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/l/liblqr/liblqr-0.4.3-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "5724b3b80d44f874783d0c8ff20c87afeb1dee03a1084375e91a597c10b231e3"
+  },
+  {
+    "file": "pkgs/liblqr-0.4.3-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/liblqr-0.4.3-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/liblqr-0.4.3-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/l/liblqr/liblqr-0.4.3-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "ce8740ff1ac639c8b6abb07b0994886f6910e947ef39b22bacf64b92b3e1375b"
+  },
+  {
+    "file": "pkgs/tde-tqtinterface-14.1.7-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/tde-tqtinterface-14.1.7-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://ftp.fau.de/trinity/archlinux/x86_64/tde-tqtinterface-14.1.7-1-x86_64.pkg.tar.zst",
+      "https://mirrorservice.org/sites/trinitydesktop.org/trinity/archlinux/x86_64/tde-tqtinterface-14.1.7-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "49710d5909ec0bd62c45e05fc0c8c3cb7231494a782b52fab3cff0b15e58ed4d"
+  },
+  {
+    "file": "pkgs/tde-tqtinterface-14.1.7-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/tde-tqtinterface-14.1.7-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://ftp.fau.de/trinity/archlinux/x86_64/tde-tqtinterface-14.1.7-1-x86_64.pkg.tar.zst.sig",
+      "https://mirrorservice.org/sites/trinitydesktop.org/trinity/archlinux/x86_64/tde-tqtinterface-14.1.7-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "8f7c520f7eb636ddc905f1e36da2de162a38c736a755f355ae5e9fbab6249b6c"
+  },
+  {
+    "file": "pkgs/aspell-0.60.8.3-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/aspell-0.60.8.3-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aspell-0.60.8.3-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/a/aspell/aspell-0.60.8.3-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "aaee5bccee4ce827dd1c9dac6b0335ab4f860613e3c43e7b327e4bc5c2b9af1d"
+  },
+  {
+    "file": "pkgs/aspell-0.60.8.3-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/aspell-0.60.8.3-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aspell-0.60.8.3-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/a/aspell/aspell-0.60.8.3-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "2ece7e9813e67007d4f2eb2896c4c4d732bcced6ada528f948807cf5e25ad753"
+  },
+  {
+    "file": "pkgs/hspell-1.4-7-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/hspell-1.4-7-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/hspell-1.4-7-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/h/hspell/hspell-1.4-7-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "98d3987dc7d6166bab10643414967edeee2c05aab1d8a9e95e0be8d3890639ba"
+  },
+  {
+    "file": "pkgs/hspell-1.4-7-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/hspell-1.4-7-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/hspell-1.4-7-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/h/hspell/hspell-1.4-7-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "54ead164d1a4a18d6a9f21db3b311af87c02674d390d9cce6dd302be3c1a9484"
+  },
+  {
+    "file": "pkgs/lzlib-1.16-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/lzlib-1.16-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/lzlib-1.16-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/l/lzlib/lzlib-1.16-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "9bbdf1113cc98d14285b52d90cad03e83b51dda5854f118f50d548aabbfb7bd1"
+  },
+  {
+    "file": "pkgs/lzlib-1.16-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/lzlib-1.16-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/lzlib-1.16-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/l/lzlib/lzlib-1.16-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "8a1ca267f84c01ea47cb580f47dddbcb8f8adba85d18a3603b872f432ecc62a1"
+  },
+  {
+    "file": "pkgs/opensc-0.27.1-3-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/opensc-0.27.1-3-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/opensc-0.27.1-3-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/o/opensc/opensc-0.27.1-3-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "60a37838399c8abcc419bceacaaf2215d3f747061e84d2f6904e405915bb922d"
+  },
+  {
+    "file": "pkgs/opensc-0.27.1-3-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/opensc-0.27.1-3-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/opensc-0.27.1-3-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/o/opensc/opensc-0.27.1-3-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "77eb8a14f1f17c354208edabc09fb0f36aa26f68ca45a4b92713789a87b76a5a"
+  },
+  {
+    "file": "pkgs/tde-arts-14.1.7-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/tde-arts-14.1.7-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://ftp.fau.de/trinity/archlinux/x86_64/tde-arts-14.1.7-1-x86_64.pkg.tar.zst",
+      "https://mirrorservice.org/sites/trinitydesktop.org/trinity/archlinux/x86_64/tde-arts-14.1.7-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "69c4cd98ddda729a49f38a762cb9dd29d24858dafac2abc091899aeb9e899fae"
+  },
+  {
+    "file": "pkgs/tde-arts-14.1.7-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/tde-arts-14.1.7-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://ftp.fau.de/trinity/archlinux/x86_64/tde-arts-14.1.7-1-x86_64.pkg.tar.zst.sig",
+      "https://mirrorservice.org/sites/trinitydesktop.org/trinity/archlinux/x86_64/tde-arts-14.1.7-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "3f6f220d0cc6d29353f7bc5e0cde914a43a351f47d5d8db4f0794768a08504d2"
+  },
+  {
+    "file": "pkgs/tde-avahi-tqt-14.1.7-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/tde-avahi-tqt-14.1.7-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://ftp.fau.de/trinity/archlinux/x86_64/tde-avahi-tqt-14.1.7-1-x86_64.pkg.tar.zst",
+      "https://mirrorservice.org/sites/trinitydesktop.org/trinity/archlinux/x86_64/tde-avahi-tqt-14.1.7-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "192acd1014ae0b19cfe9e88dacb8880713f65a99068e817aaab67f7501d65a25"
+  },
+  {
+    "file": "pkgs/tde-avahi-tqt-14.1.7-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/tde-avahi-tqt-14.1.7-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://ftp.fau.de/trinity/archlinux/x86_64/tde-avahi-tqt-14.1.7-1-x86_64.pkg.tar.zst.sig",
+      "https://mirrorservice.org/sites/trinitydesktop.org/trinity/archlinux/x86_64/tde-avahi-tqt-14.1.7-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "d6f72d57dfe7b9819da14302a06c11215728cf1128ef2bee6a99efc559f502f6"
+  },
+  {
+    "file": "pkgs/tde-libart-lgpl-14.1.7-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/tde-libart-lgpl-14.1.7-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://ftp.fau.de/trinity/archlinux/x86_64/tde-libart-lgpl-14.1.7-1-x86_64.pkg.tar.zst",
+      "https://mirrorservice.org/sites/trinitydesktop.org/trinity/archlinux/x86_64/tde-libart-lgpl-14.1.7-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "4826234425925666bc032c12671d19400706336e4e14b7180308dff11da6cbb1"
+  },
+  {
+    "file": "pkgs/tde-libart-lgpl-14.1.7-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/tde-libart-lgpl-14.1.7-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://ftp.fau.de/trinity/archlinux/x86_64/tde-libart-lgpl-14.1.7-1-x86_64.pkg.tar.zst.sig",
+      "https://mirrorservice.org/sites/trinitydesktop.org/trinity/archlinux/x86_64/tde-libart-lgpl-14.1.7-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "b2d4548c638117f48c7a7ec9878fb9fb08ee00adef2259af92581590ac016f3d"
+  },
+  {
+    "file": "pkgs/xorg-xsetroot-1.1.4-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/xorg-xsetroot-1.1.4-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/xorg-xsetroot-1.1.4-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/x/xorg-xsetroot/xorg-xsetroot-1.1.4-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "856b4ef5250a18acc616d0ba93ce85ae7020a7f99bcc9a0830fc29679e1ff1ab"
+  },
+  {
+    "file": "pkgs/xorg-xsetroot-1.1.4-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/xorg-xsetroot-1.1.4-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/xorg-xsetroot-1.1.4-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/x/xorg-xsetroot/xorg-xsetroot-1.1.4-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "a24f467225f27dc267cef564101557c6cf0c565d8489647f063961ffe30e56f2"
+  },
+  {
+    "file": "pkgs/cni-plugins-1.10.0-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/cni-plugins-1.10.0-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/cni-plugins-1.10.0-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/c/cni-plugins/cni-plugins-1.10.0-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "6a225f5a821dd79da6acc7b73c3c3a36a91e7301dd100adff924ab0e8e6701a4"
+  },
+  {
+    "file": "pkgs/cni-plugins-1.10.0-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/cni-plugins-1.10.0-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/cni-plugins-1.10.0-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/c/cni-plugins/cni-plugins-1.10.0-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "c1f766da5bd4cc9ce84f89bc0d73666c6d94b6224a3faa097f40618caaf0e48b"
+  },
+  {
+    "file": "pkgs/tde-tqt3-14.1.7-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/tde-tqt3-14.1.7-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://ftp.fau.de/trinity/archlinux/x86_64/tde-tqt3-14.1.7-1-x86_64.pkg.tar.zst",
+      "https://mirrorservice.org/sites/trinitydesktop.org/trinity/archlinux/x86_64/tde-tqt3-14.1.7-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "558c3e785ac72526617b1d44d73bed0ef8ff8cb8a9e6a3154e0c3dfca65565c4"
+  },
+  {
+    "file": "pkgs/tde-tqt3-14.1.7-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/tde-tqt3-14.1.7-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://ftp.fau.de/trinity/archlinux/x86_64/tde-tqt3-14.1.7-1-x86_64.pkg.tar.zst.sig",
+      "https://mirrorservice.org/sites/trinitydesktop.org/trinity/archlinux/x86_64/tde-tqt3-14.1.7-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "024802654fe1f40d858146be73b37acc599ef12a7c7c2b988e174359aab159c8"
+  },
+  {
+    "file": "pkgs/openpace-1.1.4-3-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/openpace-1.1.4-3-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/openpace-1.1.4-3-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/o/openpace/openpace-1.1.4-3-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "5e05c63c7eb452c88cca03f9b70792071fe757c011b9a3b25a4e65eb543d0d26"
+  },
+  {
+    "file": "pkgs/openpace-1.1.4-3-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/openpace-1.1.4-3-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/openpace-1.1.4-3-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/o/openpace/openpace-1.1.4-3-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "70e09e6643395f088f04f31fab55292cc64f78281bff69b8498884e713e4e382"
+  },
+  {
+    "file": "pkgs/audiofile-0.3.6-12-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/audiofile-0.3.6-12-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/audiofile-0.3.6-12-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/a/audiofile/audiofile-0.3.6-12-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "a79f6ae1ee6055a4faed0d6541f20671c7c35378adcae8a5b452a929d713bc38"
+  },
+  {
+    "file": "pkgs/audiofile-0.3.6-12-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/audiofile-0.3.6-12-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/audiofile-0.3.6-12-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/a/audiofile/audiofile-0.3.6-12-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "155b1b64ac1210212b73c1d08812bb5ee1247783e25bcb8012b5e6722ac209f9"
+  },
+  {
+    "file": "pkgs/mariadb-libs-13.0.2-3-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/mariadb-libs-13.0.2-3-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/mariadb-libs-13.0.2-3-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/m/mariadb-libs/mariadb-libs-13.0.2-3-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "c26557bffe9de556f9caf6b3a089bb863c8949c911c60d763a51ea064ab7a995"
+  },
+  {
+    "file": "pkgs/mariadb-libs-13.0.2-3-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/mariadb-libs-13.0.2-3-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/mariadb-libs-13.0.2-3-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/m/mariadb-libs/mariadb-libs-13.0.2-3-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "904e4be17d97dcce3e01653d7ac405dc6436911703d95e1b562af4f2db4d7705"
+  },
+  {
+    "file": "pkgs/postgresql-18.7-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/postgresql-18.7-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/postgresql-18.7-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/p/postgresql/postgresql-18.7-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "e3957943218cd6559225388aa2a7ff1c41bf903cb27e1c8656069f8c3d634f36"
+  },
+  {
+    "file": "pkgs/postgresql-18.7-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/postgresql-18.7-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/postgresql-18.7-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/p/postgresql/postgresql-18.7-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "8d07703dc4cd02ff87d11c7dc9ec985c5d729a96247e6f6dd77e66aa24df0990"
+  },
+  {
+    "file": "pkgs/postgresql-libs-18.7-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/postgresql-libs-18.7-1-x86_64.pkg.tar.zst",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/postgresql-libs-18.7-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/p/postgresql-libs/postgresql-libs-18.7-1-x86_64.pkg.tar.zst"
+    ],
+    "sha256": "a56674d4d04edfab5f7defd410bee3d11b9a1ed27042fe979c831319997bb49f"
+  },
+  {
+    "file": "pkgs/postgresql-libs-18.7-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/postgresql-libs-18.7-1-x86_64.pkg.tar.zst.sig",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/postgresql-libs-18.7-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/p/postgresql-libs/postgresql-libs-18.7-1-x86_64.pkg.tar.zst.sig"
+    ],
+    "sha256": "d4dcf8ef38149540bedbb0d2026e769d3f22b32595a16baf70cf32eed35159f6"
+  },
+  {
+    "file": "core26.snap",
+    "iso": "/winter/media/core26.snap",
+    "urls": [
+      "https://api.snapcraft.io/api/v1/snaps/download/cUqM61hRuZAJYmIS898Ux66VY61gBbZf_848.snap"
+    ],
+    "sha256": "d6ab1b373e0783d3925797a4d2df5b729cc83f37be199eb4972f2b42c3d38963",
+    "sha3-384": "c98640fe447db7f43e0ca655a6745246d630e78ab2a8f0133303b701e2055798b65251e1dfb5a7704a6ac6794373f6ba"
+  },
+  {
+    "file": "miracle.snap",
+    "iso": "/winter/media/miracle.snap",
+    "urls": [
+      "https://api.snapcraft.io/api/v1/snaps/download/feeK3fEyb12CsWiHDArUvU15Mr3PweFb_1707.snap"
+    ],
+    "sha256": "9c71a4f956756a2c3ca1c77d09414591e17cb5244f0e70bfe957243cb0d69a2c",
+    "sha3-384": "e961fea450c69b7da42e0b31a86ea40367c69303586c2ed9a96adc0f4d4fccf7fffdc85a7416052dfef3a631c806e57c"
+  }
+]

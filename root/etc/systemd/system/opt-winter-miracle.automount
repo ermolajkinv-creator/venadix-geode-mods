@@ -1,0 +1,8 @@
+[Unit]
+Description=Mount WinterOS miracle on access
+
+[Automount]
+Where=/opt/winter/miracle
+
+[Install]
+WantedBy=local-fs.target

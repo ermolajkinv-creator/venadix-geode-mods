@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Центр WinterOS
+GenericName=Диагностика, настройки и рабочие столы
+Exec=/usr/bin/python3 /usr/local/lib/winteros/center.py
+Icon=winteros
+Categories=System;Settings;
+Keywords=диск;сеть;звук;копия;ошибки;сеанс;SHA256;

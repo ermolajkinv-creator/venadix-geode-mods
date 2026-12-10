@@ -1,0 +1,14 @@
+run_latehook() {
+    winter_media=/run/archiso/bootmnt/winter
+    if [ ! -d "$winter_media/root" ]; then
+        err "WinterOS: could not locate the USB payload"
+        return 1
+    fi
+    cp -a "$winter_media/root/." /sysroot/ || return 1
+    cp -a "$winter_media/live/." /sysroot/ || return 1
+    ln -s "$winter_media/media" /sysroot/usr/local/share/winteros/media
+    winter_dm=/sysroot/etc/systemd/system/display-manager.service
+    basename "$(readlink "$winter_dm")" >/run/winter-original-greeter
+    ln -snf /etc/systemd/system/winter-greeter.service "$winter_dm"
+    echo '<6>WinterOS live root configured' >/dev/kmsg
+}

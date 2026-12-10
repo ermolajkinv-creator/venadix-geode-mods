@@ -1,0 +1,1 @@
+* { font-family: sans-serif; font-size: 13px; } window#waybar { background: rgba(26,35,55,0.94); color: #e5eeff; border: 1px solid #536781; border-radius: 12px; } #custom-menu, #custom-help {color:#b8dfff; padding: 0 12px;} #workspaces button { color:#b5c3d6; padding:0 6px;} #workspaces button.active {background:#49627d; color:white; border-radius:8px;}

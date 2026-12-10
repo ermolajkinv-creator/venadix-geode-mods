@@ -1,0 +1,37 @@
+#!/usr/bin/python3 -I
+import configparser
+import fcntl
+import os
+from pathlib import Path
+import pwd
+import sys
+import tempfile
+
+def select(file, state, uid, gid):
+    with open(state.parent/".winter-session.lock","a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        cfg = configparser.ConfigParser(interpolation=None)
+        cfg.optionxform = str
+        cfg.read(state, encoding="utf-8")
+        if not cfg.has_section("Last"):
+            cfg.add_section("Last")
+        cfg["Last"]["Session"] = str(file)
+        with tempfile.NamedTemporaryFile(mode="w",dir=state.parent,delete=False) as tmp:
+            try:
+                cfg.write(tmp,space_around_delimiters=False)
+                tmp.flush()
+                os.fchown(tmp.fileno(),uid,gid)
+                os.fsync(tmp.fileno())
+                os.replace(tmp.name,state)
+            finally:
+                Path(tmp.name).unlink(missing_ok=True)
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2 or os.geteuid() != 0:
+        sys.exit(2)
+    file = Path(sys.argv[1])
+    if (file.parent.as_posix() not in ("/usr/share/wayland-sessions","/usr/share/xsessions")
+            or file.suffix != ".desktop" or not file.is_file() or file.resolve() != file):
+        sys.exit("Неизвестный сеанс")
+    user = pwd.getpwnam("sddm")
+    select(file,Path(user.pw_dir)/"state.conf",user.pw_uid,user.pw_gid)

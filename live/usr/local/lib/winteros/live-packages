@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+src=/run/archiso/bootmnt/winter/pkgs
+[[ -d $src ]]
+pacman-key --init
+pacman-key --populate archlinux cachyos
+/usr/local/lib/winteros/enable-trinity
+# All local packages ship with detached signatures. Use the live image's trusted keyring.
+conf=$(mktemp /run/winter-pacman.XXXX.conf)
+trap 'rm -f -- "$conf"' EXIT
+{ printf '%s\n' '[options]' 'Architecture = auto' 'SigLevel = Required DatabaseOptional' 'LocalFileSigLevel = Required'; } >"$conf"
+pacman --config "$conf" -U --needed --noconfirm "$src"/*.pkg.tar.zst
+systemctl daemon-reload
+systemctl enable --now opt-winter-core.automount opt-winter-miracle.automount
+/usr/local/lib/winteros/nix-setup
+systemd-tmpfiles --create /usr/lib/tmpfiles.d/nix-daemon.conf
+systemctl enable --now nix-daemon.socket
+/usr/local/lib/winteros/brand-system

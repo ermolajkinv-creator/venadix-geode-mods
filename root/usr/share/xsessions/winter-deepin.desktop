@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Deepin (WinterOS)
+Exec=/usr/local/bin/winter-box-session deepin
+TryExec=/usr/local/bin/winter-box-session

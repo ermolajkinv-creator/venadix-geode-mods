@@ -1,0 +1,9 @@
+{
+  "logo": {
+    "type": "file",
+    "source": "/usr/local/share/winteros/brand/fastfetch.txt",
+    "color": {
+      "1": "#2585D5"
+    }
+  }
+}

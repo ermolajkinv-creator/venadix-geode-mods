@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+target=$(realpath -e -- "${1:?missing target}")
+[[ "$target" != / && -d "$target/etc" ]] && mountpoint -q "$target" || exit 1
+src=/run/archiso/bootmnt/winter
+mapfile -t requested < "$src/root/usr/local/share/winteros/packages.txt"
+install -Dm755 "$src/root/usr/local/lib/winteros/enable-trinity" "$target/usr/local/lib/winteros/enable-trinity"
+install -Dm644 "$src/root/usr/local/share/winteros/trinity.asc" "$target/usr/local/share/winteros/trinity.asc"
+arch-chroot "$target" /usr/local/lib/winteros/enable-trinity
+arch-chroot "$target" pacman -Syu --needed --noconfirm "${requested[@]}"
+cp -a "$src/root/." "$target/"
+install -d "$target/usr/local/share/winteros/media"
+cp -a "$src/media/." "$target/usr/local/share/winteros/media/"
+systemctl --root="$target" enable --force sddm.service
+systemctl --root="$target" enable opt-winter-core.automount opt-winter-miracle.automount
+arch-chroot "$target" /usr/local/lib/winteros/nix-setup
+systemctl --root="$target" enable nix-daemon.socket
+arch-chroot "$target" /usr/local/lib/winteros/brand-system

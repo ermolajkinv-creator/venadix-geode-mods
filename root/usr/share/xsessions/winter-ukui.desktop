@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=UKUI (WinterOS)
+Exec=/usr/local/bin/winter-box-session ukui
+TryExec=/usr/local/bin/winter-box-session

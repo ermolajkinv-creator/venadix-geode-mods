@@ -1,0 +1,3 @@
+#!/bin/sh
+/usr/local/bin/winter-session-init || exit 1
+exec /usr/bin/river "$@"

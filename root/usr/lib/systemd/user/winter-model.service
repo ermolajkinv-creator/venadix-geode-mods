@@ -1,0 +1,8 @@
+[Unit]
+Description=Winter AI model
+[Service]
+Type=simple
+ExecStart=/usr/bin/python /usr/local/lib/winteros/ai.py backend
+Restart=on-failure
+RestartSec=4
+UMask=0077

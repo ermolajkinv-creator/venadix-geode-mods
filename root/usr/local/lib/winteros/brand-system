@@ -1,0 +1,26 @@
+#!/usr/bin/python3 -I
+"""Publish the distribution name and hicolor icon while retaining upstream OS identifiers."""
+import os
+from pathlib import Path
+import tempfile
+
+def apply(etc):
+    release=etc/"winteros-release"
+    version=next(line.split("=",1)[1] for line in release.read_text().splitlines() if line.startswith("VERSION="))
+    path=etc/"os-release"
+    settings=path.read_text().splitlines()
+    fields={"NAME":'"WinterOS"',"PRETTY_NAME":f'"WinterOS {version}"',"LOGO":"winteros"}
+    lines=[]
+    for line in settings:
+        key=line.partition("=")[0]
+        if key in fields: line=f"{key}={fields.pop(key)}"
+        lines.append(line)
+    lines.extend(f"{k}={v}" for k,v in fields.items())
+    with tempfile.NamedTemporaryFile(mode="w",dir=etc,delete=False) as out:
+        tmp=Path(out.name)
+        try:
+            out.write("\n".join(lines)+"\n")
+            out.flush();os.fchmod(out.fileno(),0o644);os.fsync(out.fileno())
+            os.replace(tmp,path)
+        finally: tmp.unlink(missing_ok=True)
+if __name__=="__main__": apply(Path("/etc"))

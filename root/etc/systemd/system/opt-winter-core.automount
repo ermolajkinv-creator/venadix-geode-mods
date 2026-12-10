@@ -1,0 +1,8 @@
+[Unit]
+Description=Mount WinterOS core26 on access
+
+[Automount]
+Where=/opt/winter/core
+
+[Install]
+WantedBy=local-fs.target

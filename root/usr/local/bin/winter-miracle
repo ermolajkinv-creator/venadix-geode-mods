@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+app=/opt/winter/miracle
+core=/opt/winter/core
+lib=usr/lib/x86_64-linux-gnu
+if ! ls /dev/dri/renderD* >/dev/null 2>&1; then
+    export GALLIUM_DRIVER="${GALLIUM_DRIVER:-softpipe}"
+fi
+export MIR_SERVER_PLATFORM_PATH="$app/$lib/mir/server-platform"
+export MIRACLE_WM_PLUGIN_MODULE="$app/$lib/miracle-wm/libmiracle-wm-plugins.so"
+export GBM_BACKENDS_PATH="$app/$lib/gbm"
+export LIBGL_DRIVERS_PATH="$app/$lib/dri"
+export LIBINPUT_QUIRKS_DIR="$app/usr/share/libinput"
+export DRIRC_CONFIGDIR="$app/usr/share/drirc.d"
+export __EGL_VENDOR_LIBRARY_DIRS="/usr/share/glvnd/egl_vendor.d:$app/usr/share/glvnd/egl_vendor.d"
+export XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:$app/usr/share"
+export TERMINAL="${TERMINAL:-kitty}"
+export PATH="$PATH:$app/usr/bin"
+exec "$core/$lib/ld-linux-x86-64.so.2" --library-path "$app/$lib:$core/$lib" "$app/usr/bin/miracle-wm" "$@"

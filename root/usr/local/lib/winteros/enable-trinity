@@ -1,0 +1,11 @@
+#!/bin/bash
+set -euo pipefail
+key=/usr/local/share/winteros/trinity.asc
+fingerprint=D6D6FAA25E9A3E4ECD9FBDBEC93AF1698685AD8B
+actual=$(gpg --batch --with-colons --show-keys "$key" | awk -F: '$1=="fpr" && !seen++ {print $10}')
+[[ "$actual" == "$fingerprint" ]]
+pacman-key --add "$key"
+pacman-key --lsign-key "$fingerprint"
+if ! pacman-conf --repo-list | grep -Fxq trinity; then
+    printf '\n[trinity]\nSigLevel = Required DatabaseOptional\nServer = https://ftp.fau.de/trinity/archlinux/$arch\nServer = https://mirrorservice.org/sites/trinitydesktop.org/trinity/archlinux/$arch\n' >> /etc/pacman.conf
+fi

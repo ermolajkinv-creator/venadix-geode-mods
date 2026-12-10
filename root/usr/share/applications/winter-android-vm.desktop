@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Android в QEMU
+Exec=winter-android vm
+Icon=computer
+Categories=Utility;

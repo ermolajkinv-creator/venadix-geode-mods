@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Локальный чат · Qwen
+Exec=winter-ai local
+Icon=utilities-terminal
+Categories=Utility;

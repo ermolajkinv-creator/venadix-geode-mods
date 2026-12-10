@@ -1,0 +1,10 @@
+#!/bin/sh
+exec kdialog --title 'Hyprland · Winter' --msgbox 'Super + Return — терминал
+Super + Space — приложения
+Super + E — файлы
+Super + F — во весь экран
+Super + стрелки — фокус
+Super + правая кнопка мыши — изменить размер
+Super + 1…9 — рабочие столы
+Alt + Shift — сменить язык
+Super + F1 — эта подсказка'

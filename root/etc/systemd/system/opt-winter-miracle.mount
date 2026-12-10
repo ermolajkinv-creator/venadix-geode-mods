@@ -1,0 +1,8 @@
+[Unit]
+Description=WinterOS miracle read-only runtime
+
+[Mount]
+What=/usr/local/share/winteros/media/miracle.snap
+Where=/opt/winter/miracle
+Type=squashfs
+Options=loop,ro,nodev,nosuid

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Изображение в текст · OCR
+Exec=winter-ai ocr
+Icon=document-edit
+Categories=Utility;

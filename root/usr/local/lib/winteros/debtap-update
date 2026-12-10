@@ -1,0 +1,24 @@
+#!/bin/bash
+set -euo pipefail
+export PATH=/usr/bin
+export LC_ALL=C
+(( EUID == 0 )) || { echo 'Базу обновляет администратор.' >&2; exit 1; }
+cache=/var/cache/debtap
+install -d -m755 "$cache"
+exec 9>/run/winter-debtap-update.lock
+flock 9
+stage=$(mktemp -d "$cache/.updating-XXXXXXXX")
+trap 'rm -r -- "$stage"' EXIT
+pkgfile --update
+fetch() { curl --fail --location --silent --show-error --retry 2 --proto '=https' --proto-redir '=https' "$1"; }
+for section in main non-free contrib; do
+    fetch "https://deb.debian.org/debian/dists/sid/$section/Contents-amd64.gz" | gzip -dc > "$stage/debian-$section-packages-files"
+done
+fetch https://archive.ubuntu.com/ubuntu/dists/noble/Contents-amd64.gz | gzip -dc > "$stage/ubuntu-packages-files"
+fetch https://raw.githubusercontent.com/helixarch/virtual-packages-list-generator/master/virtual-packages > "$stage/virtual-packages"
+fetch https://aur.archlinux.org/packages.gz | gzip -dc > "$stage/aur-packages"
+pactree -lu base | sort -u > "$stage/extended-base-packages-list"
+for f in "$stage"/*; do [[ -s $f ]]; done
+chmod 644 "$stage"/*
+mv -t "$cache" -- "$stage"/*
+printf '%s\n' 'Базы debtap готовы.'

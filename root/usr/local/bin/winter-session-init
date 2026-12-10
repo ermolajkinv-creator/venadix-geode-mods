@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+config=${XDG_CONFIG_HOME:-$HOME/.config}
+share=/usr/local/share/winteros/desktops
+mkdir -p "$config/river" "$config/mango"
+# noclobber also protects concurrent desktop starts.
+if [ ! -e "$config/river/init" ]; then
+    (set -C; umask 077; cat "$share/river-init" > "$config/river/init") && chmod u+x "$config/river/init"
+fi
+if [ ! -e "$config/mango/config.conf" ] && [ ! -e "$config/mango/config.toml" ]; then
+    (set -C; umask 077; cat "$share/mango.conf" > "$config/mango/config.conf")
+fi

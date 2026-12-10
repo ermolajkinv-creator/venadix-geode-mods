@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Download and open
+Name[ru]=Скачать и открыть
+GenericName=Download an APK or Windows application
+GenericName[ru]=Загрузка APK или программы Windows
+Exec=winter-fetch %u
+Terminal=false
+Icon=folder-download
+MimeType=x-scheme-handler/winter-install;
+Categories=Network;Utility;

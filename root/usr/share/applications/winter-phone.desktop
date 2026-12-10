@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Экран Android по USB
+Exec=winter-android phone
+Icon=phone
+Categories=Utility;

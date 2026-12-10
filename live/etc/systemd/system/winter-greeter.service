@@ -1,0 +1,11 @@
+[Unit]
+Description=WinterOS session selection
+Wants=winter-prepare-live.service
+After=winter-prepare-live.service systemd-user-sessions.service systemd-logind.service plymouth-quit.service getty@tty1.service
+Conflicts=getty@tty1.service
+PartOf=graphical.target
+[Service]
+# The original CachyOS greeter remains available if the live package transaction fails.
+ExecStart=/usr/local/lib/winteros/live-greeter
+Restart=on-failure
+RestartSec=3

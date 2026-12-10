@@ -1,0 +1,42 @@
+#!/bin/bash
+set -euo pipefail
+case "${1:-}" in
+    deepin) session=/usr/bin/dde-session; image=docker.io/library/archlinux:base; init_packages=systemd ;;
+    ukui) session=/usr/bin/ukui-session; image=docker.io/library/ubuntu:24.04; init_packages="systemd libpam-systemd" ;;
+    *) exit 2 ;;
+esac
+desktop=$1
+box="winter-desktop-$desktop"
+data="${XDG_DATA_HOME:-$HOME/.local/share}/winteros/desktops/$desktop"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/winteros"
+mkdir -p "$state" "$data/home"
+export DBX_CONTAINER_MANAGER=podman
+prepare() (
+    flock -x 9
+    podman info >/dev/null
+    if ! podman container exists "$box"; then
+        distrobox create --yes --init --name "$box" --home "$data/home" --additional-packages "$init_packages" --image "$image"
+    fi
+    distrobox enter --no-tty --name "$box" -- true
+    if [[ -f "$data/ready" ]] && podman exec "$box" test -x "$session"; then return; fi
+    if [[ "$desktop" == deepin ]]; then
+        podman exec --user 0 "$box" pacman -Syu --noconfirm --needed deepin-session deepin-control-center deepin-file-manager deepin-terminal
+    else
+        podman exec --user 0 "$box" apt-get update
+        podman exec --user 0 "$box" env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ukui-desktop-environment-core dbus-x11
+    fi
+    podman exec "$box" test -x "$session"
+    touch "$data/ready"
+) 9>"$state/prepare-$desktop.lock"
+if [[ "${2:-}" == --prepare ]]; then
+    prepare
+    exit
+fi
+if [[ ! -f "$data/ready" ]] || ! podman container exists "$box"; then
+    zenity --info --text="Сначала открой «Центр WinterOS» в другом рабочем столе и нажми «Подготовить» для $desktop. Для первой загрузки нужен интернет."
+    exit 1
+fi
+unset WAYLAND_DISPLAY
+export XDG_SESSION_TYPE=x11
+if [[ "$desktop" == deepin ]]; then export XDG_CURRENT_DESKTOP=Deepin; else export XDG_CURRENT_DESKTOP=UKUI; fi
+exec distrobox enter --no-tty --name "$box" -- dbus-run-session -- "$session"

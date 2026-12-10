@@ -1,0 +1,5 @@
+#!/bin/bash
+set -eu
+if [[ -x /usr/bin/sddm ]]; then exec /usr/bin/sddm; fi
+unit=$(cat /run/winter-original-greeter)
+systemctl --no-block start "$unit"

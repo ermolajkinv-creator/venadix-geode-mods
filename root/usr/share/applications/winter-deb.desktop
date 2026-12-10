@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Install Debian package
+Name[ru]=Установить пакет Debian
+Exec=/usr/local/bin/winter-deb %f
+Terminal=true
+Icon=system-software-install
+MimeType=application/vnd.debian.binary-package;application/x-deb;application/x-debian-package;
+Categories=System;PackageManager;
+NoDisplay=true

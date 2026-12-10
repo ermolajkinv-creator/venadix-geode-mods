@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Аудио в текст · Whisper
+Exec=winter-ai speech
+Icon=audio-input-microphone
+Categories=Utility;

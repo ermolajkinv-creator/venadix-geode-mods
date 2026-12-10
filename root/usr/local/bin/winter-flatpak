@@ -1,0 +1,28 @@
+#!/bin/bash
+set -euo pipefail
+m=/usr/local/share/winteros/media
+case ${1:-} in
+ nyarch) app=moe.nyarchlinux.assistant; bundle="$m/nyarchassistant.flatpak";;
+ sober) app=org.vinegarhq.Sober; bundle="$m/Sober.flatpak";;
+ *) exit 2;;
+esac
+prepare() {
+ flatpak --user remote-add --if-not-exists flathub /usr/local/share/winteros/flathub.flatpakrepo || return
+ if ! flatpak info --user "$app" >/dev/null 2>&1; then
+   flatpak --user install -y --noninteractive --no-deps --no-related --bundle "$bundle" || return
+ fi
+ [[ ${2:-} != --stage ]] || return 0
+ local ref
+ ref=$(flatpak info --user --show-runtime "$app") || return
+ if ! flatpak info "runtime/$ref" >/dev/null 2>&1; then
+   flatpak --user install -y --noninteractive flathub "runtime/$ref" || return
+ fi
+}
+(
+ flock -x 9 || exit
+ prepare "$@"
+) 9>"${XDG_RUNTIME_DIR:?}/winter-flatpak.lock" || {
+ [[ ${2:-} == --stage ]] || kdialog --error 'Не удалось подготовить приложение. Для первой загрузки среды GNOME с Flathub подключись к интернету и повтори запуск.'
+ exit 1
+}
+[[ -n ${2:-} ]] || exec flatpak run "$app"

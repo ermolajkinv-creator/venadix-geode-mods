@@ -1,0 +1,15 @@
+#!/bin/bash
+set -eu
+[[ $EUID -eq 0 ]] || exit 1
+src=/usr/local/share/winteros/media
+dest=/usr/share/waydroid-extra/images
+mkdir -p "$dest"
+exec 9>/run/winter-android-init.lock; flock 9
+for image in system vendor; do
+  [[ ! -s "$dest/$image.img" ]] || continue
+  tmp=$(mktemp "$dest/.image.XXXXXXXX"); trap 'rm -f -- "$tmp"' EXIT
+  archives=("$src"/lineage-*-"$image".zip)
+  unzip -p "${archives[0]}" "$image.img" >"$tmp"; test -s "$tmp"; chmod 644 "$tmp"; mv -- "$tmp" "$dest/$image.img"; trap - EXIT
+done
+[[ -s /var/lib/waydroid/waydroid.cfg ]] || waydroid init -i "$dest"
+systemctl start waydroid-container.service

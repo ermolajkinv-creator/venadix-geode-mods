@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Hyprland · Winter
+Comment=Waybar, Fuzzel, RU/EN · Super+F1
+Exec=Hyprland --config /usr/local/share/winteros/hyprland.lua
+Type=Application
+DesktopNames=Hyprland

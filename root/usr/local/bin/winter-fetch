@@ -1,0 +1,198 @@
+#!/usr/bin/python3
+"""Download a Windows or Android application and open it with WinterOS."""
+from email.message import Message
+from html import escape
+from pathlib import Path
+import http.client
+import itertools
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import unicodedata
+import urllib.parse
+import urllib.request
+import zipfile
+
+
+class Cancelled(Exception):
+    pass
+
+
+def https_url(value):
+    parsed = urllib.parse.urlsplit(value)
+    if (parsed.scheme.lower() != 'https' or not parsed.hostname or parsed.username is not None
+            or parsed.password is not None or any(ord(c) < 33 for c in value) or '\\' in value):
+        raise ValueError('Нужна прямая HTTPS-ссылка на приложение.')
+    return value
+
+
+class HttpsRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return super().redirect_request(req, fp, code, msg, headers, https_url(newurl))
+
+
+def response_name(url, final_url, headers):
+    message = Message()
+    message['Content-Disposition'] = headers.get('Content-Disposition', '')
+    names = [message.get_filename(), urllib.parse.unquote(urllib.parse.urlsplit(final_url).path),
+             urllib.parse.unquote(urllib.parse.urlsplit(url).path)]
+    for raw in names:
+        if not raw:
+            continue
+        name = raw.replace('\\', '/').rsplit('/', 1)[-1]
+        name = ''.join(c for c in name if not unicodedata.category(c).startswith('C')).strip().lstrip('.')
+        if Path(name).suffix.lower() in ('.apk', '.exe'):
+            # Leave space for a collision suffix and the extension on ext4.
+            stem = Path(name).stem.encode('utf-8')[:180].decode('utf-8', 'ignore')
+            return stem + Path(name).suffix
+    raise ValueError('Ссылка не указывает на APK или EXE. Скопируй прямую ссылку на файл.')
+
+
+def validate_file(path, suffix):
+    if suffix == '.apk':
+        try:
+            with zipfile.ZipFile(path) as archive:
+                manifest = archive.getinfo('AndroidManifest.xml')
+                if not manifest.file_size or manifest.is_dir():
+                    raise ValueError('Пустой AndroidManifest.xml.')
+        except (KeyError, zipfile.BadZipFile) as exc:
+            raise ValueError('В скачанном файле нет APK с манифестом Android.') from exc
+    else:
+        with path.open('rb') as stream:
+            header = stream.read(64)
+            if len(header) == 64 and header.startswith(b'MZ'):
+                stream.seek(struct.unpack_from('<I', header, 60)[0])
+                if stream.read(4) == b'PE\x00\x00':
+                    return
+        raise ValueError('Сервер вернул файл, который не распознаётся как Windows EXE.')
+
+
+def downloads_dir():
+    if shutil.which('xdg-user-dir'):
+        result = subprocess.run(['xdg-user-dir', 'DOWNLOAD'], capture_output=True, text=True)
+        if result.returncode == 0 and Path(result.stdout.strip()).is_absolute():
+            return Path(result.stdout.strip())
+    return Path.home() / 'Downloads'
+
+
+def publish(part, directory, name):
+    stem, suffix = Path(name).stem, Path(name).suffix
+    for index in itertools.count():
+        target = directory / (name if index == 0 else f'{stem} ({index}){suffix}')
+        try:
+            fd = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        except FileExistsError:
+            continue
+        os.close(fd)
+        try:
+            os.replace(part, target)
+        except OSError:
+            target.unlink(missing_ok=True)
+            raise
+        return target
+
+
+def fetch(url, directory, opener, confirm, progress):
+    https_url(url)
+    initial = urllib.parse.urlsplit(url)
+    label = urllib.parse.unquote(initial.path.rsplit('/',1)[-1]) or 'Файл приложения'
+    confirm(''.join(c for c in label if not unicodedata.category(c).startswith('C'))[:180], initial.netloc)
+    request = urllib.request.Request(url, headers={'User-Agent':'WinterOS/0.1.1', 'Accept-Encoding':'identity'})
+    with opener.open(request, timeout=30) as reply:
+        final = https_url(reply.geturl())
+        name = response_name(url, final, reply.headers)
+        total = int(reply.headers.get('Content-Length') or 0)
+        directory.mkdir(parents=True, exist_ok=True)
+        if total > shutil.disk_usage(directory).free:
+            raise OSError('В папке загрузок недостаточно свободного места.')
+        with tempfile.NamedTemporaryFile(dir=directory, prefix='.winter-', suffix='.part', delete=False) as stream:
+            part = Path(stream.name)
+        try:
+            with part.open('wb') as stream, progress(name, total) as report:
+                received = 0
+                while data := reply.read(256 * 1024):
+                    stream.write(data)
+                    received += len(data)
+                    report(received)
+                if not received or (total and received != total):
+                    raise OSError('Загрузка оборвалась. Попробуй ещё раз.')
+            validate_file(part, Path(name).suffix.lower())
+            return publish(part, directory, name)
+        finally:
+            part.unlink(missing_ok=True)
+
+
+def ask(name, host):
+    msg = f'{name}\nСайт: {host}\n\nСкачать файл в «Загрузки» и открыть его?'
+    if subprocess.run(['zenity','--question','--no-markup','--title=WinterOS',
+                       '--ok-label=Скачать и открыть','--cancel-label=Отмена','--text',msg]).returncode:
+        raise Cancelled()
+
+
+class Progress:
+    def __init__(self, name, size):
+        self.size = size
+        args = ['zenity','--progress','--title=Загрузка приложения','--text',escape(name),'--percentage=0','--auto-close']
+        if not size:
+            args.append('--pulsate')
+        self.process = subprocess.Popen(args,stdin=subprocess.PIPE,text=True)
+        self.last = -1
+
+    def __enter__(self):
+        return self.update
+
+    def update(self, received):
+        if self.process.poll() is not None:
+            raise Cancelled()
+        value = min(99, received * 100 // self.size) if self.size else received // (1024*1024)
+        if value == self.last:
+            return
+        self.last = value
+        try:
+            self.process.stdin.write(f'{value}\n' if self.size else f'# Получено {value} МиБ\n')
+            self.process.stdin.flush()
+        except BrokenPipeError as exc:
+            raise Cancelled() from exc
+
+    def __exit__(self, error_type, error, trace):
+        try:
+            if error_type is None:
+                self.process.stdin.write('100\n')
+            self.process.stdin.close()
+        except BrokenPipeError:
+            pass
+        if error_type is not None:
+            self.process.terminate()
+        result = self.process.wait()
+        if result and error_type is None:
+            raise Cancelled()
+
+
+def main():
+    if len(sys.argv) > 2:
+        raise ValueError('Можно открыть только одну ссылку за раз.')
+    if len(sys.argv) == 2:
+        value = sys.argv[1]
+        if value.startswith('winter-install:'):
+            value = value.removeprefix('winter-install:')
+    else:
+        dialog = subprocess.run(['zenity','--entry','--title=Скачать и открыть','--text=Прямая HTTPS-ссылка на APK или EXE'], capture_output=True, text=True)
+        if dialog.returncode: return
+        value = dialog.stdout.strip()
+    target = fetch(value, downloads_dir(), urllib.request.build_opener(HttpsRedirect()), ask, Progress)
+    argv = ['winter-android','open'] if target.suffix.lower() == '.apk' else ['winter-exe']
+    os.execvp(argv[0], argv + [str(target)])
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Cancelled:
+        pass
+    except (OSError, ValueError, http.client.HTTPException) as exc:
+        subprocess.run(['zenity','--error','--no-markup','--title=WinterOS','--text',str(exc)])
+        sys.exit(1)

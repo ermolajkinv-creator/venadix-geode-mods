@@ -1,0 +1,20 @@
+#!/bin/bash
+set -eu
+usage() {
+    printf '%s\n' 'WinterC — игровой режим WinterOS' \
+        'Linux: winterc команда-игры [аргументы...]' \
+        'Wine: winterc ./game.exe [аргументы...]' \
+        'Steam: winterc %command%' \
+        'Состояние: winterc --status'
+}
+case "${1:-}" in
+    ""|-h|--help) usage; exit 0 ;;
+    --status) exec /usr/bin/gamemoded -s ;;
+    --) shift ;;
+esac
+(( $# )) || { usage >&2; exit 2; }
+# Steam/Proton already supplies the runner; preserve each original argument.
+if [[ ${1,,} == *.exe && -f $1 ]]; then
+    set -- /usr/local/bin/winter-exe "$@"
+fi
+exec /usr/bin/gamemoderun "$@"

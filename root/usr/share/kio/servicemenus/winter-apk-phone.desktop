@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Service
+MimeType=application/vnd.android.package-archive;
+X-KDE-RequiredNumberOfUrls=1
+Actions=phone;
+
+[Desktop Action phone]
+Name=Send to Android phone via USB
+Name[ru]=Отправить на телефон по USB
+Icon=phone
+Exec=winter-android phone %f

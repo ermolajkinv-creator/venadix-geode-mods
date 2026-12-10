@@ -1,0 +1,43 @@
+#!/usr/bin/python3
+from pathlib import Path
+import hashlib
+import os
+import subprocess
+import sys
+import tempfile
+
+
+def pin(path):
+    path = path.resolve(strict=True)
+    if not path.is_file() or path.suffix.lower() != '.exe':
+        raise ValueError('Выбери Windows EXE.')
+    # Store only a stable key in Exec. Keep the untrusted file name out of Exec syntax.
+    name = ''.join(c for c in path.stem if c.isprintable()).replace('\\', '\\\\')
+    key = hashlib.sha256(os.fsencode(path)).hexdigest()
+    data = Path(os.environ.get('XDG_DATA_HOME', Path.home()/'.local/share'))
+    links = data/'winteros'/'portable'; links.mkdir(parents=True,exist_ok=True)
+    entry = links/key
+    try:
+        entry.symlink_to(path)
+    except FileExistsError:
+        if not entry.is_symlink() or entry.readlink()!=path:
+            raise ValueError('Этот ярлык уже занят.')
+    apps = data/'applications'; apps.mkdir(parents=True,exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode='w',encoding='utf-8',dir=apps,delete=False) as out:
+        out.write(f'[Desktop Entry]\nType=Application\nName={name}\nExec=winter-pin-exe --run {key}\nIcon=wine\nCategories=Utility;\n')
+    os.replace(out.name, apps/('winter-portable-'+key+'.desktop'))
+
+
+if __name__=='__main__':
+    try:
+        if len(sys.argv)==3 and sys.argv[1]=='--run':
+            import re
+            if not re.fullmatch('[a-f0-9]{64}', sys.argv[2]):
+                raise ValueError('Неверный ярлык.')
+            path=Path(os.environ.get('XDG_DATA_HOME',Path.home()/'.local/share'))/'winteros'/'portable'/sys.argv[2]
+            os.execlp('winter-exe','winter-exe',str(path.resolve(strict=True)))
+        pin(Path(sys.argv[1]))
+        subprocess.run(['kdialog','--passivepopup','Ярлык добавлен в меню приложений.', '4'])
+    except (ValueError,OSError) as exc:
+        subprocess.run(['zenity','--error','--no-markup','--text',str(exc)])
+        sys.exit(1)

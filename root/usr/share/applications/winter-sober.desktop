@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Roblox · Sober
+Exec=winter-flatpak sober
+Icon=applications-games
+Categories=Utility;

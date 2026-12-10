@@ -1,0 +1,12 @@
+#!/bin/bash
+set -eu
+winter-apps-setup
+winter-session-init
+state="${XDG_STATE_HOME:-$HOME/.local/state}/winteros"
+mkdir -p "$state"
+exec 9>"$state/initialize.lock"
+flock -n 9 || exit 0
+[[ ! -f "$state/initialized-v1" ]] || exit 0
+winter-flatpak nyarch --stage
+winter-flatpak sober --stage
+touch "$state/initialized-v1"

@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Miracle-WM
+Exec=/usr/local/bin/winter-miracle
+TryExec=/usr/local/bin/winter-miracle

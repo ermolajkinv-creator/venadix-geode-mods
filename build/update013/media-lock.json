@@ -1,0 +1,688 @@
+[
+  {
+    "file": "pkgs/nix-2.36.0-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/nix-2.36.0-1-x86_64.pkg.tar.zst",
+    "sha256": "755ed53e0ef262528b19d2e24368726660dc6689f502f965f10213bab405989b",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/nix-2.36.0-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/n/nix/nix-2.36.0-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/nix-2.36.0-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/nix-2.36.0-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "23712a27f71e14d4958f521230c9e5644d64c23f4d6c3284884fc3a34e2daace",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/nix-2.36.0-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/n/nix/nix-2.36.0-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/namcap-3.6.0-3-any.pkg.tar.zst",
+    "iso": "/winter/pkgs/namcap-3.6.0-3-any.pkg.tar.zst",
+    "sha256": "d7b94309c8b5352fb89ab4c27499db9d1df60516d70beb8588b06f80ab32c894",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/namcap-3.6.0-3-any.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/n/namcap/namcap-3.6.0-3-any.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/namcap-3.6.0-3-any.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/namcap-3.6.0-3-any.pkg.tar.zst.sig",
+    "sha256": "28d2a316f0f9102388ae4cbe2128520fc9d18efdaf97c9dfb4ac00d6355512f8",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/namcap-3.6.0-3-any.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/n/namcap/namcap-3.6.0-3-any.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/pacman-contrib-1.13.1-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/pacman-contrib-1.13.1-1-x86_64.pkg.tar.zst",
+    "sha256": "190d0a557a7863023007407832bf8003345e12ee9cc39f6e3c740b4b56cd234e",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/pacman-contrib-1.13.1-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/p/pacman-contrib/pacman-contrib-1.13.1-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/pacman-contrib-1.13.1-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/pacman-contrib-1.13.1-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "c9d55629a83a2aaa7855759dd413c5427f1ff725fc0f97f301abffb8a5486c8e",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/pacman-contrib-1.13.1-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/p/pacman-contrib/pacman-contrib-1.13.1-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/gamemode-1.8.2-3-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/gamemode-1.8.2-3-x86_64.pkg.tar.zst",
+    "sha256": "d0e66c14895a38512e01445ee1f110f08a5ec8faeae831b7fd295783384fab20",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/gamemode-1.8.2-3-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/g/gamemode/gamemode-1.8.2-3-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/gamemode-1.8.2-3-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/gamemode-1.8.2-3-x86_64.pkg.tar.zst.sig",
+    "sha256": "ef7ddd7026e0fb6f18bc480280bae2a6e70a143d7bdb020bf4f9d2ef0b3d9337",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/gamemode-1.8.2-3-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/g/gamemode/gamemode-1.8.2-3-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/lib32-gamemode-1.8.2-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/lib32-gamemode-1.8.2-1-x86_64.pkg.tar.zst",
+    "sha256": "9f3f9a91a792b1a65428ac3b7bb04c02d44c64e72c119e7c2b152c92a430391e",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/multilib/os/x86_64/lib32-gamemode-1.8.2-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/lib32-gamemode-1.8.2-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/lib32-gamemode-1.8.2-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "8efd1f4a02ef9d6596c5505aff5eec1b455b3943b3280a2e590eb4732630785a",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/multilib/os/x86_64/lib32-gamemode-1.8.2-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/aws-crt-cpp-0.43.8-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/aws-crt-cpp-0.43.8-1-x86_64.pkg.tar.zst",
+    "sha256": "bcd92f606f16173809bc84d0f94fb9d8129386adfbfd774d1ebf201cd7f3202c",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aws-crt-cpp-0.43.8-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/a/aws-crt-cpp/aws-crt-cpp-0.43.8-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/aws-crt-cpp-0.43.8-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/aws-crt-cpp-0.43.8-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "fd0423f3ea441b7ef28ae8263d63e6deda9d1f15e3575886f06b411a29e3f77a",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aws-crt-cpp-0.43.8-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/a/aws-crt-cpp/aws-crt-cpp-0.43.8-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/aws-c-auth-1.0.0-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/aws-c-auth-1.0.0-1-x86_64.pkg.tar.zst",
+    "sha256": "32098be806131c7f61d8e82812aa1e0b10071cec94599cae35a8c7d677721866",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aws-c-auth-1.0.0-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/a/aws-c-auth/aws-c-auth-1.0.0-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/aws-c-auth-1.0.0-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/aws-c-auth-1.0.0-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "44f004f2044d3aa2665bff5df8c78c272c24adcae86f71d6e43e5910214846ca",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aws-c-auth-1.0.0-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/a/aws-c-auth/aws-c-auth-1.0.0-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/aws-c-common-1.0.2-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/aws-c-common-1.0.2-1-x86_64.pkg.tar.zst",
+    "sha256": "7649bf983a9b612016812985b8c727a8550447f2b751a94c7f1e9899d86400e2",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aws-c-common-1.0.2-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/a/aws-c-common/aws-c-common-1.0.2-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/aws-c-common-1.0.2-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/aws-c-common-1.0.2-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "501aa023c503cf85fb4610e16175830fb42bb30481cec10f8aee52fa9d2373ed",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aws-c-common-1.0.2-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/a/aws-c-common/aws-c-common-1.0.2-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/editline-2.1.0-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/editline-2.1.0-1-x86_64.pkg.tar.zst",
+    "sha256": "2ff2eda290f697af4ce7f66414b9bc4364d0f75d420964629d2342e7f16612a7",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/editline-2.1.0-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/e/editline/editline-2.1.0-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/editline-2.1.0-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/editline-2.1.0-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "d1c57b51f69c01204a4fb617a1b974e0af607fde6a122f064d87c10052740b60",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/editline-2.1.0-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/e/editline/editline-2.1.0-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/gc-8.2.12-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/gc-8.2.12-1-x86_64.pkg.tar.zst",
+    "sha256": "f81f6053b8986150529ad125827f00cc8f7652f827cea34fe3f0e97ce078434e",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/core/os/x86_64/gc-8.2.12-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/g/gc/gc-8.2.12-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/gc-8.2.12-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/gc-8.2.12-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "dee7cad686cda712b301bb86735f9de9da9c445ee05c3da7807783fae1e2ab2c",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/core/os/x86_64/gc-8.2.12-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/g/gc/gc-8.2.12-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/libcpuid-0.8.2-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/libcpuid-0.8.2-1-x86_64.pkg.tar.zst",
+    "sha256": "5f2ad09560e1898f00e9963d15a0efb828285cc071bee961176a8f798a960b12",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/libcpuid-0.8.2-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/l/libcpuid/libcpuid-0.8.2-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/libcpuid-0.8.2-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/libcpuid-0.8.2-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "1941e87de2697f7e42d33c05093e511bac3f6baeeaf0f18ac61a5a1bcdf1f23e",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/libcpuid-0.8.2-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/l/libcpuid/libcpuid-0.8.2-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/lowdown-3.2.1-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/lowdown-3.2.1-1-x86_64.pkg.tar.zst",
+    "sha256": "6500037933692dc0c38211b142779fa54d554463a710d91b12912e5994c90a19",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/lowdown-3.2.1-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/l/lowdown/lowdown-3.2.1-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/lowdown-3.2.1-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/lowdown-3.2.1-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "586dd8aed80dd9d66a51ac12b6a73c5a44d327226ca92fe0bebb0ec45c6936ec",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/lowdown-3.2.1-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/l/lowdown/lowdown-3.2.1-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/nix-busybox-1.37.0-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/nix-busybox-1.37.0-1-x86_64.pkg.tar.zst",
+    "sha256": "26214f4b3a5a4f78ac768de54c4b764ba42d6e6c0d189e3ea684a1ded9cb34d7",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/nix-busybox-1.37.0-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/n/nix-busybox/nix-busybox-1.37.0-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/nix-busybox-1.37.0-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/nix-busybox-1.37.0-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "7818467c1d9e9b5c51939ae32370ef228f7915db6f06c5dc44cbffc0c8453469",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/nix-busybox-1.37.0-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/n/nix-busybox/nix-busybox-1.37.0-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/nlohmann-json-3.12.0-3-any.pkg.tar.zst",
+    "iso": "/winter/pkgs/nlohmann-json-3.12.0-3-any.pkg.tar.zst",
+    "sha256": "ee80739bc75fbec384b78751143f2561d058985899b435fd68e55ad068f75f04",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/nlohmann-json-3.12.0-3-any.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/n/nlohmann-json/nlohmann-json-3.12.0-3-any.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/nlohmann-json-3.12.0-3-any.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/nlohmann-json-3.12.0-3-any.pkg.tar.zst.sig",
+    "sha256": "4151b23c5693ed4be641b5d82e8d1ba56fdfa0f3a49dda3f6fda0fa601a81198",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/nlohmann-json-3.12.0-3-any.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/n/nlohmann-json/nlohmann-json-3.12.0-3-any.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/elfutils-0.197-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/elfutils-0.197-1-x86_64.pkg.tar.zst",
+    "sha256": "157a4cb9139add5178c347543f3cc48edac0bcae5056d4e84c0d9d387b08caee",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/core/os/x86_64/elfutils-0.197-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/e/elfutils/elfutils-0.197-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/elfutils-0.197-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/elfutils-0.197-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "20daff4f75260ade15953dce7a2ce1be0564d95e5e22d694ff6d8ce7c572e6c8",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/core/os/x86_64/elfutils-0.197-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/e/elfutils/elfutils-0.197-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/pkgconf-3.0.11-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/pkgconf-3.0.11-1-x86_64.pkg.tar.zst",
+    "sha256": "da534ddab613748216815fbe9b2dfe7cebe8fec913cbc2da90033e84cf7d7d54",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/core/os/x86_64/pkgconf-3.0.11-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/p/pkgconf/pkgconf-3.0.11-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/pkgconf-3.0.11-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/pkgconf-3.0.11-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "152d5fe8b85908459fca979415b0fa313366157ea9ce322068465f7642d41051",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/core/os/x86_64/pkgconf-3.0.11-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/p/pkgconf/pkgconf-3.0.11-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/pyalpm-0.12.0-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/pyalpm-0.12.0-1-x86_64.pkg.tar.zst",
+    "sha256": "fcb7d0a7918813430e76d7f04970db2c6d0f1ed03b551520b95850fe69940662",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/pyalpm-0.12.0-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/p/pyalpm/pyalpm-0.12.0-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/pyalpm-0.12.0-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/pyalpm-0.12.0-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "b8d67b52cb5c2439a0c8a7be4e6e8f27a352e2f9a52d0b3d14dfe722d078380f",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/pyalpm-0.12.0-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/p/pyalpm/pyalpm-0.12.0-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/python-license-expression-30.4.4-2-any.pkg.tar.zst",
+    "iso": "/winter/pkgs/python-license-expression-30.4.4-2-any.pkg.tar.zst",
+    "sha256": "ac76300a0681322822a7061f97dd53bdc0c5e5742ec052057f2f9e56ef1c1310",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/python-license-expression-30.4.4-2-any.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/p/python-license-expression/python-license-expression-30.4.4-2-any.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/python-license-expression-30.4.4-2-any.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/python-license-expression-30.4.4-2-any.pkg.tar.zst.sig",
+    "sha256": "5f1b2ea94b2d06fe06f31264ff8fe718881312ff9c3b69eef1b373f7e815b22f",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/python-license-expression-30.4.4-2-any.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/p/python-license-expression/python-license-expression-30.4.4-2-any.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/python-pyelftools-0.33-1-any.pkg.tar.zst",
+    "iso": "/winter/pkgs/python-pyelftools-0.33-1-any.pkg.tar.zst",
+    "sha256": "841bd44ba6c6d117590acc688ab683aa548772499d4b2b66abef2b6cee1f3883",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/python-pyelftools-0.33-1-any.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/p/python-pyelftools/python-pyelftools-0.33-1-any.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/python-pyelftools-0.33-1-any.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/python-pyelftools-0.33-1-any.pkg.tar.zst.sig",
+    "sha256": "e075c1c132eca7c60f15c74cdb438f70d288ec34f16ca44c6e7f03614f6d38f7",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/python-pyelftools-0.33-1-any.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/p/python-pyelftools/python-pyelftools-0.33-1-any.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/lib32-dbus-1.16.4-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/lib32-dbus-1.16.4-1-x86_64.pkg.tar.zst",
+    "sha256": "604a72475e644e0797977904ba13cc6d444f28e396ae43ec1cc6e5e00b6b7f0f",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/multilib/os/x86_64/lib32-dbus-1.16.4-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/lib32-dbus-1.16.4-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/lib32-dbus-1.16.4-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "1f77a7164e25366e2fb1298c6463beecf3235e4cac9fbd586ee6e3b7708193b8",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/multilib/os/x86_64/lib32-dbus-1.16.4-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/lib32-gcc-libs-16.2.1+r23+gd564253eb6c8-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/lib32-gcc-libs-16.2.1+r23+gd564253eb6c8-1-x86_64.pkg.tar.zst",
+    "sha256": "21fde8d5c5fda174b0277515fb6e49a450763a9c8a05f1956f719779e459465a",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/core/os/x86_64/lib32-gcc-libs-16.2.1+r23+gd564253eb6c8-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/l/lib32-gcc-libs/lib32-gcc-libs-16.2.1+r23+gd564253eb6c8-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/lib32-gcc-libs-16.2.1+r23+gd564253eb6c8-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/lib32-gcc-libs-16.2.1+r23+gd564253eb6c8-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "701f874cbfaf61d6647b0209983a5e8b90016ecd3288b5ff0938c5d42419abb0",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/core/os/x86_64/lib32-gcc-libs-16.2.1+r23+gd564253eb6c8-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/l/lib32-gcc-libs/lib32-gcc-libs-16.2.1+r23+gd564253eb6c8-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/lib32-glibc-2.44+r78+gfcfb867c58ab-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/lib32-glibc-2.44+r78+gfcfb867c58ab-1-x86_64.pkg.tar.zst",
+    "sha256": "a58a36181362579f3d2cedeb7d923821f8a5e119c2e0e562ffd4c86f539f0fb3",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/core/os/x86_64/lib32-glibc-2.44+r78+gfcfb867c58ab-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/l/lib32-glibc/lib32-glibc-2.44+r78+gfcfb867c58ab-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/lib32-glibc-2.44+r78+gfcfb867c58ab-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/lib32-glibc-2.44+r78+gfcfb867c58ab-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "852a47113ccb9fde4b56d2705e8dcbb2ed7aa6d468cd79ffed85be4acc452462",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/core/os/x86_64/lib32-glibc-2.44+r78+gfcfb867c58ab-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/l/lib32-glibc/lib32-glibc-2.44+r78+gfcfb867c58ab-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/lib32-systemd-262.2-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/lib32-systemd-262.2-1-x86_64.pkg.tar.zst",
+    "sha256": "f3631dfcc2981f611dc9dc2b96228195fb33f9a5c2e6af6348896617c3ea86c7",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/multilib/os/x86_64/lib32-systemd-262.2-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/lib32-systemd-262.2-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/lib32-systemd-262.2-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "d1e0afff01db1067a83905adaeb291b0551a6e05e377df4da6b31a4b3739b4a8",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/multilib/os/x86_64/lib32-systemd-262.2-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/aws-c-cal-1.0.0-2-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/aws-c-cal-1.0.0-2-x86_64.pkg.tar.zst",
+    "sha256": "522a7ecdacc1e6cd4f5440635480c9cfffe4987ec9ca3b0a48f24bf6fe9f8865",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aws-c-cal-1.0.0-2-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/a/aws-c-cal/aws-c-cal-1.0.0-2-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/aws-c-cal-1.0.0-2-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/aws-c-cal-1.0.0-2-x86_64.pkg.tar.zst.sig",
+    "sha256": "fff8dd9093c0dfdff9f92046594e287a17d425336d764ee5f3cfe23289a2c15f",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aws-c-cal-1.0.0-2-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/a/aws-c-cal/aws-c-cal-1.0.0-2-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/aws-c-event-stream-1.0.0-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/aws-c-event-stream-1.0.0-1-x86_64.pkg.tar.zst",
+    "sha256": "55ad8b4e9c0f6e3c405423fd10bcdc8ac9cdb2502456a95c188f75b86faec186",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aws-c-event-stream-1.0.0-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/a/aws-c-event-stream/aws-c-event-stream-1.0.0-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/aws-c-event-stream-1.0.0-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/aws-c-event-stream-1.0.0-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "63e57c72e4721156b354e43bede6f456954b5d8e8a0696d8b3f6d6d1b379d292",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aws-c-event-stream-1.0.0-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/a/aws-c-event-stream/aws-c-event-stream-1.0.0-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/aws-c-http-1.0.0-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/aws-c-http-1.0.0-1-x86_64.pkg.tar.zst",
+    "sha256": "152f63147761260f137bc62c9019e340dc13c8cbafc0f3909ccca27e5d4b0867",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aws-c-http-1.0.0-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/a/aws-c-http/aws-c-http-1.0.0-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/aws-c-http-1.0.0-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/aws-c-http-1.0.0-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "b2e409769e8412c507b69d5dbc8dcc241fdf63f4e1d8d7438d223f7947fb098b",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aws-c-http-1.0.0-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/a/aws-c-http/aws-c-http-1.0.0-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/aws-c-io-1.0.0-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/aws-c-io-1.0.0-1-x86_64.pkg.tar.zst",
+    "sha256": "f8cdc67e2b5a918944ff32d7b5047b6f3363bc1abca72b313b56ae4fb81260ea",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aws-c-io-1.0.0-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/a/aws-c-io/aws-c-io-1.0.0-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/aws-c-io-1.0.0-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/aws-c-io-1.0.0-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "a94bf565ae8cf065ba0c12723551ec4764ed07332723551ee80921c5497c2b52",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aws-c-io-1.0.0-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/a/aws-c-io/aws-c-io-1.0.0-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/aws-c-mqtt-1.0.0-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/aws-c-mqtt-1.0.0-1-x86_64.pkg.tar.zst",
+    "sha256": "d91ae415c773aa2dfc0f9cb115a09cb0f556e1e9284dd62a83d0ebbfb6da05a7",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aws-c-mqtt-1.0.0-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/a/aws-c-mqtt/aws-c-mqtt-1.0.0-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/aws-c-mqtt-1.0.0-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/aws-c-mqtt-1.0.0-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "439789b055b98c1522beb83be3031e32012d4cbe9299c01b072484a88778bae5",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aws-c-mqtt-1.0.0-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/a/aws-c-mqtt/aws-c-mqtt-1.0.0-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/aws-c-s3-1.3.0-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/aws-c-s3-1.3.0-1-x86_64.pkg.tar.zst",
+    "sha256": "b54f885fca917bfc53433fb826c4ac1e2e03d4e3039a32d799e216c5bf2fe360",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aws-c-s3-1.3.0-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/a/aws-c-s3/aws-c-s3-1.3.0-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/aws-c-s3-1.3.0-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/aws-c-s3-1.3.0-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "fc0fc640dcbe93c12fb20022c7a63da4099502622ee27af86833584d0f9712aa",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aws-c-s3-1.3.0-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/a/aws-c-s3/aws-c-s3-1.3.0-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/aws-c-sdkutils-1.0.0-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/aws-c-sdkutils-1.0.0-1-x86_64.pkg.tar.zst",
+    "sha256": "a801fa4acb2ae8231aa736c7c3504269008e394617c28d6d88630fa0c6eff8a2",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aws-c-sdkutils-1.0.0-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/a/aws-c-sdkutils/aws-c-sdkutils-1.0.0-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/aws-c-sdkutils-1.0.0-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/aws-c-sdkutils-1.0.0-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "6e8592a7b33c72d0fe1719790bac5e6768f480082b66380a5031262bf7fe31a4",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aws-c-sdkutils-1.0.0-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/a/aws-c-sdkutils/aws-c-sdkutils-1.0.0-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/aws-checksums-1.0.1-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/aws-checksums-1.0.1-1-x86_64.pkg.tar.zst",
+    "sha256": "46acc4295ffdbe964e43b074a483d0460ac6cdcf4d50429eef28332225a5d972",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aws-checksums-1.0.1-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/a/aws-checksums/aws-checksums-1.0.1-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/aws-checksums-1.0.1-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/aws-checksums-1.0.1-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "34431dc206cf1c5277f0340941e8d18441b3fe27a701ed20df543cf5f3bf12b1",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aws-checksums-1.0.1-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/a/aws-checksums/aws-checksums-1.0.1-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/python-boolean.py-5.0-2-any.pkg.tar.zst",
+    "iso": "/winter/pkgs/python-boolean.py-5.0-2-any.pkg.tar.zst",
+    "sha256": "c41afe7daa089dfc2b5f729d584fb7423e92f0a5a7440e095208a59872a09383",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/python-boolean.py-5.0-2-any.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/p/python-boolean.py/python-boolean.py-5.0-2-any.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/python-boolean.py-5.0-2-any.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/python-boolean.py-5.0-2-any.pkg.tar.zst.sig",
+    "sha256": "ef164806436f6a26ea603df8566619726fa575a731e3baeaabcadfaa3acde8f1",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/python-boolean.py-5.0-2-any.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/p/python-boolean.py/python-boolean.py-5.0-2-any.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/lib32-libgcrypt-1.12.4-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/lib32-libgcrypt-1.12.4-1-x86_64.pkg.tar.zst",
+    "sha256": "0dd59383007e5fe8325766f48f73ca7ce773408661f588b608c7772e44bcd51b",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/multilib/os/x86_64/lib32-libgcrypt-1.12.4-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/lib32-libgcrypt-1.12.4-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/lib32-libgcrypt-1.12.4-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "1ce5c4a48f46d0af734de380055910ac7859128f23a732d7e9c3948172ffaf6b",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/multilib/os/x86_64/lib32-libgcrypt-1.12.4-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/lib32-libxcrypt-4.5.2-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/lib32-libxcrypt-4.5.2-1-x86_64.pkg.tar.zst",
+    "sha256": "3bae1d5f5a274fcec8e78dbc7edeef6bfebb1e2a4458e3cb7178e1ec7f034729",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/multilib/os/x86_64/lib32-libxcrypt-4.5.2-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/lib32-libxcrypt-4.5.2-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/lib32-libxcrypt-4.5.2-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "b415dbc71548fd1473ba7901e1ae2f0644fcf76dd0243c0dd5d95c701ca3aa20",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/multilib/os/x86_64/lib32-libxcrypt-4.5.2-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/lib32-xz-5.8.4-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/lib32-xz-5.8.4-1-x86_64.pkg.tar.zst",
+    "sha256": "c29aea78d888f816f45c0876ae41ee29afb07f56f20e383fd66782849791760a",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/multilib/os/x86_64/lib32-xz-5.8.4-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/lib32-xz-5.8.4-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/lib32-xz-5.8.4-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "8e15fdde56e2d1ff8c21ab38bd76ffdfd95bf7444fe6a58fd95c686aa8693a42",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/multilib/os/x86_64/lib32-xz-5.8.4-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/lib32-zstd-1.5.7-2-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/lib32-zstd-1.5.7-2-x86_64.pkg.tar.zst",
+    "sha256": "5854c3d9e475b431f13e9e813001e47a478ac9d941ea1acf072fe7d9f3d3c358",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/multilib/os/x86_64/lib32-zstd-1.5.7-2-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/lib32-zstd-1.5.7-2-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/lib32-zstd-1.5.7-2-x86_64.pkg.tar.zst.sig",
+    "sha256": "ecf9a0322047a3a14fc309702a227ce3f7dd83182d4781267d706556650deef9",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/multilib/os/x86_64/lib32-zstd-1.5.7-2-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/aws-c-compression-1.0.0-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/aws-c-compression-1.0.0-1-x86_64.pkg.tar.zst",
+    "sha256": "a8fe4b2fd3aec2f0f565696edda0f0b1af7bd7826c666455ac6e00711b18ec75",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aws-c-compression-1.0.0-1-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/a/aws-c-compression/aws-c-compression-1.0.0-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/aws-c-compression-1.0.0-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/aws-c-compression-1.0.0-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "eab7a3bae3386689478d5f8362d76b85e31887219806779f8a88b4d12075713e",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/aws-c-compression-1.0.0-1-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/a/aws-c-compression/aws-c-compression-1.0.0-1-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/s2n-tls-1.7.11-2-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/s2n-tls-1.7.11-2-x86_64.pkg.tar.zst",
+    "sha256": "5c1efdd44d87e316a0c3fb57fab3b75e5231087f0a318ce3759bfe7d5fa8065b",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/s2n-tls-1.7.11-2-x86_64.pkg.tar.zst",
+      "https://archive.archlinux.org/packages/s/s2n-tls/s2n-tls-1.7.11-2-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/s2n-tls-1.7.11-2-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/s2n-tls-1.7.11-2-x86_64.pkg.tar.zst.sig",
+    "sha256": "1a27c9132a2032697fb968c5a277f4d1dd1858f65163e93c55b0a7e37d4eaaf3",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/extra/os/x86_64/s2n-tls-1.7.11-2-x86_64.pkg.tar.zst.sig",
+      "https://archive.archlinux.org/packages/s/s2n-tls/s2n-tls-1.7.11-2-x86_64.pkg.tar.zst.sig"
+    ]
+  },
+  {
+    "file": "pkgs/lib32-libgpg-error-1.61-1-x86_64.pkg.tar.zst",
+    "iso": "/winter/pkgs/lib32-libgpg-error-1.61-1-x86_64.pkg.tar.zst",
+    "sha256": "3897c33504c26add53869eae867f316be28298272ffe4c0cba2ab1296941e7ab",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/multilib/os/x86_64/lib32-libgpg-error-1.61-1-x86_64.pkg.tar.zst"
+    ]
+  },
+  {
+    "file": "pkgs/lib32-libgpg-error-1.61-1-x86_64.pkg.tar.zst.sig",
+    "iso": "/winter/pkgs/lib32-libgpg-error-1.61-1-x86_64.pkg.tar.zst.sig",
+    "sha256": "3dc8cfa21d984f826a416297936d3e8b5b054653d5b077f5f049176c3f677b5e",
+    "urls": [
+      "https://archive.archlinux.org/repos/2026/11/22/multilib/os/x86_64/lib32-libgpg-error-1.61-1-x86_64.pkg.tar.zst.sig"
+    ]
+  }
+]

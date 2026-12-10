@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Модель и ускорение ИИ
+Exec=python /usr/local/lib/winteros/ai.py settings
+Icon=preferences-system
+Categories=Utility;

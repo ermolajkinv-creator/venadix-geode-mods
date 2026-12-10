@@ -1,0 +1,51 @@
+#!/usr/bin/python3 -I
+"""Translate the supported apt vocabulary into native Arch package operations."""
+import os
+from pathlib import Path
+import re
+import sys
+
+HELP = """WinterOS · apt → pacman
+apt install ПАКЕТ [ПАКЕТ ...]    установка из репозиториев pacman
+apt install ./файл.deb          преобразование через debtap и установка
+apt remove ПАКЕТ                удаление
+apt search СТРОКА               поиск
+apt show ПАКЕТ                  информация из репозитория
+apt list --installed            список установленных
+apt update                      проверить доступные обновления в отдельной базе
+apt upgrade                     обновить систему целиком
+Для установки и удаления можно использовать sudo apt."""
+def main(argv):
+    if not argv or argv in (["--help"],["-h"],["help"]):
+        print(HELP)
+        return 0
+    yes=any(a in ("-y","--yes","--assume-yes") for a in argv)
+    args=[a for a in argv if a not in ("-y","--yes","--assume-yes")]
+    cmd,*items=args or [""]
+    pac="/usr/bin/pacman"
+    if cmd=="update" and not items:
+        import subprocess
+        r=subprocess.run(["/usr/bin/checkupdates"]).returncode
+        return 0 if r==2 else r
+    if cmd=="list" and items==["--installed"]: call=[pac,"-Q"]
+    elif cmd=="search" and items and all(i and not i.startswith("-") for i in items):
+        call=[pac,"-Ss","--",*items]
+    elif cmd in ("upgrade","full-upgrade") and not items:call=[pac,"-Syu"]
+    elif cmd=="install" and any(i.lower().endswith(".deb") or i.startswith(("./","/","../")) for i in items):
+        if len(items)!=1 or not items[0].lower().endswith(".deb"):
+            sys.exit("Укажите один файл .deb за раз.")
+        f=Path(items[0]).resolve(strict=True)
+        call=["/usr/local/bin/winter-deb",str(f)]
+    elif cmd in ("install","remove","show") and items and all(re.fullmatch(r"[a-zA-Z0-9@_+][a-zA-Z0-9@._+:-]*(/[a-zA-Z0-9@_+][a-zA-Z0-9@._+:-]*)?",i) for i in items):
+        flag={"install":["-S","--needed"],"remove":["-R"],"show":["-Si"]}[cmd]
+        call=[pac,*flag,"--",*items]
+    else:
+        print(HELP,file=sys.stderr)
+        return 2
+    if call[0]==pac and cmd in ("upgrade","full-upgrade","install","remove"):
+        if yes:call.insert(2,"--noconfirm")
+        if os.geteuid()!=0:call=["/usr/bin/sudo",*call]
+    os.execv(call[0],call)
+if __name__=="__main__":
+    try: sys.exit(main(sys.argv[1:]))
+    except OSError as err: sys.exit(str(err))

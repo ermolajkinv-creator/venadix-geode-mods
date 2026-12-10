@@ -1,0 +1,6 @@
+#!/bin/bash
+set -eu
+user=$(id -nu "${PKEXEC_UID:?}")
+[[ $(id -u "$user") -ge 1000 ]] || exit 1
+systemctl enable --now docker.service
+usermod -aG docker,kvm "$user"

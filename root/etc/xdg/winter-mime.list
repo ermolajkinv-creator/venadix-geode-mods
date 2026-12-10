@@ -1,0 +1,11 @@
+[Default Applications]
+application/vnd.microsoft.portable-executable=winter-exe.desktop;
+application/x-ms-dos-executable=winter-exe.desktop;
+application/x-msdownload=winter-exe.desktop;
+application/vnd.android.package-archive=winter-apk.desktop;
+application/x-dosexec=winter-exe.desktop;
+application/x-ms-ne-executable=winter-exe.desktop;
+x-scheme-handler/winter-install=winter-download.desktop;
+application/vnd.debian.binary-package=winter-deb.desktop;
+application/x-deb=winter-deb.desktop;
+application/x-debian-package=winter-deb.desktop;

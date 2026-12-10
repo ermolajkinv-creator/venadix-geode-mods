@@ -1,0 +1,36 @@
+#!/bin/bash
+set -eu
+state="${XDG_STATE_HOME:-$HOME/.local/state}/winteros"
+mkdir -p "$state"
+exec 9>"$state/associations.lock"
+flock 9
+if [[ ! -e "$state/associations-v2" ]]; then
+ for mime in application/x-msdownload application/vnd.microsoft.portable-executable application/x-ms-dos-executable application/x-ms-ne-executable application/x-dosexec; do
+   xdg-mime default winter-exe.desktop "$mime"
+ done
+ xdg-mime default winter-apk.desktop application/vnd.android.package-archive
+ xdg-mime default winter-download.desktop x-scheme-handler/winter-install
+ touch "$state/associations-v2"
+fi
+# Set the activation policy once per file manager and preserve later user choices.
+if command -v kwriteconfig6 >/dev/null && [[ ! -e "$state/click-dolphin" ]]; then
+ kwriteconfig6 --file kdeglobals --group KDE --key SingleClick --type bool true
+ touch "$state/click-dolphin"
+fi
+if command -v gsettings >/dev/null; then
+ for schema in org.gnome.nautilus.preferences org.nemo.preferences org.mate.caja.preferences; do
+  [[ ! -e "$state/click-$schema" ]] || continue
+  if gsettings list-keys "$schema" 2>/dev/null | grep -Fxq click-policy; then
+   if gsettings set "$schema" click-policy single; then touch "$state/click-$schema"; fi
+  fi
+ done
+fi
+if command -v xfconf-query >/dev/null && [[ ! -e "$state/click-thunar" ]]; then
+ if xfconf-query -c thunar -p /misc-single-click -n -t bool -s true; then touch "$state/click-thunar"; fi
+fi
+if [[ ! -e "$state/deb-handler-v1" ]]; then
+ for mime in application/vnd.debian.binary-package application/x-deb application/x-debian-package; do
+  xdg-mime default winter-deb.desktop "$mime"
+ done
+ touch "$state/deb-handler-v1"
+fi

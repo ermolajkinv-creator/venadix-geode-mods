@@ -1,0 +1,9 @@
+#!/bin/bash
+set -eu
+if ! [[ -w /dev/kvm ]]; then kdialog --sorry 'WinBoat нужен доступ к /dev/kvm. Включи Intel VT-x или AMD-V в UEFI и проверь доступ группы kvm.'; exit 1; fi
+if ! docker info >/dev/null 2>&1; then
+ kdialog --yesno 'WinBoat использует Docker. Включить службу и дать текущей учётной записи доступ к Docker? Это даёт административные права на этом ПК.' || exit
+ pkexec /usr/local/lib/winteros/enable-winboat || exit
+ if ! docker info >/dev/null 2>&1; then kdialog --msgbox 'Выйди из сеанса и войди снова, затем открой WinBoat.'; exit; fi
+fi
+exec /usr/local/share/winteros/media/WinBoat.AppImage

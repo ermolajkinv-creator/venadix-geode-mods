@@ -1,0 +1,61 @@
+#!/bin/bash
+set -euo pipefail
+action=${1:-home}
+shift || true
+fail(){ kdialog --error "$1"; exit 1; }
+if [[ "$action" == phone ]]; then
+  command -v adb >/dev/null
+  if ! adb -d get-state >/dev/null 2>&1; then fail 'Подключи один Android по USB, включи отладку и подтверди доверие к этому ПК.'; fi
+  if [[ $# -gt 0 ]]; then adb -d install -r "$1" || fail 'Android отклонил APK.'; fi
+  exec scrcpy --select-usb
+fi
+if [[ "$action" == vm ]]; then
+  iso=$(kdialog --getopenfilename "$HOME" '*.iso' --title 'Выбери установочный ISO Android-x86 или Bliss OS') || exit
+  dir="${XDG_DATA_HOME:-$HOME/.local/share}/winter-android"; mkdir -p "$dir"
+  [[ -f "$dir/android.qcow2" ]] || qemu-img create -f qcow2 "$dir/android.qcow2" 32G
+  cd "$dir"
+  # A single comma within a QEMU drive parameter is escaped by doubling it.
+  exec qemu-system-x86_64 -name 'Winter Android' -machine pc,accel=kvm:tcg -m 3072 -smp 2 \
+    -vga std -display gtk -drive 'file=android.qcow2,format=qcow2,if=ide' \
+    -cdrom "$iso" -boot order=c,once=d,menu=on -nic user,model=e1000
+fi
+if [[ "$action" == open ]]; then
+  apk=$(realpath -e -- "${1:?}") || fail 'Файл APK не найден.'
+  [[ -f "$apk" && -r "$apk" ]] || fail 'Не удалось прочитать APK.'
+elif [[ "$action" != home ]]; then
+  exit 2
+fi
+[[ -n ${WAYLAND_DISPLAY:-} ]] || fail 'Для Android на ПК выбери при входе Plasma Wayland или Winter Hyprland. В сеансе X11 доступна отправка на телефон по USB.'
+kdialog --title WinterOS --passivepopup 'Подготавливаю Android…' 4 >/dev/null 2>&1 &
+(
+  flock -x 8
+  if [[ ! -s /var/lib/waydroid/waydroid.cfg ]] || ! systemctl is-active --quiet waydroid-container; then
+    pkexec /usr/local/lib/winteros/android-init || fail 'Не удалось подготовить контейнер Waydroid.'
+  fi
+  if ! LC_ALL=C waydroid status | grep -q 'Session:.*RUNNING'; then
+    if ! systemctl --user is-active --quiet winter-waydroid-session.service; then
+      systemd-run --user --collect --unit=winter-waydroid-session --setenv=WAYLAND_DISPLAY="$WAYLAND_DISPLAY" waydroid session start || fail 'Не удалось запустить сеанс Waydroid.'
+    fi
+  fi
+  deadline=$((SECONDS+120))
+  until [[ $(timeout 4 waydroid prop get sys.boot_completed 2>/dev/null || true) == 1 ]]; do
+    (( SECONDS < deadline )) || fail 'Android не загрузился за две минуты. Проверь waydroid log.'
+    sleep 1
+  done
+  if [[ "$action" == open ]]; then
+    state="${XDG_STATE_HOME:-$HOME/.local/state}/winteros"
+    mkdir -p "$state"
+    if [[ ! -e "$state/android-windows-v1" ]]; then
+      timeout 8 waydroid prop set persist.waydroid.multi_windows true || true
+      if [[ $(timeout 5 waydroid prop get persist.waydroid.multi_windows || true) == true ]]; then
+        touch "$state/android-windows-v1"
+      fi
+    fi
+  fi
+) 8>"${XDG_RUNTIME_DIR:?}/winter-android-session.lock"
+if [[ "$action" == open ]]; then
+  python /usr/local/lib/winteros/install-apk.py "$apk" || fail 'Android не принял APK. Проверь файл и совместимость приложения с x86_64.'
+  kdialog --title WinterOS --passivepopup 'APK передан установщику Android. После установки приложения с ярлыком появятся в меню.' 7
+else
+  exec waydroid show-full-ui
+fi

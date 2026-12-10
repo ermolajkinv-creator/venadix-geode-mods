@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Открыть в Wine
+Exec=winter-exe %f
+Icon=wine
+Categories=Utility;
+NoDisplay=true
+Actions=WinterGame;
+MimeType=application/vnd.microsoft.portable-executable;application/x-ms-dos-executable;application/x-msdownload;application/x-dosexec;application/x-ms-ne-executable;
+
+[Desktop Action WinterGame]
+Name=Run with WinterC
+Name[ru]=Запустить с WinterC
+Exec=/usr/local/bin/winterc %f
