@@ -73,7 +73,11 @@ def set_sddm_logo(root):
     user_config = theme / "theme.conf.user"
     config = configparser.ConfigParser(interpolation=None)
     config.optionxform = str
-    config.read(user_config)
+    try:
+        config.read(user_config)
+    except (configparser.Error, UnicodeError) as error:
+        print(f"WinterOS: could not read {user_config}: {error}", file=sys.stderr)
+        return
     if not config.has_section("General"):
         config.add_section("General")
     section = config["General"]
