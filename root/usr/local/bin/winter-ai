@@ -3,14 +3,19 @@ set -eu
 lib=/usr/local/lib/winteros
 media=/usr/local/share/winteros/media
 fail(){ kdialog --error "$1"; exit 1; }
+open_text() {
+    if command -v xdg-open >/dev/null && xdg-open "$1"; then return 0; fi
+    if command -v kate >/dev/null && kate "$1"; then return 0; fi
+    kdialog --msgbox "Текст сохранён в файл: $1"
+}
 case ${1:-nyarch} in
  settings) exec python "$lib/ai.py" settings;;
  local) exec kitty --hold llama-cli -m "$media/qwen2.5-0.5b-instruct-q4_k_m.gguf" -ngl auto -cnv;;
  ocr) f=$(kdialog --getopenfilename "$HOME" '*.png *.jpg *.jpeg *.tif *.bmp') || exit; dest=$(kdialog --getsavefilename "$HOME/Текст.txt") || exit
-    tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT; tesseract "$f" stdout -l rus+eng >"$tmp" || fail 'Не удалось прочитать изображение'; cp -- "$tmp" "$dest"; kate "$dest";;
+    tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT; tesseract "$f" stdout -l rus+eng >"$tmp" || fail 'Не удалось прочитать изображение'; cp -- "$tmp" "$dest"; open_text "$dest";;
  speech) f=$(kdialog --getopenfilename "$HOME") || exit; dest=$(kdialog --getsavefilename "$HOME/Расшифровка.txt") || exit
     tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; ffmpeg -loglevel error -nostdin -i "$f" -ac 1 -ar 16000 -c:a pcm_s16le "$tmp/input.wav" || fail 'Не удалось открыть аудио'
-    whisper-cli -m "$media/ggml-tiny.bin" -l auto -f "$tmp/input.wav" -otxt -of "$tmp/text" || fail 'Ошибка распознавания речи'; cp -- "$tmp/text.txt" "$dest"; kate "$dest";;
+    whisper-cli -m "$media/ggml-tiny.bin" -l auto -f "$tmp/input.wav" -otxt -of "$tmp/text" || fail 'Ошибка распознавания речи'; cp -- "$tmp/text.txt" "$dest"; open_text "$dest";;
  nyarch) winter-flatpak nyarch --prepare || exit; python "$lib/ai.py" nyarch || fail 'Не удалось настроить локальную модель в Nyarch'
     systemctl --user start winter-model winter-chat || fail 'Не удалось запустить локальную модель'; python "$lib/ai.py" ready || fail 'Модель не ответила. Открой настройки Winter AI и проверь путь к GGUF.'; exec flatpak run moe.nyarchlinux.assistant;;
 esac

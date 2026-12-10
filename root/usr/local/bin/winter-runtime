@@ -1,0 +1,153 @@
+#!/usr/bin/python3 -I
+"""Prepare a WinterL runtime using the installed system or its signed live medium."""
+import fcntl
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+PROFILES = {
+    "wine": ("wine",),
+    "android": ("waydroid", "unzip", "kdialog"),
+}
+NAMES = {"wine": "Wine", "android": "Waydroid"}
+SELF = "/usr/local/bin/winter-runtime"
+MEDIA = Path("/run/archiso/bootmnt")
+SYNC_DB = Path("/var/lib/pacman/sync/winter-live.db")
+
+
+def missing(profile):
+    return [pkg for pkg in PROFILES[profile] if not os.access("/usr/bin/" + pkg, os.X_OK)]
+
+
+def winter_system(root):
+    marker = root / "etc/winteros-release"
+    return marker.is_file() and "NAME=WinterOS" in marker.read_text().splitlines()
+
+
+def from_live():
+    return MEDIA.parent.is_dir() or any(
+        item.startswith(("archisobasedir=", "archisosearchuuid="))
+        for item in Path("/proc/cmdline").read_text().split()
+    )
+
+
+def install_offline(packages):
+    check = subprocess.run(
+        ["/usr/bin/findmnt", "-rn", "--mountpoint", str(MEDIA), "-o", "FSTYPE,OPTIONS"],
+        capture_output=True, text=True,
+    )
+    flags = check.stdout.split()
+    if (check.returncode or len(flags) != 2 or flags[0] != "iso9660"
+            or "ro" not in flags[1].split(",") or not winter_system(MEDIA / "winter/root")):
+        raise ValueError("Для установки в Live-сеансе нужен подключённый образ WinterOS.")
+    pool = MEDIA / "winter/pkgs"
+    if not pool.is_dir():
+        raise ValueError("На носителе WinterOS отсутствует каталог пакетов.")
+    with tempfile.TemporaryDirectory(prefix="winter-runtime-", dir="/run") as temp:
+        cache = Path(temp)
+        cache.chmod(0o755)
+        # The boot service registers this database in libalpm. The inline repo
+        # is needed only if a previous live boot skipped that service.
+        rebuild = not SYNC_DB.is_file()
+        servers = [pool]
+        if rebuild:
+            archives = sorted(pool.glob("*.pkg.tar.zst"))
+            if not archives:
+                raise ValueError("На носителе нет пакетов Wine и Waydroid.")
+            subprocess.run(["/usr/bin/repo-add", "-q", str(cache / "winter-live.db.tar.gz"),
+                            *map(str, archives)], check=True)
+            servers.insert(0, cache)
+        conf = cache / "pacman.conf"
+        conf.write_text(
+            "[options]\nArchitecture = auto\nSigLevel = Required DatabaseOptional\n"
+            "LocalFileSigLevel = Required\n" + f"CacheDir = {pool}\n"
+            "CacheDir = /var/cache/pacman/pkg\n[winter-live]\n"
+            + "".join(f"Server = file://{server}\n" for server in servers)
+        )
+        return subprocess.call(["/usr/bin/pacman", "--config", str(conf),
+                                "-Sy" if rebuild else "-S", *packages])
+
+
+def install(profile):
+    # Recheck under the lock after authentication, including concurrent clicks.
+    if not winter_system(Path("/")):
+        raise ValueError("Подготовка компонентов доступна в WinterOS.")
+    with open("/run/winter-runtime.lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        packages = missing(profile)
+        if not packages:
+            return 0
+        if from_live():
+            return install_offline(packages)
+        # Install together with the normal rolling update; pacman presents the
+        # complete plan and retains its usual confirmation and conflict prompts.
+        return subprocess.call(["/usr/bin/pacman", "-Syu", *packages])
+
+
+def terminal(profile):
+    for program, options in [
+        ("gnome-terminal", ["--wait", "--"]),
+        ("kitty", ["--"]),
+        ("konsole", ["--separate", "-e"]),
+        ("xterm", ["-e"]),
+    ]:
+        exe = "/usr/bin/" + program
+        if os.access(exe, os.X_OK):
+            code = subprocess.call([exe, *options, SELF, "--terminal", profile])
+            if code == 0 and missing(profile):
+                return 1
+            return code
+    raise ValueError(f"Открой терминал и выполни winter-runtime {profile}.")
+
+
+def main(args):
+    if len(args) == 1 and args[0] in ("-h", "--help"):
+        print("winter-runtime [--check] wine|android")
+        return 0
+    if len(args) == 1:
+        mode, profile = "", args[0]
+    elif len(args) == 2 and args[0] in ("--check", "--install", "--terminal"):
+        mode, profile = args
+    else:
+        raise ValueError("Использование: winter-runtime [--check] wine|android")
+    if profile not in PROFILES:
+        raise ValueError("Выбери среду wine или android.")
+    if mode == "--check":
+        return int(bool(missing(profile)))
+    if not missing(profile):
+        return 0
+    if not winter_system(Path("/")):
+        raise ValueError("Подготовка компонентов доступна в WinterOS.")
+    if not sys.stdin.isatty():
+        if mode or os.geteuid() == 0:
+            raise ValueError("Для подтверждения транзакции pacman нужен терминал.")
+        return terminal(profile)
+    if os.geteuid() == 0:
+        code = install(profile)
+        return code or int(bool(missing(profile)))
+    if mode == "--install":
+        raise ValueError("Для установки компонентов нужны права администратора.")
+    print("Подготовка " + NAMES[profile] + " для WinterL.", flush=True)
+    if from_live():
+        print("Пакеты будут установлены с носителя WinterOS на время Live-сеанса.", flush=True)
+    else:
+        print("Pacman предложит обновить систему и установить компоненты. Проверь список пакетов.",
+              flush=True)
+    code = subprocess.call(["/usr/bin/pkexec", SELF, "--install", profile])
+    if code == 0 and missing(profile):
+        code = 1
+    if code and mode == "--terminal" and code not in (126, 130):
+        input("Установка не завершена. Нажми Enter, чтобы закрыть окно. ")
+    return code
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (OSError, EOFError, ValueError, subprocess.CalledProcessError) as err:
+        print(err, file=sys.stderr)
+        sys.exit(1)
+    except KeyboardInterrupt:
+        sys.exit(130)

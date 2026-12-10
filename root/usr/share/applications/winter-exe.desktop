@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Открыть в Wine
-Exec=winter-exe %f
+Name=WinterL · Windows EXE
+Exec=winterl -- %f
 Icon=wine
 Categories=Utility;
 NoDisplay=true

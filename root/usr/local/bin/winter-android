@@ -25,7 +25,7 @@ if [[ "$action" == open ]]; then
 elif [[ "$action" != home ]]; then
   exit 2
 fi
-[[ -n ${WAYLAND_DISPLAY:-} ]] || fail 'Для Android на ПК выбери при входе Plasma Wayland или Winter Hyprland. В сеансе X11 доступна отправка на телефон по USB.'
+[[ -n ${WAYLAND_DISPLAY:-} ]] || fail 'Для Android на ПК войди в сеанс Wayland, например GNOME, Plasma Wayland или Winter Hyprland. В сеансе X11 доступна отправка на телефон по USB.'
 kdialog --title WinterOS --passivepopup 'Подготавливаю Android…' 4 >/dev/null 2>&1 &
 (
   flock -x 8
@@ -54,8 +54,10 @@ kdialog --title WinterOS --passivepopup 'Подготавливаю Android…' 
   fi
 ) 8>"${XDG_RUNTIME_DIR:?}/winter-android-session.lock"
 if [[ "$action" == open ]]; then
-  python /usr/local/lib/winteros/install-apk.py "$apk" || fail 'Android не принял APK. Проверь файл и совместимость приложения с x86_64.'
-  kdialog --title WinterOS --passivepopup 'APK передан установщику Android. После установки приложения с ярлыком появятся в меню.' 7
+  if ! message=$(python3 /usr/local/lib/winteros/install-apk.py "$apk" 2>&1); then
+    fail "$message"
+  fi
+  kdialog --title WinterL --passivepopup "$message" 5
 else
   exec waydroid show-full-ui
 fi

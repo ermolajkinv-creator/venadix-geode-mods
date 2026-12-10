@@ -184,8 +184,7 @@ def main():
         if dialog.returncode: return
         value = dialog.stdout.strip()
     target = fetch(value, downloads_dir(), urllib.request.build_opener(HttpsRedirect()), ask, Progress)
-    argv = ['winter-android','open'] if target.suffix.lower() == '.apk' else ['winter-exe']
-    os.execvp(argv[0], argv + [str(target)])
+    os.execlp('winterl', 'winterl', '--', str(target))
 
 
 if __name__ == '__main__':

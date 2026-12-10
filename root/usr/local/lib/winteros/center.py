@@ -1,5 +1,6 @@
 #!/usr/bin/python3
 import configparser
+from itertools import product
 import os
 from pathlib import Path
 import shutil
@@ -8,6 +9,7 @@ import threading
 import gi
 gi.require_version("Gtk","3.0")
 from gi.repository import GLib, Gtk
+from control_actions import APPLICATIONS, PACKAGES, Action, command_for, terminal_command
 from convert import FORMATS, convert
 from maintenance import CHECKS, atomic_write, backup, config_dir, digest, restore
 
@@ -60,12 +62,25 @@ def column():
 
 class Center(Gtk.Window):
     def __init__(self):
-        super().__init__(title="Центр WinterOS")
-        self.set_default_size(780,550)
+        super().__init__(title="WinterCtrl")
+        self.set_default_size(780,590)
         self.set_icon_name("winteros")
         self.busy=False
         tabs=Gtk.Notebook()
         self.add(tabs)
+        apps = dict(APPLICATIONS)
+        live = Path("/run/archiso/bootmnt/winter").is_dir()
+        if Path("/etc/winteros-release").is_file():
+            branding = "/usr/local/lib/winteros/apply-branding"
+            command = ("pkexec", branding, "--live") if live else ("pkexec", branding)
+            apps["Система"] += (Action("Применить оформление WinterOS",
+                                       "Обновить системное название и логотипы", command,
+                                       terminal=True, needs=(branding,)),)
+        if shutil.which("winter-setup") and live:
+            apps["Система"] += (Action("Установить WinterOS", "Открыть установщик с этого носителя",
+                                       ("winter-setup",), terminal=True),)
+        tabs.append_page(self.action_page(apps), Gtk.Label(label="Приложения"))
+        tabs.append_page(self.action_page(PACKAGES), Gtk.Label(label="Пакеты"))
         tools=column()
         tabs.append_page(tools,Gtk.Label(label="Инструменты"))
         self.menu=Gtk.ComboBoxText()
@@ -116,8 +131,125 @@ class Center(Gtk.Window):
         self.search.connect("search-changed",lambda *_:self.refresh())
         self.only.connect("toggled",lambda *_:self.refresh())
         self.refresh()
-        self.output.set_text(CHECKS["space"][1]())
+        # Collect disk usage only when the user views diagnostics; slow network
+        # filesystems must not hold up the launcher.
+        def show_initial_report(book, page, _index):
+            if page == tools and not self.busy:
+                book.disconnect(first_visit)
+                self.job(CHECKS["space"][1])
+        first_visit = tabs.connect("switch-page", show_initial_report)
         self.connect("destroy",lambda *_:Gtk.main_quit())
+
+    def action_page(self, sections):
+        page = column()
+        search = Gtk.SearchEntry()
+        search.set_placeholder_text("Найти действие")
+        page.pack_start(search, False, False, 0)
+        listing = Gtk.ListBox()
+        listing.set_selection_mode(Gtk.SelectionMode.NONE)
+        listing.set_activate_on_single_click(True)
+        for group, actions in sections.items():
+            for action in actions:
+                row = Gtk.ListBoxRow()
+                row.action = action
+                row.group = group
+                row.keywords = " ".join((group, action.title, action.detail, *action.command)).casefold()
+                line = Gtk.Box(spacing=10)
+                line.set_border_width(7)
+                labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                labels.add(Gtk.Label(label=action.title, xalign=0))
+                detail = Gtk.Label(label=action.detail, xalign=0)
+                detail.set_line_wrap(True)
+                detail.get_style_context().add_class("dim-label")
+                labels.add(detail)
+                line.pack_start(labels, True, True, 0)
+                line.pack_end(Gtk.Image.new_from_icon_name("go-next-symbolic", Gtk.IconSize.MENU),
+                              False, False, 4)
+                row.add(line)
+                listing.add(row)
+
+        def header(row, previous):
+            if previous is not None and row.group == previous.group:
+                row.set_header(None)
+                return
+            label = Gtk.Label(label=row.group, xalign=0)
+            label.get_style_context().add_class("dim-label")
+            label.set_margin_start(7)
+            label.set_margin_top(10)
+            label.set_margin_bottom(3)
+            row.set_header(label)
+            label.show()
+
+        empty = Gtk.Label(label="Ничего не найдено")
+        empty.show()
+        listing.set_placeholder(empty)
+        listing.set_header_func(header)
+        listing.set_filter_func(lambda row: search.get_text().strip().casefold() in row.keywords)
+        search.connect("search-changed", lambda *_: listing.invalidate_filter())
+        status = Gtk.Label(xalign=0)
+        status.set_line_wrap(True)
+        status.set_no_show_all(True)
+        listing.connect("row-activated", lambda _, row: self.launch_action(row.action, status))
+        page.pack_start(scroll(listing), True, True, 0)
+        page.pack_end(status, False, False, 0)
+        return page
+
+    def action_value(self, action):
+        kind = action.argument
+        if not kind:
+            return None
+        if kind in ("apk", "exe", "deb", "game"):
+            return self.choose(action.title, extension=None if kind == "game" else kind)
+        dialog = Gtk.Dialog(title=action.title, transient_for=self, modal=True)
+        dialog.add_buttons("Отмена", Gtk.ResponseType.CANCEL, "Продолжить", Gtk.ResponseType.OK)
+        dialog.set_default_response(Gtk.ResponseType.OK)
+        entry = Gtk.Entry()
+        entry.set_width_chars(32)
+        entry.set_activates_default(True)
+        entry.set_placeholder_text({"nix": "Пакет nixpkgs, например ripgrep",
+                                    "query": "Название или часть названия",
+                                    "package": "Имя пакета, например vlc"}[kind])
+        field = dialog.get_content_area()
+        field.set_border_width(12)
+        field.add(entry)
+        dialog.show_all()
+        result = entry.get_text().strip() if dialog.run() == Gtk.ResponseType.OK else None
+        dialog.destroy()
+        return result
+
+    def launch_action(self, action, status):
+        missing = [exe for exe in (action.command[0], *action.needs) if not shutil.which(exe)]
+        if missing:
+            self.notice("Для этого действия установи недостающие программы: " + ", ".join(missing))
+            return
+        value = self.action_value(action)
+        if action.argument and value is None:
+            return
+        try:
+            cmd = command_for(action, value)
+            if action.terminal:
+                cmd = terminal_command(cmd)
+            process = subprocess.Popen(cmd)
+        except (OSError, ValueError) as error:
+            self.notice(f"Не удалось выполнить действие. {error}")
+            return
+
+        status.process = process
+        status.set_text(f"Запущено: {action.title}")
+        status.show()
+
+        def finished():
+            code = process.poll()
+            if code is None:
+                return GLib.SOURCE_CONTINUE
+            if status.process is process:
+                if code:
+                    status.set_text(f"«{action.title}»: действие отменено или завершилось с ошибкой (код {code}).")
+                else:
+                    status.set_text(f"«{action.title}»: завершено.")
+            return GLib.SOURCE_REMOVE
+
+        GLib.timeout_add(400, finished)
 
     def row(self):
         model,it=self.sel.get_selected()
@@ -161,10 +293,16 @@ class Center(Gtk.Window):
         d.destroy()
         return result==Gtk.ResponseType.YES
 
-    def choose(self,title,save=None,multiple=False):
+    def choose(self,title,save=None,multiple=False,extension=None):
         d=Gtk.FileChooserDialog(title=title,transient_for=self,
              action=Gtk.FileChooserAction.SAVE if save else Gtk.FileChooserAction.OPEN)
         d.add_buttons("Отмена",Gtk.ResponseType.CANCEL,"Сохранить" if save else "Открыть",Gtk.ResponseType.OK)
+        if extension:
+            file_filter = Gtk.FileFilter()
+            file_filter.set_name(extension.upper())
+            for letters in product(*((ch.lower(), ch.upper()) for ch in extension)):
+                file_filter.add_pattern("*." + "".join(letters))
+            d.add_filter(file_filter)
         if multiple: d.set_select_multiple(True)
         if save:
             d.set_do_overwrite_confirmation(True)

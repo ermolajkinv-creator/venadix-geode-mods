@@ -16,7 +16,7 @@ pacman-key --init
 pacman-key --populate archlinux cachyos
 base=(base linux-cachyos linux-firmware mkinitcpio grub efibootmgr e2fsprogs dosfstools
       archlinux-keyring cachyos-keyring cachyos-mirrorlist sudo networkmanager sddm
-      gnome-session gnome-shell gnome-control-center nautilus gnome-terminal xdg-desktop-portal-gnome gnome-keyring kdialog firefox flatpak xdg-user-dirs
+      gnome-session gnome-shell gnome-control-center nautilus gnome-terminal xdg-desktop-portal-gnome gnome-keyring kdialog wine waydroid zenity unzip firefox flatpak xdg-user-dirs
       pipewire pipewire-pulse wireplumber mesa vulkan-intel vulkan-radeon
       amd-ucode intel-ucode python python-gobject gtk3 python-pillow kitty
       llama-cpp ggml-vulkan nix fastfetch gamemode lib32-gamemode pacman-contrib pkgfile
@@ -30,7 +30,7 @@ fi
 # Fail while the previous OS still occupies / if signatures, network, or disk space fail.
 pacstrap -P "$target" "${base[@]}"
 cp -a "$payload/root/." "$target/"
-cp -a "$stage/branding/." "$target/"
+cp -a "$stage/root/." "$target/"
 install -d "$target/usr/local/share/winteros/media"
 cp -a "$payload/media/." "$target/usr/local/share/winteros/media/"
 printf 'UUID=%s / ext4 defaults 0 1\nUUID=%s /boot/efi vfat umask=0077,noauto 0 2\n' "$rootuuid" "$espuuid" > "$target/etc/fstab"
@@ -61,6 +61,8 @@ arch-chroot "$target" mkinitcpio -P
 test -s "$target/boot/vmlinuz-linux-cachyos"
 test -s "$target/boot/initramfs-linux-cachyos.img"
 test -x "$target/usr/local/bin/winter-ai"
+test -x "$target/usr/local/bin/winterl"
+test -x "$target/usr/local/bin/winterctrl"
 test -f "$target/usr/share/applications/winter-nyarch.desktop"
 test -s "$target/usr/local/share/winteros/media/nyarchassistant.flatpak"
 test -s "$target/usr/local/share/winteros/media/qwen2.5-0.5b-instruct-q4_k_m.gguf"

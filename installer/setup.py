@@ -135,8 +135,8 @@ def stage_root(w, area, media, root, esp, profile, username, read):
         scratch = area / 'stage'
         scratch.mkdir()
         (scratch / 'provision.sh').write_bytes(read('provision.sh'))
-        deploy(read, scratch / 'branding', 'root', branding_only=True)
-        for directory in [scratch / 'branding', *(scratch / 'branding').rglob('*')]:
+        deploy(read, scratch / 'root', 'root')
+        for directory in [scratch / 'root', *(scratch / 'root').rglob('*')]:
             if directory.is_dir():
                 directory.chmod(0o755)
         m(scratch, boot / 'winter-stage', '--bind')

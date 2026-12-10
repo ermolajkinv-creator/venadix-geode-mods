@@ -14,15 +14,18 @@ def entries(read):
     return json.loads(read('payload.json'))
 
 
-def write_file(path, data, mode):
+def ensure_directory(directory):
     missing = []
-    directory = path.parent
     while not directory.exists():
         missing.append(directory)
         directory = directory.parent
     for directory in reversed(missing):
         directory.mkdir(mode=0o755, exist_ok=True)
         directory.chmod(0o755)
+
+
+def write_file(path, data, mode):
+    ensure_directory(path.parent)
     if path.is_file() and not path.is_symlink() and path.read_bytes() == data and stat.S_IMODE(path.stat().st_mode) == mode:
         return
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as out:

@@ -1,0 +1,22 @@
+#!/usr/bin/python3 -I
+"""Open WinterCtrl or keep an interactive package operation visible in a terminal."""
+from pathlib import Path
+import os
+import subprocess
+import sys
+
+if sys.argv[1:2] == ["--terminal-run"] and len(sys.argv) > 2:
+    try:
+        code = subprocess.run(sys.argv[2:]).returncode
+    except OSError as error:
+        print(error, file=sys.stderr)
+        code = 1
+    if sys.stdin.isatty():
+        try:
+            input("\nНажми Enter, чтобы закрыть терминал. ")
+        except EOFError:
+            pass
+    sys.exit(code)
+
+center = Path(__file__).resolve().parents[1] / "lib/winteros/center.py"
+os.execv(sys.executable, [sys.executable, "-E", "-s", str(center), *sys.argv[1:]])

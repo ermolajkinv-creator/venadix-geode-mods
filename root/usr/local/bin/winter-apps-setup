@@ -4,13 +4,43 @@ state="${XDG_STATE_HOME:-$HOME/.local/state}/winteros"
 mkdir -p "$state"
 exec 9>"$state/associations.lock"
 flock 9
+# Respect a file manager's explicit choice, including one made before first login.
+personal_default() {
+    local mime=$1 config=${XDG_CONFIG_HOME:-$HOME/.config} data=${XDG_DATA_HOME:-$HOME/.local/share} path
+    for path in "$config/mimeapps.list" "$config"/*-mimeapps.list \
+                "$data/applications/mimeapps.list" "$data/applications"/*-mimeapps.list "$data/applications/defaults.list"; do
+        [[ -r $path ]] || continue
+        if awk -F= -v key="$mime" '
+            /^\[/ { defaults = ($0 ~ /^\[Default Applications\][[:space:]]*$/) }
+            defaults && $1 == key && $2 ~ /[^;[:space:]]/ { found = 1 }
+            END { exit !found }
+        ' "$path"; then return 0; fi
+    done
+    return 1
+}
+if [[ ! -e "$state/associations-winterl-v1" ]]; then
+    for mime in application/x-msdownload application/vnd.microsoft.portable-executable \
+                application/x-ms-dos-executable application/x-ms-ne-executable application/x-dosexec \
+                application/vnd.android.package-archive; do
+        current=$(xdg-mime query default "$mime" || :)
+        case "$current" in
+            winterl.desktop) continue ;;
+            winter-exe.desktop|winter-apk.desktop) ;;
+            *)
+                # An upgraded profile may inherit its handler from a desktop-specific policy.
+                if [[ -n $current && -e "$state/associations-v2" ]] || personal_default "$mime"; then continue; fi
+                ;;
+        esac
+        xdg-mime default winterl.desktop "$mime"
+    done
+    touch "$state/associations-winterl-v1"
+fi
+[[ ${1:-} != --launcher-only ]] || exit 0
 if [[ ! -e "$state/associations-v2" ]]; then
- for mime in application/x-msdownload application/vnd.microsoft.portable-executable application/x-ms-dos-executable application/x-ms-ne-executable application/x-dosexec; do
-   xdg-mime default winter-exe.desktop "$mime"
- done
- xdg-mime default winter-apk.desktop application/vnd.android.package-archive
- xdg-mime default winter-download.desktop x-scheme-handler/winter-install
- touch "$state/associations-v2"
+    if ! personal_default x-scheme-handler/winter-install; then
+        xdg-mime default winter-download.desktop x-scheme-handler/winter-install
+    fi
+    touch "$state/associations-v2"
 fi
 # Set the activation policy once per file manager and preserve later user choices.
 if command -v kwriteconfig6 >/dev/null && [[ ! -e "$state/click-dolphin" ]]; then

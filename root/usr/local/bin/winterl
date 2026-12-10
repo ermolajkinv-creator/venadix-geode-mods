@@ -1,0 +1,268 @@
+#!/usr/bin/python3 -I
+"""Open a local APK or EXE, or show the WinterL desktop launcher."""
+import argparse
+import os
+from itertools import product
+from pathlib import Path
+import sys
+
+import gi
+gi.require_version('Gtk', '3.0')
+gi.require_version('Gdk', '3.0')
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib/winteros'))
+from launcher import ACTIONS, MissingEngine, file_command, require_runtime, select_file
+
+
+def button(label, callback):
+    widget = Gtk.Button.new_with_label(label)
+    widget.connect('clicked', callback)
+    return widget
+
+
+class Launcher(Gtk.Window):
+    def __init__(self):
+        super().__init__(title='WinterL')
+        self.set_icon_name('winteros')
+        self.set_default_size(520, 360)
+        self.file = None
+        self.last_job = None
+        self.preparation = None
+        self.offered_engine = None
+
+        header = Gtk.HeaderBar(title='WinterL', subtitle='Приложения Windows и Android',
+                               show_close_button=True)
+        header.pack_end(button('WinterCtrl', lambda _: self.start(['winterctrl'])))
+        self.set_titlebar(header)
+
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, border_width=20)
+        self.add(body)
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        body.pack_start(self.stack, True, True, 0)
+        self.stack.add_named(self.empty_page(), 'empty')
+        self.stack.add_named(self.file_page(), 'file')
+        footer = Gtk.Box(spacing=8)
+        body.pack_end(footer, False, False, 0)
+        footer.add(button('Скачать по ссылке…', lambda _: self.start(['winter-fetch'])))
+        self.status = Gtk.Label(xalign=0, wrap=True, selectable=True)
+        footer.pack_start(self.status, True, True, 0)
+
+        self.drag_dest_set(Gtk.DestDefaults.ALL, [], Gdk.DragAction.COPY)
+        self.drag_dest_add_uri_targets()
+        self.connect('drag-data-received', self.on_drop)
+        self.connect('destroy', self.on_close)
+        self.stack.show_all()
+        self.stack.set_visible_child_name('empty')
+
+    def empty_page(self):
+        frame = Gtk.Frame()
+        frame.get_style_context().add_class('drop-zone')
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, border_width=18,
+                      valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER)
+        frame.add(box)
+        box.add(Gtk.Image.new_from_icon_name('document-open-symbolic', Gtk.IconSize.DIALOG))
+        box.add(Gtk.Label(label='Перетащи сюда APK или EXE'))
+        choose = button('Выбрать файл…', self.choose)
+        choose.get_style_context().add_class('suggested-action')
+        choose.set_halign(Gtk.Align.CENTER)
+        box.add(choose)
+        style = Gtk.CssProvider()
+        style.load_from_data(b'frame.drop-zone > border { border: 2px dashed alpha(@theme_fg_color, 0.30); border-radius: 12px; }')
+        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), style,
+                                                 Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        return frame
+
+    def file_page(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
+                      border_width=12, valign=Gtk.Align.CENTER)
+        summary = Gtk.Box(spacing=12)
+        box.add(summary)
+        self.file_icon = Gtk.Image()
+        summary.add(self.file_icon)
+        labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        summary.pack_start(labels, True, True, 0)
+        self.name = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE)
+        attrs = Pango.AttrList()
+        attrs.insert(Pango.attr_weight_new(Pango.Weight.BOLD))
+        self.name.set_attributes(attrs)
+        labels.add(self.name)
+        self.kind = Gtk.Label(xalign=0)
+        self.kind.get_style_context().add_class('dim-label')
+        labels.add(self.kind)
+        self.actions = Gtk.ComboBoxText()
+        self.actions.get_accessible().set_name('Действие с файлом')
+        self.actions.connect('changed', self.action_changed)
+        box.add(self.actions)
+        row = Gtk.Box(spacing=8)
+        box.add(row)
+        self.run_button = button('Открыть', self.run_selected)
+        self.run_button.get_style_context().add_class('suggested-action')
+        row.add(self.run_button)
+        row.add(button('Другой файл…', self.choose))
+        return box
+
+    def choose(self, _):
+        dialog = Gtk.FileChooserNative.new('Выбери APK или EXE', self, Gtk.FileChooserAction.OPEN,
+                                           'Выбрать', 'Отмена')
+        # GLib filename patterns accept '*' and '?' only. Use explicit suffixes
+        # for mixed-case extensions on GTK and on native file chooser portals.
+        file_filter = Gtk.FileFilter()
+        file_filter.set_name('Приложения (.apk, .exe)')
+        for ext in ('apk', 'exe'):
+            for letters in product(*[(ch, ch.upper()) for ch in ext]):
+                file_filter.add_pattern('*.' + ''.join(letters))
+        dialog.add_filter(file_filter)
+        if dialog.run() == Gtk.ResponseType.ACCEPT and dialog.get_filename():
+            self.select(dialog.get_filename())
+        dialog.destroy()
+
+    def on_drop(self, _, context, x, y, data, info, timestamp):
+        uris = data.get_uris() or []
+        path = Gio.File.new_for_uri(uris[0]).get_path() if len(uris) == 1 else None
+        if path is None:
+            self.notice('Перетащи один локальный файл APK или EXE.')
+        Gtk.drag_finish(context, bool(path and self.select(path)), False, timestamp)
+
+    def select(self, value):
+        try:
+            self.file = select_file(value)
+        except (OSError, ValueError) as err:
+            self.notice(str(err))
+            return False
+        ext = self.file.suffix.casefold()
+        self.name.set_text(self.file.name)
+        self.name.set_tooltip_text(str(self.file))
+        self.kind.set_text('Windows · EXE' if ext == '.exe' else 'Android · APK')
+        icon = 'application-x-executable' if ext == '.exe' else 'phone-symbolic'
+        self.file_icon.set_from_icon_name(icon, Gtk.IconSize.DIALOG)
+        self.last_job = None
+        self.status.set_text('')
+        self.actions.remove_all()
+        for label, _, _ in ACTIONS[ext]:
+            self.actions.append_text(label)
+        self.actions.set_active(0)
+        self.stack.set_visible_child_name('file')
+        return True
+
+    def action_changed(self, menu):
+        index = menu.get_active()
+        if not self.file or index < 0:
+            return
+        label, _, runtime = ACTIONS[self.file.suffix.casefold()][index]
+        self.offered_engine = None
+        self.run_button.set_sensitive(self.preparation is None)
+        self.run_button.set_label(label.split()[0])
+        if self.preparation is not None:
+            return
+        self.status.set_text('')
+        try:
+            require_runtime(runtime)
+        except MissingEngine as err:
+            self.offered_engine = err.engine
+            self.run_button.set_label(f'Подготовить {err.title} и открыть')
+        except (OSError, RuntimeError) as err:
+            self.run_button.set_sensitive(False)
+            self.status.set_text(str(err))
+
+    def run_selected(self, _):
+        if self.preparation is not None:
+            return
+        action = self.actions.get_active()
+        try:
+            command = file_command(self.file, action)
+        except MissingEngine as err:
+            if self.offered_engine == err.engine:
+                self.prepare(err, self.file, action)
+            else:
+                self.action_changed(self.actions)
+            return
+        except (OSError, ValueError, RuntimeError) as err:
+            self.notice(str(err))
+            return
+        self.start(command)
+
+    def prepare(self, engine, path, action):
+        try:
+            process = Gio.Subprocess.new(['winter-runtime', engine.engine], Gio.SubprocessFlags.NONE)
+        except GLib.Error as err:
+            self.notice(f'Не удалось начать подготовку {engine.title}.\n{err.message}')
+            return
+        self.preparation = process
+        self.run_button.set_sensitive(False)
+        self.status.set_text(f'Подготавливается {engine.title}…')
+        process.wait_async(None, self.prepared, path, action)
+
+    def prepared(self, process, result, path, action):
+        process.wait_finish(result)
+        self.preparation = None
+        self.action_changed(self.actions)
+        if not process.get_successful():
+            self.status.set_text('Подготовка не завершена.')
+            return
+        if path != self.file or action != self.actions.get_active():
+            return
+        try:
+            command = file_command(path, action)
+        except (OSError, ValueError, RuntimeError) as err:
+            self.notice(str(err))
+            return
+        self.start(command)
+
+    def start(self, command):
+        try:
+            process = Gio.Subprocess.new(command, Gio.SubprocessFlags.NONE)
+        except GLib.Error as err:
+            self.notice(f'Не удалось запустить {command[0]}.\n{err.message}')
+            return
+        self.last_job = process
+        self.status.set_text('Команда запущена.')
+        process.wait_async(None, self.finished)
+
+    def finished(self, process, result):
+        process.wait_finish(result)
+        if process == self.last_job:
+            self.status.set_text('Готово.' if process.get_successful() else 'Команда завершилась с ошибкой.')
+
+    def notice(self, message):
+        dialog = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.INFO,
+                                   buttons=Gtk.ButtonsType.CLOSE, text=message)
+        dialog.run()
+        dialog.destroy()
+
+    def on_close(self, _):
+        self.last_job = None
+        Gtk.main_quit()
+
+
+def main():
+    parser = argparse.ArgumentParser(description='WinterL · запуск EXE и установка APK')
+    parser.add_argument('file', nargs='?', metavar='ФАЙЛ')
+    args = parser.parse_args()
+    if args.file is not None:
+        try:
+            command = file_command(args.file)
+            os.execvp(command[0], command)
+        except MissingEngine as err:
+            if not Gtk.init_check()[0]:
+                print(f'{err} Выполни winter-runtime {err.engine} и повтори запуск.', file=sys.stderr)
+                return 1
+        except (OSError, ValueError, RuntimeError) as err:
+            print(err, file=sys.stderr)
+            if Gtk.init_check()[0]:
+                dialog = Gtk.MessageDialog(modal=True, message_type=Gtk.MessageType.ERROR,
+                                           buttons=Gtk.ButtonsType.CLOSE, text='WinterL')
+                dialog.format_secondary_text(str(err))
+                dialog.run()
+                dialog.destroy()
+            return 1
+    window = Launcher()
+    if args.file is not None:
+        window.select(args.file)
+    window.show_all()
+    Gtk.main()
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

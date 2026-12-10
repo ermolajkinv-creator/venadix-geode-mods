@@ -15,9 +15,15 @@ STOCK = '0353206099de2a5daad9c3845ec6d995bca803012158368d180599fcd79408f9'
 SFS = '/arch/x86_64/airootfs.sfs'
 CONFIGS = ['/boot/grub/grub.cfg', '/boot/grub/loopback.cfg',
            '/boot/syslinux/archiso_sys-linux.cfg']
-INIT = '/winter-brand-boot/init'
+INIT = '/winterl-boot/init'
+R2_INIT = '/winter-brand-boot/init'
 PREVIOUS_INIT = '/winter-boot/init'
 PREVIOUS_SETUP = '7c1aee35babbe3db02d10f8140304eca41aa6a1f89dce6e34f426fcf828d7221'
+R2_SETUP = 'e0034ae3fedca29253efdc13a78dcea9a0ec025455e87874bd721e5ccf5952fc'
+R2_IMAGES = {
+    '060990d02468641eea43fa9a3b83d102e8add0c991f3df53bcaae62cd2b42796',
+    'c3df4085f92e7139f6a4cb5be49e463492b4f633298140c00ad1a83b82b9c28a',
+}
 
 
 def digest(path, kind='sha256'):
@@ -31,10 +37,11 @@ def boot_config(original):
     for line in original.splitlines(keepends=True):
         if 'archisobasedir=' in line and re.match(r'^\s*(linux(?:efi)?|append)\s', line, re.I):
             if re.search(r'(?<!\S)init=', line):
-                if re.search(r'(?<!\S)init=' + re.escape(PREVIOUS_INIT) + r'(?=\s|$)', line):
-                    line = line.replace('init=' + PREVIOUS_INIT, 'init=' + INIT, 1)
+                params = list(re.finditer(r'(?<!\S)init=(\S*)', line))
+                if len(params) == 1 and params[0][1] in (PREVIOUS_INIT, R2_INIT):
+                    value_start, value_end = params[0].span(1)
+                    lines.append(line[:value_start] + INIT + line[value_end:])
                     count += 1
-                    lines.append(line)
                     continue
                 raise ValueError('Неожиданный параметр init в меню загрузки')
             line = re.sub(r'\barchisobasedir=', f'init={INIT} archisobasedir=', line, count=1)
@@ -46,9 +53,9 @@ def boot_config(original):
 
 
 def check_source(path):
-    if digest(path) != STOCK:
-        raise ValueError('SHA-256 отличается от оригинального WinterOS 0.1.3. Проверь файл сборщиком.')
-    print('SHA-256 оригинального ISO совпал.', flush=True)
+    if digest(path) not in {STOCK, *R2_IMAGES}:
+        raise ValueError('Нужен проверенный WinterOS 0.1.3 или опубликованный ISO GNOME r2.')
+    print('SHA-256 ISO совпал с опубликованным выпуском.', flush=True)
 
 
 def make_iso(source, output, asset, bundle):
@@ -76,11 +83,12 @@ def make_iso(source, output, asset, bundle):
             try:
                 extract(source, [('/winter/WinterOS-Setup.pyz', old_setup)])
             except subprocess.CalledProcessError:
-                raise ValueError('Нужен оригинальный ISO WinterOS 0.1.3 или его GNOME-редакция 1.0.') from None
-            if digest(old_setup) != PREVIOUS_SETUP:
+                raise ValueError('Нужен оригинальный ISO WinterOS 0.1.3 или его редакция GNOME 1.0/r2.') from None
+            previous_init = {PREVIOUS_SETUP: PREVIOUS_INIT, R2_SETUP: R2_INIT}.get(digest(old_setup))
+            if not previous_init:
                 raise ValueError('Не удалось опознать предыдущую GNOME-редакцию WinterOS 0.1.3.')
         else:
-            print('SHA-256 оригинального ISO совпал.', flush=True)
+            print('SHA-256 ISO совпал с опубликованным выпуском.', flush=True)
         configs = [(name, w / Path(name).name) for name in [*CONFIGS, *boot_brand.EXTRA_CONFIGS]]
         sfs = w / 'airootfs.sfs'
         checksum = w / 'airootfs.sha512'
@@ -91,11 +99,11 @@ def make_iso(source, output, asset, bundle):
         if previous:
             if digest(sfs, 'sha512') != line[:128]:
                 raise ValueError('Повреждена файловая система прежнего GNOME ISO.')
-            old_init = subprocess.check_output(['unsquashfs', '-cat', str(sfs), PREVIOUS_INIT.lstrip('/')])
+            old_init = subprocess.check_output(['unsquashfs', '-cat', str(sfs), previous_init.lstrip('/')])
             with zipfile.ZipFile(old_setup) as old:
                 if old_init != old.read('boot/init'):
-                    raise ValueError('Загрузчик предыдущего GNOME ISO не совпал с выпуском 1.0.')
-            print('Распознана локальная GNOME-редакция 1.0. Проверены SquashFS и её загрузочный скрипт.', flush=True)
+                    raise ValueError('Загрузчик предыдущего GNOME ISO не совпал с опубликованным выпуском.')
+            print('Распознана локальная GNOME-редакция. Проверены SquashFS и её загрузочный скрипт.', flush=True)
         sfs.chmod(0o644)
         boot = w / Path(INIT).parent.name
         boot.mkdir()

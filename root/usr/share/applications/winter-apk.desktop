@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Установить APK
-Exec=winter-android open %f
+Name=WinterL · Android APK
+Exec=winterl -- %f
 Icon=application-x-executable
 Categories=Utility;
 NoDisplay=true

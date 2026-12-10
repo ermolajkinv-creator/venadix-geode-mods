@@ -1,8 +1,13 @@
 [Desktop Entry]
 Type=Application
-Name=Центр WinterOS
-GenericName=Диагностика, настройки и рабочие столы
-Exec=/usr/bin/python3 /usr/local/lib/winteros/center.py
+Name=WinterCtrl
+GenericName=WinterOS Control Center
+GenericName[ru]=Центр управления WinterOS
+Comment=Applications, system tools and desktop sessions
+Comment[ru]=Приложения, системные инструменты и рабочие столы
+Exec=winterctrl
 Icon=winteros
-Categories=System;Settings;
-Keywords=диск;сеть;звук;копия;ошибки;сеанс;SHA256;
+Terminal=false
+Categories=Settings;
+Keywords=WinterOS;WinterL;APK;EXE;Wine;Waydroid;AI;SHA256;
+Keywords[ru]=Центр WinterOS;программы;ИИ;диск;сеть;звук;копия;ошибки;сеанс;

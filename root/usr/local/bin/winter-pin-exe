@@ -35,7 +35,7 @@ if __name__=='__main__':
             if not re.fullmatch('[a-f0-9]{64}', sys.argv[2]):
                 raise ValueError('Неверный ярлык.')
             path=Path(os.environ.get('XDG_DATA_HOME',Path.home()/'.local/share'))/'winteros'/'portable'/sys.argv[2]
-            os.execlp('winter-exe','winter-exe',str(path.resolve(strict=True)))
+            os.execlp('winterl', 'winterl', '--', str(path.resolve(strict=True)))
         pin(Path(sys.argv[1]))
         subprocess.run(['kdialog','--passivepopup','Ярлык добавлен в меню приложений.', '4'])
     except (ValueError,OSError) as exc:

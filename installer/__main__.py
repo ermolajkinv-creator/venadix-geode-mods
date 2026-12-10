@@ -7,6 +7,7 @@ import subprocess
 import sys
 import zipfile
 
+from apps import install as update_apps
 from branding import repair
 from image import make_iso, check_source
 from setup import install, recover
@@ -14,13 +15,15 @@ from setup import install, recover
 
 def main():
     parser = argparse.ArgumentParser(description='WinterOS Setup · GNOME')
-    sub = parser.add_subparsers(dest='command', required=True)
+    sub = parser.add_subparsers(dest='command')
+    apps = sub.add_parser('apps', help='установить WinterL и WinterCtrl в работающей WinterOS')
+    apps.add_argument('--installed', action='store_true', help=argparse.SUPPRESS)
     usb = sub.add_parser('usb', help='создать ISO с автозапуском GNOME')
     usb.add_argument('iso', type=Path)
-    usb.add_argument('--output', type=Path, default=Path('WinterOS-0.1.3-GNOME-r2-x86_64.iso'))
+    usb.add_argument('--output', type=Path, default=Path('WinterOS-0.1.3-WinterL-x86_64.iso'))
     brand = sub.add_parser('branding', help='применить оформление в текущей WinterOS')
     brand.add_argument('--installed', action='store_true', help=argparse.SUPPRESS)
-    check = sub.add_parser('check', help='сверить оригинальный ISO с выпуском 0.1.3')
+    check = sub.add_parser('check', help='сверить опубликованный ISO WinterOS 0.1.3 или GNOME r2')
     check.add_argument('iso', type=Path)
     target = sub.add_parser('install', help='установить WinterOS в UEFI на отдельный ext4')
     target.add_argument('iso', nargs='?', type=Path, help='исходный ISO; в Live можно опустить')
@@ -28,7 +31,13 @@ def main():
     args = parser.parse_args()
     bundle = Path(sys.argv[0]).resolve(strict=True)
     with zipfile.ZipFile(bundle) as archive:
-        if args.command == 'check':
+        if args.command is None:
+            if 'winterl-default' not in archive.namelist():
+                parser.error('Выбери команду.')
+            args.command = 'apps'
+        if args.command == 'apps':
+            update_apps(archive.read, bundle, installed=getattr(args, 'installed', False))
+        elif args.command == 'check':
             check_source(args.iso)
         elif args.command == 'branding':
             repair(archive.read, bundle, args.installed)
@@ -59,5 +68,5 @@ if __name__ == '__main__':
         main()
     except KeyboardInterrupt:
         sys.exit('Остановлено.')
-    except (OSError, EOFError, ValueError, RuntimeError, subprocess.CalledProcessError) as err:
+    except (OSError, EOFError, ValueError, RuntimeError, zipfile.BadZipFile, subprocess.CalledProcessError) as err:
         sys.exit(str(err))

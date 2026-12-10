@@ -1,0 +1,25 @@
+name: WinterL and WinterCtrl
+on:
+  push:
+    branches: [winterl]
+    paths: ['root/**', 'live/**', 'installer/**', '.github/workflows/winterl.yml']
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get -qq update && sudo apt-get -qq install --yes xorriso squashfs-tools python3-gi gir1.2-gtk-3.0 xvfb xauth xdg-utils desktop-file-utils
+      - run: xvfb-run -a /usr/bin/python3 -m unittest discover -s installer -p 'test_*.py'
+      - run: python3 installer/package.py --winterl "$RUNNER_TEMP/WinterL-1.0.pyz"
+      - name: Upload WinterL
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh release view winterl-1.0 --json isDraft --jq .isDraft)" = true
+          gh release upload winterl-1.0 "$RUNNER_TEMP/WinterL-1.0.pyz" --clobber

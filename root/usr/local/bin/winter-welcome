@@ -3,11 +3,10 @@
 import os
 from pathlib import Path
 
-center = "/usr/local/lib/winteros/center.py"
 bundles = (Path("/run/archiso/bootmnt/winter/WinterOS-Setup.pyz"), Path("/run/winteros/WinterOS-Setup.pyz"))
 installer = Path("/usr/share/applications/winter-setup.desktop")
 if not (installer.is_file() and any(bundle.is_file() for bundle in bundles)):
-    os.execl("/usr/bin/python3", "python3", center)
+    os.execl("/usr/bin/python3", "python3", "-E", "-s", "/usr/local/lib/winteros/center.py")
 
 import locale
 import gi
@@ -46,7 +45,7 @@ def launch(_button, desktop):
 
 for label, path in (
     ("Установить WinterOS" if russian else "Install WinterOS", installer),
-    ("Центр WinterOS" if russian else "WinterOS Center", Path("/usr/share/applications/winter-center.desktop")),
+    ("WinterCtrl", Path("/usr/share/applications/winter-center.desktop")),
 ):
     button = Gtk.Button.new_with_label(label)
     button.connect("clicked", launch, path)

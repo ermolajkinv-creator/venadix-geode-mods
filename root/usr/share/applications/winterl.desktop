@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=WinterL
+GenericName=Windows and Android app launcher
+GenericName[ru]=Запуск приложений Windows и Android
+Comment=Open an EXE or APK file
+Comment[ru]=Открыть файл EXE или APK
+Exec=winterl -- %f
+Terminal=false
+Icon=winteros
+Categories=Utility;
+Keywords=APK;EXE;Wine;Waydroid;Android;Windows;
+MimeType=application/vnd.microsoft.portable-executable;application/x-ms-dos-executable;application/x-msdownload;application/x-dosexec;application/x-ms-ne-executable;application/vnd.android.package-archive;

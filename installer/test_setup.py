@@ -98,6 +98,8 @@ class USBEdition(unittest.TestCase):
                      ('/winter/root/usr/local/bin/fastfetch', 'fastfetch'),
                      ('/winter/root/usr/local/bin/neofetch', 'neofetch'),
                      ('/winter/root/usr/local/lib/winteros/apply-branding', 'apply'),
+                     ('/winter/root/usr/local/bin/winterl', 'launcher'),
+                     ('/winter/root/usr/local/bin/winterctrl', 'control'),
                      ('/winter/root/etc/pacman.d/hooks/zz-winteros-brand.hook', 'brand.hook')]
             flags = [value for remote, local in extra for value in ('-extract', remote, w/local)]
             run('xorriso', '-osirrox', 'on', '-indev', 'stdio:'+str(out), *flags)
@@ -106,7 +108,7 @@ class USBEdition(unittest.TestCase):
             self.assertIn('init=' + image.INIT, (w/'loop.cfg').read_text())
             self.assertIn('WinterOS', (w/'head.cfg').read_text())
             self.assertEqual((w/'logo.png').read_bytes()[:8], b'\x89PNG\r\n\x1a\n')
-            self.assertTrue(all((w/f).stat().st_mode & 0o111 for f in ('apply','fastfetch','neofetch')))
+            self.assertTrue(all((w/f).stat().st_mode & 0o111 for f in ('apply','fastfetch','neofetch','launcher','control')))
             self.assertIn(b'BIOS',report)
             self.assertIn(b'UEFI',report)
 
