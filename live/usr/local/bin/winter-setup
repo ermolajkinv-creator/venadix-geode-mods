@@ -1,2 +1,4 @@
 #!/bin/sh
-exec sudo python3 -I /run/archiso/bootmnt/winter/WinterOS-Setup.pyz install
+bundle=/run/winteros/WinterOS-Setup.pyz
+[ -f "$bundle" ] || bundle=/run/archiso/bootmnt/winter/WinterOS-Setup.pyz
+exec sudo python3 -I "$bundle" install

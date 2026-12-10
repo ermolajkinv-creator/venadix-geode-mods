@@ -1,0 +1,75 @@
+#!/usr/bin/python3 -I
+"""Use the WinterOS artwork for the distribution logo in existing Fastfetch profiles."""
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+FASTFETCH = "/usr/bin/fastfetch"
+LOGO = "/usr/local/share/winteros/brand/fastfetch.txt"
+# These options select an artwork or profile explicitly.
+OVERRIDES = {
+    "-l", "--logo", "--logo-type", "--file", "--file-raw", "--data", "--data-raw",
+    "--raw", "--sixel", "--kitty", "--kitty-direct", "--kitty-icat", "--iterm",
+    "--chafa", "-c", "--config", "--gen-config",
+}
+QUOTED = r'"(?:\\.|[^"\\])*"'
+COMMENTS = re.compile(QUOTED + r"|//[^\n]*|/\*[\s\S]*?\*/")
+TRAILING = re.compile(QUOTED + r"|,(?=\s*[}\]])")
+
+
+def configured_logo(path):
+    source = path.read_text(encoding="utf-8-sig")
+    cleaned = COMMENTS.sub(lambda m: " " if m[0].startswith("/") else m[0], source)
+    cleaned = TRAILING.sub(lambda m: "" if m[0] == "," else m[0], cleaned)
+    try:
+        config = json.loads(cleaned)
+    except ValueError:
+        if path.suffix != ".json5":
+            raise
+        import json5
+        config = json5.loads(source)
+    logo = config.get("logo", {})
+    return {"source": logo} if isinstance(logo, str) else logo
+
+
+def logo_defaults():
+    # Let the installed binary determine XDG lookup order and available directories.
+    paths = subprocess.check_output([FASTFETCH, "--list-config-paths"], text=True).splitlines()
+    for folder in paths:
+        for name in ("config.jsonc", "config.json5"):
+            path = Path(folder.removesuffix(" (*)")) / name
+            try:
+                if not path.is_file():
+                    continue
+                logo = configured_logo(path)
+            except PermissionError:
+                continue
+            except (OSError, ValueError, ImportError, AttributeError):
+                return []  # Fastfetch will diagnose its own config, if necessary.
+            if not isinstance(logo, dict):
+                return []
+            logo_type = str(logo.get("type", "auto")).casefold()
+            source = str(logo.get("source", "")).casefold()
+            if logo_type not in {"auto", "builtin", "small"} or source not in {
+                "", "cachyos", "cachyos_small", "cachyos_old_small", "cachyos-linux", "winteros",
+            }:
+                return []
+            args = ["--file", LOGO]
+            colors = logo.get("color", {})
+            if isinstance(colors, dict) and "1" not in colors:
+                args += ["--logo-color-1", "#2585D5"]
+            return args
+    return ["--file", LOGO, "--logo-color-1", "#2585D5"]
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    defaults = []
+    if "NO_CONFIG" not in os.environ and Path(LOGO).is_file() and not any(
+        arg.casefold().split("=", 1)[0] in OVERRIDES for arg in args
+    ):
+        defaults = logo_defaults()
+    os.execv(FASTFETCH, [FASTFETCH, *defaults, *args])

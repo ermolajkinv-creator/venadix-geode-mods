@@ -1,0 +1,122 @@
+#!/usr/bin/python3 -I
+"""Apply WinterOS desktop identity to package defaults and migrate existing stock profiles."""
+import configparser
+import io
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+
+LOGO = "/usr/share/icons/hicolor/scalable/apps/winteros.svg"
+WALLPAPER = "/usr/local/share/winteros/ridge.jpg"
+WELCOME = """[Desktop Entry]
+Type=Application
+Name=Welcome to WinterOS
+Name[ru]=Добро пожаловать в WinterOS
+Exec=/usr/local/bin/winter-welcome
+Icon=winteros
+Categories=System;
+Terminal=false
+"""
+HELLO = "cachyos-hello.desktop"
+
+
+def rewrite(path, text):
+    if path.is_file() and path.read_text() == text:
+        return
+    mode = stat.S_IMODE(path.stat().st_mode) if path.is_file() else 0o644
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as handle:
+        temp = Path(handle.name)
+        try:
+            handle.write(text)
+            handle.flush()
+            os.fchmod(handle.fileno(), mode)
+            os.replace(temp, path)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
+def migrate_welcome(path, menu=False):
+    if not path.is_file() or path.is_symlink():
+        return
+    old = path.read_text()
+    if not re.search(r"^Exec=(?:/usr/bin/)?cachyos-hello\s*$", old, re.M):
+        return
+    # Retain autostart enablement, session restrictions and per-user settings.
+    settings = [line for line in old.splitlines() if line.startswith(
+        ("Hidden=", "OnlyShowIn=", "NotShowIn=", "X-GNOME-Autostart-enabled=", "X-KDE-autostart-"))]
+    if menu:
+        settings.append("NoDisplay=true")  # The menu already contains WinterOS Center.
+    rewrite(path, WELCOME + "".join(line + "\n" for line in settings))
+
+
+def migrate_profile(config):
+    migrate_welcome(config / "autostart" / HELLO)
+    panel = config / "plasma-org.kde.plasma.desktop-appletsrc"
+    if panel.is_file() and not panel.is_symlink():
+        old = panel.read_text()
+        new = re.sub(r"(?m)^icon=(?:org\.cachyos\.hello|cachyos)$", "icon=winteros", old)
+        new = re.sub(r"(?m)^((?:Image|PreviewImage)=(?:file://)?)/usr/share/wallpapers/cachyos-wallpapers/north\.png$",
+                     lambda match: match[1] + WALLPAPER, new)
+        if new != old:
+            rewrite(panel, new)
+
+
+def set_sddm_logo(root):
+    theme = root / "usr/share/sddm/themes/breeze"
+    if not (theme / "Main.qml").is_file():
+        return
+    user_config = theme / "theme.conf.user"
+    config = configparser.ConfigParser(interpolation=None)
+    config.optionxform = str
+    config.read(user_config)
+    if not config.has_section("General"):
+        config.add_section("General")
+    section = config["General"]
+    current = section.get("logo", "")
+    if current and current not in (LOGO, "/usr/share/sddm/themes/breeze/default-logo.svg", "/usr/share/icons/cachyos.svg"):
+        return
+    if current == LOGO and "showlogo" in section:
+        return
+    section["logo"] = LOGO
+    # Respect an explicitly hidden logo set in the administrator's override.
+    if "showlogo" not in section:
+        section["showlogo"] = "shown"
+    output = io.StringIO()
+    config.write(output, space_around_delimiters=False)
+    rewrite(user_config, output.getvalue())
+
+
+def apply_system(root):
+    migrate_profile(root / "etc/skel/.config")
+    migrate_welcome(root / "usr/share/applications" / HELLO, menu=True)
+    set_sddm_logo(root)
+    schemas = root / "usr/share/glib-2.0/schemas"
+    if (schemas / "org.gnome.desktop.background.gschema.xml").is_file():
+        subprocess.run(["glib-compile-schemas", str(schemas)], check=True)
+    cache = root / "usr/share/icons/hicolor"
+    if (cache / "index.theme").is_file() and shutil.which("gtk-update-icon-cache"):
+        subprocess.run(["gtk-update-icon-cache", "-qft", str(cache)], check=True)
+
+
+def apply_local_profiles():
+    # Drop privileges before touching each home, including on an installation target.
+    for entry in Path("/etc/passwd").read_text().splitlines():
+        name, _, uid, gid, _, home, _ = entry.split(":", 6)
+        if 1000 <= int(uid) < 60000 and Path(home).is_absolute():
+            result = subprocess.run([sys.executable, "-I", __file__, "--user", str(Path(home) / ".config")],
+                                    user=int(uid), group=int(gid), extra_groups=())
+            if result.returncode:
+                print(f"WinterOS: could not migrate the desktop profile for {name}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--user":
+        migrate_profile(Path(sys.argv[2]) if len(sys.argv) == 3 else Path(os.getenv("XDG_CONFIG_HOME", Path.home() / ".config")))
+    else:
+        apply_system(Path("/"))
+        apply_local_profiles()

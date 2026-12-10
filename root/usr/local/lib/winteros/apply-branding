@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+/usr/local/lib/winteros/brand-system "$@"
+/usr/local/lib/winteros/brand-desktop

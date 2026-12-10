@@ -1,26 +1,234 @@
 #!/usr/bin/python3 -I
-"""Publish the distribution name and hicolor icon while retaining upstream OS identifiers."""
+"""Apply WinterOS release metadata to an image, installation or running live system."""
+import argparse
+import errno
 import os
 from pathlib import Path
+import re
+import socket
+import stat
+import sys
 import tempfile
 
-def apply(etc):
-    release=etc/"winteros-release"
-    version=next(line.split("=",1)[1] for line in release.read_text().splitlines() if line.startswith("VERSION="))
-    path=etc/"os-release"
-    settings=path.read_text().splitlines()
-    fields={"NAME":'"WinterOS"',"PRETTY_NAME":f'"WinterOS {version}"',"LOGO":"winteros"}
-    lines=[]
-    for line in settings:
-        key=line.partition("=")[0]
-        if key in fields: line=f"{key}={fields.pop(key)}"
-        lines.append(line)
-    lines.extend(f"{k}={v}" for k,v in fields.items())
-    with tempfile.NamedTemporaryFile(mode="w",dir=etc,delete=False) as out:
-        tmp=Path(out.name)
+
+PROJECT = "https://github.com/ermolajkinv-creator/venadix-geode-mods"
+STOCK_HOSTS = {"cachyos", "cachyos-live"}
+
+
+def regular_text(path):
+    if path.is_symlink() or not path.is_file():
+        return None
+    return path.read_text()
+
+
+def replace_text(path, content, preserve_mode=False):
+    if regular_text(path) == content:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as out:
+        temporary = Path(out.name)
         try:
-            out.write("\n".join(lines)+"\n")
-            out.flush();os.fchmod(out.fileno(),0o644);os.fsync(out.fileno())
-            os.replace(tmp,path)
-        finally: tmp.unlink(missing_ok=True)
-if __name__=="__main__": apply(Path("/etc"))
+            out.write(content)
+            out.flush()
+            mode = stat.S_IMODE(path.stat().st_mode) if preserve_mode else 0o644
+            os.fchmod(out.fileno(), mode)
+            os.fsync(out.fileno())
+            os.replace(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def merge_fields(original, updates, omit=()):
+    lines = []
+    for line in (original or "").splitlines():
+        key = line.partition("=")[0]
+        if key not in omit and key not in updates:
+            lines.append(line)
+    lines.extend(f"{key}={value}" for key, value in updates.items())
+    return "\n".join(lines) + "\n"
+
+
+def is_link_to(path, target, root):
+    if not path.is_symlink():
+        return False
+    dest = path.readlink()
+    if dest.is_absolute():
+        dest = root / dest.relative_to("/")
+    else:
+        dest = path.parent / dest
+    return Path(os.path.normpath(dest)) == target
+
+
+def configure_live(root):
+    hostname = root / "etc/hostname"
+    current = (regular_text(hostname) or "").strip().lower()
+    if current in STOCK_HOSTS:
+        replace_text(hostname, "winteros\n")
+    if current in STOCK_HOSTS | {"winteros"}:
+        if root == Path("/") and socket.gethostname().lower() in STOCK_HOSTS:
+            socket.sethostname(b"winteros")
+        hosts = root / "etc/hosts"
+        content = regular_text(hosts)
+        if content:
+            # Only replace the default hostname on local loopback records.
+            lines = []
+            for line in content.splitlines(keepends=True):
+                if re.match(r"^\s*(127\.[\d.]+|::1)\s", line):
+                    record, separator, comment = line.partition("#")
+                    record = re.sub(r"(?<!\S)cachyos(?:-live)?(?=\s|$)",
+                                    "winteros", record, flags=re.IGNORECASE)
+                    line = record + separator + comment
+                lines.append(line)
+            replace_text(hosts, "".join(lines))
+    motd = root / "etc/motd"
+    if (regular_text(motd) or "").startswith("This ISO is based on ArchLinux ISO"):
+        replace_text(motd, "Welcome to the WinterOS live environment.\n")
+
+
+def configure_grub_defaults(root):
+    path = root / "etc/default/grub"
+    original = regular_text(path)
+    if original:
+        branded = re.sub(
+            r"""(?mi)^([ \t]*(?:export[ \t]+)?GRUB_DISTRIBUTOR=)(["']?)(?:CachyOS(?: Linux)?|Arch(?: Linux)?)\2([ \t]*(?:\#.*)?$)""",
+            r"\g<1>\g<2>WinterOS\g<2>\g<3>", original)
+        replace_text(path, branded, preserve_mode=True)
+
+
+STOCK_TITLE = re.compile(r"(?<![\w-])(?:CachyOS(?: Linux)?|Arch Linux|Arch(?= GNU/Linux))(?![\w-])", re.I)
+
+
+def update_grub_titles(original, required_root=None):
+    # Entries from os-prober/custom scripts may point to a separate CachyOS installation.
+    linux_section = re.compile(
+        r"(^### BEGIN /etc/grub\.d/10_linux ###$\n)(.*?)(^### END /etc/grub\.d/10_linux ###$)",
+        re.M | re.S)
+    menu_title = re.compile(r"""(?m)^([ \t]*(?:menuentry|submenu)[ \t]+)(["'])(.*?)\2""")
+
+    def change_section(section):
+        if required_root is not None:
+            linux = re.findall(r"(?m)^[ \t]*linux(?:efi|16)?[ \t]+([^\n]+)", section[2])
+            roots = {arg[5:].lower() for line in linux for arg in line.split() if arg.startswith("root=")}
+            if roots != {required_root.lower()}:
+                return section[0]
+
+        def change_title(menu):
+            prefix, quote, title = menu.groups()
+            return prefix + quote + STOCK_TITLE.sub("WinterOS", title) + quote
+        return section[1] + menu_title.sub(change_title, section[2]) + section[3]
+
+    return linux_section.sub(change_section, original)
+
+
+def configure_boot_entries(root):
+    fstab = regular_text(root / "etc/fstab") or ""
+    entries = [line.partition("#")[0].split() for line in fstab.splitlines()]
+    entries = [entry for entry in entries if len(entry) >= 4]
+    mounts = {entry[1] for entry in entries}
+
+    def accessible(directory):
+        # A separate boot partition is often deliberately left unmounted.
+        # Avoid creating or rewriting files in the underlying mountpoint.
+        for parent in (directory, *directory.parents):
+            if parent == root:
+                break
+            mountpoint = "/" + str(parent.relative_to(root))
+            if mountpoint in mounts and not parent.is_mount():
+                return False
+            if parent.is_symlink():
+                return False
+        return directory.is_dir()
+
+    roots = [entry for entry in entries if entry[1] == "/"]
+    root_spec = roots[0][0] if len(roots) == 1 else ""
+    identifiable = bool(re.fullmatch(r"(?:PARTUUID|UUID)=[a-fA-F0-9-]+", root_spec))
+    separate_grub = "/boot" in mounts or "/boot/grub" in mounts
+    grub = root / "boot/grub/grub.cfg"
+    if accessible(grub.parent) and (not separate_grub or identifiable and roots[0][2] != "btrfs"):
+        original = regular_text(grub)
+        if original:
+            required_root = root_spec if separate_grub else None
+            replace_text(grub, update_grub_titles(original, required_root), preserve_mode=True)
+
+    # A shared ESP can contain multiple installations of this distribution.
+    # Require the local machine ID AND the local root device in an existing BLS entry.
+    machine_id = (regular_text(root / "etc/machine-id") or "").strip().lower()
+    if not re.fullmatch(r"[a-f0-9]{32}", machine_id) or not identifiable:
+        return
+    root_spec, _, filesystem, mount_options = roots[0][:4]
+    if filesystem.lower() == "btrfs" or "subvol" in mount_options:
+        return
+    for boot in ("boot", "boot/efi", "efi"):
+        directory = root / boot / "loader/entries"
+        if not accessible(directory):
+            continue
+        for path in directory.glob("*.conf"):
+            data = regular_text(path)
+            if not data:
+                continue
+            ids = re.findall(r"(?mi)^machine-id[ \t]+([a-f0-9]+)[ \t]*$", data)
+            if ids:
+                if [value.lower() for value in ids] != [machine_id]:
+                    continue
+            elif not path.name.lower().startswith(machine_id + "-"):
+                continue
+            options = re.findall(r"(?m)^options[ \t]+(.*)$", data)
+            root_args = [arg[5:].lower() for line in options for arg in line.split() if arg.startswith("root=")]
+            if root_args != [root_spec.lower()]:
+                continue
+            branded = re.sub(r"(?mi)^(title[ \t]+)(.*)$",
+                             lambda match: match[1] + STOCK_TITLE.sub("WinterOS", match[2]), data)
+            replace_text(path, branded, preserve_mode=True)
+
+
+def apply(root, live):
+    marker = regular_text(root / "etc/winteros-release") or ""
+    version_match = re.search(r"^VERSION=([0-9][a-zA-Z0-9._-]*)$", marker, re.MULTILINE)
+    if not version_match or "NAME=WinterOS" not in marker.splitlines():
+        raise SystemExit("Missing or invalid WinterOS release marker in " + str(root / "etc"))
+    version = version_match[1]
+    etc_release = root / "etc/os-release"
+    vendor_release = root / "usr/lib/os-release"
+    original = regular_text(etc_release) or regular_text(vendor_release)
+    updates = {
+        "NAME": "WinterOS", "PRETTY_NAME": f'"WinterOS {version}"', "ID": "winteros",
+        "ID_LIKE": '"cachyos arch"', "VERSION": version, "VERSION_ID": version,
+        "IMAGE_ID": "winteros", "IMAGE_VERSION": version, "LOGO": "winteros",
+        "ANSI_COLOR": '"38;2;37;133;213"', "HOME_URL": f'"{PROJECT}"',
+    }
+    obsolete = {"DOCUMENTATION_URL", "SUPPORT_URL", "BUG_REPORT_URL", "PRIVACY_POLICY_URL",
+                "SUPPORT_END", "VENDOR_NAME", "VENDOR_URL", "CPE_NAME"}
+    content = merge_fields(original, updates, obsolete)
+    # Both files are regular on the CachyOS ISO. Preserve a distribution-managed
+    # symlink in either direction when the two paths already refer to each other.
+    vendor_alias = is_link_to(vendor_release, etc_release, root)
+    etc_alias = is_link_to(etc_release, vendor_release, root)
+    if not vendor_alias or etc_alias:
+        replace_text(vendor_release, content)
+    if not etc_alias:
+        if not etc_release.exists() and not etc_release.is_symlink() and not vendor_alias:
+            etc_release.symlink_to("../usr/lib/os-release")
+        else:
+            replace_text(etc_release, content)
+    lsb = root / "etc/lsb-release"
+    replace_text(lsb, merge_fields(regular_text(lsb), {
+        "DISTRIB_ID": "WinterOS", "DISTRIB_RELEASE": version,
+        "DISTRIB_DESCRIPTION": f'"WinterOS {version}"', "DISTRIB_CODENAME": "rolling",
+    }))
+    configure_grub_defaults(root)
+    try:
+        configure_boot_entries(root)
+    except OSError as exc:
+        if exc.errno not in (errno.EROFS, errno.EACCES):
+            raise
+        print(f"WinterOS: could not update a boot entry: {exc}", file=sys.stderr)
+    if live:
+        configure_live(root)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=Path("/"), help="image root directory")
+    parser.add_argument("--live", action="store_true", help="also brand the stock live hostname and greeting")
+    args = parser.parse_args()
+    apply(args.root.resolve(), args.live)

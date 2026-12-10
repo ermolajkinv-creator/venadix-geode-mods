@@ -1,0 +1,81 @@
+name: WinterOS boot-tested ISO
+on:
+  workflow_dispatch:
+  push:
+    branches: [winteros-branding]
+    paths:
+      - '.github/workflows/winter-iso.yml'
+      - 'build/iso/**'
+      - 'installer/**'
+      - 'root/**'
+      - 'live/**'
+permissions:
+  contents: read
+concurrency:
+  group: winteros-branding-iso
+  cancel-in-progress: false
+
+jobs:
+  iso:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      contents: write
+    env:
+      TAG: winteros-branding-1.1
+      IMAGE: WinterOS-Branding-1.1-x86_64.iso
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare builder and emulator
+        run: |
+          set -eu
+          # Hosted runners vary in the amount of free disk. These preinstalled SDKs
+          # are unused by the Linux build and releasing them keeps the build on one fs.
+          if [ "$(df --output=avail -BG "$RUNNER_TEMP" | tail -1 | tr -dc 0-9)" -lt 26 ]; then
+            sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          fi
+          sudo apt-get -qq update
+          sudo apt-get -qq install --no-install-recommends --yes xorriso squashfs-tools qemu-system-x86 ovmf
+          if [ -c /dev/kvm ]; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
+          mkdir -p "$RUNNER_TEMP/image" "$RUNNER_TEMP/parts"
+          df -h "$RUNNER_TEMP"
+      - name: Obtain verified WinterOS 0.1.3
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: ${{ runner.temp }}/image
+        run: |
+          set -euo pipefail
+          gh release download winteros-0.1.3 --repo "$GITHUB_REPOSITORY" --pattern WinterOS-0.1.3-download.pyz
+          python3 "$GITHUB_WORKSPACE/build/iso/base.py" WinterOS-0.1.3-download.pyz
+      - name: Build from the released original
+        working-directory: ${{ runner.temp }}/image
+        run: |
+          set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/installer/package.py" WinterOS-Setup.pyz
+          python3 WinterOS-Setup.pyz usb WinterOS-0.1.3-x86_64.iso --output "$IMAGE"
+          rm -- WinterOS-0.1.3-x86_64.iso
+      - name: Boot the ISO with BIOS and UEFI
+        working-directory: ${{ runner.temp }}/image
+        run: |
+          set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/build/iso/smoke.py" "$IMAGE" bios
+          python3 "$GITHUB_WORKSPACE/build/iso/smoke.py" "$IMAGE" uefi
+      - name: Split and verify the image
+        working-directory: ${{ runner.temp }}/image
+        run: |
+          set -euo pipefail
+          parts="$RUNNER_TEMP/parts"
+          sha256sum "$IMAGE" > "$parts/$IMAGE.sha256"
+          split --bytes=1900000000 --suffix-length=2 --numeric-suffixes=1 "$IMAGE" "$parts/$IMAGE.part"
+          cd "$parts"
+          test "$(cat "$IMAGE".part* | sha256sum | cut -d' ' -f1)" = "$(cut -d' ' -f1 "$IMAGE.sha256")"
+      - name: Upload the tested ISO to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: ${{ runner.temp }}/parts
+        run: |
+          set -euo pipefail
+          test "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+          gh release upload "$TAG" "$IMAGE".part* "$IMAGE.sha256" --repo "$GITHUB_REPOSITORY" --clobber

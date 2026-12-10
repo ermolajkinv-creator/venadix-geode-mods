@@ -7,6 +7,7 @@ import subprocess
 import sys
 import zipfile
 
+from branding import repair
 from image import make_iso, check_source
 from setup import install, recover
 
@@ -16,7 +17,9 @@ def main():
     sub = parser.add_subparsers(dest='command', required=True)
     usb = sub.add_parser('usb', help='создать ISO с автозапуском GNOME')
     usb.add_argument('iso', type=Path)
-    usb.add_argument('--output', type=Path, default=Path('WinterOS-0.1.3-GNOME-x86_64.iso'))
+    usb.add_argument('--output', type=Path, default=Path('WinterOS-0.1.3-GNOME-r2-x86_64.iso'))
+    brand = sub.add_parser('branding', help='применить оформление в текущей WinterOS')
+    brand.add_argument('--installed', action='store_true', help=argparse.SUPPRESS)
     check = sub.add_parser('check', help='сверить оригинальный ISO с выпуском 0.1.3')
     check.add_argument('iso', type=Path)
     target = sub.add_parser('install', help='установить WinterOS в UEFI на отдельный ext4')
@@ -27,6 +30,8 @@ def main():
     with zipfile.ZipFile(bundle) as archive:
         if args.command == 'check':
             check_source(args.iso)
+        elif args.command == 'branding':
+            repair(archive.read, bundle, args.installed)
         elif args.command == 'usb':
             make_iso(args.iso.resolve(strict=True), args.output.absolute(), archive.read, bundle)
         else:
@@ -46,7 +51,7 @@ def main():
                     recover()
                 else:
                     install(args.iso.resolve(strict=True) if args.iso else None,
-                            archive.read('provision.sh'))
+                            archive.read)
 
 
 if __name__ == '__main__':

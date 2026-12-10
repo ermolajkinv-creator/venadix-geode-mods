@@ -1,17 +1,39 @@
 #!/usr/bin/env python3
+"""Apply WinterOS branding to the Calamares profile selected by the live launcher."""
 from pathlib import Path
+import re
+import shutil
 import sys
-root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path('/etc/calamares')
-settings = root / 'settings.conf'
-source = settings.read_text()
-if '  - shellprocess@winter\n' not in source:
-    for marker in ('instances:\n', '  - umount\n'):
-        if source.count(marker) != 1:
-            raise SystemExit('Unknown Calamares configuration: ' + marker.strip())
-    source = source.replace('instances:\n', 'instances:\n- id: winter\n  module: shellprocess\n  config: shellprocess-winter.conf\n')
-    source = source.replace('  - umount\n', '  - shellprocess@winter\n  - umount\n')
-module = root / 'modules/shellprocess-winter.conf'
-module.write_text("""---
+
+
+BRANDING = """---
+componentName: winteros
+welcomeStyleCalamares: false
+windowSize: 1100px,520px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+strings:
+    productName: WinterOS
+    shortProductName: WinterOS
+    version: "@{VERSION_ID}"
+    shortVersion: "@{VERSION_ID}"
+    versionedName: "WinterOS @{VERSION_ID}"
+    shortVersionedName: WinterOS
+    bootloaderEntryName: WinterOS
+images:
+    productLogo: winteros.svg
+    productIcon: winteros.svg
+    productWelcome: winteros.svg
+style:
+    SidebarBackground: "#142131"
+    SidebarText: "#F0F6FF"
+    SidebarTextCurrent: "#FFFFFF"
+    SidebarBackgroundCurrent: "#185FA3"
+slideshow: ["/usr/share/calamares/branding/winteros/winteros.svg"]
+"""
+
+TARGET_JOB = """---
 dontChroot: true
 timeout: 7200
 script:
@@ -19,5 +41,40 @@ script:
     verbose: true
 i18n:
   name: "Install WinterOS applications and desktop environments"
-""")
-settings.write_text(source)
+  name[ru]: "Установка приложений и рабочих окружений WinterOS"
+"""
+
+
+def configure(root):
+    settings = root / 'settings.conf'
+    source = settings.read_text()
+    if '  - shellprocess@winter\n' not in source:
+        for marker in ('instances:\n', '  - umount\n'):
+            if source.count(marker) != 1:
+                raise SystemExit('Unknown Calamares configuration: ' + marker.strip())
+        source = source.replace('instances:\n', 'instances:\n- id: winter\n  module: shellprocess\n  config: shellprocess-winter.conf\n')
+        source = source.replace('  - umount\n', '  - shellprocess@winter\n  - umount\n')
+    source, count = re.subn(r'^branding:[^\n]*$', 'branding: winteros', source, flags=re.MULTILINE)
+    if count != 1:
+        raise SystemExit('Expected one branding entry in ' + str(settings))
+
+    share = root.parent.parent / 'usr/share'
+    profile = share / 'calamares/branding/winteros'
+    profile.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(share / 'icons/hicolor/scalable/apps/winteros.svg', profile / 'winteros.svg')
+    (profile / 'branding.desc').write_text(BRANDING)
+
+    modules = root / 'modules'
+    for name in ('shellprocess-before.conf', 'shellprocess-before-online.conf'):
+        job = modules / name
+        if job.is_file():
+            original = job.read_text()
+            labels = re.sub(r'(?m)^([ \t]*name(?:\[\w+\])?:[^\n]*?)CachyOS\b', r'\g<1>WinterOS', original)
+            if labels != original:
+                job.write_text(labels)
+    (modules / 'shellprocess-winter.conf').write_text(TARGET_JOB)
+    settings.write_text(source)
+
+
+if __name__ == '__main__':
+    configure(Path(sys.argv[1]) if len(sys.argv) > 1 else Path('/etc/calamares'))

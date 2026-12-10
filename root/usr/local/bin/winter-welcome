@@ -1,0 +1,57 @@
+#!/usr/bin/python3 -I
+"""Open the installed control center, or offer the installer on WinterOS live media."""
+import os
+from pathlib import Path
+
+center = "/usr/local/lib/winteros/center.py"
+bundles = (Path("/run/archiso/bootmnt/winter/WinterOS-Setup.pyz"), Path("/run/winteros/WinterOS-Setup.pyz"))
+installer = Path("/usr/share/applications/winter-setup.desktop")
+if not (installer.is_file() and any(bundle.is_file() for bundle in bundles)):
+    os.execl("/usr/bin/python3", "python3", center)
+
+import locale
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import GdkPixbuf, Gio, Gtk
+
+russian = (locale.getlocale()[0] or "").startswith("ru")
+window = Gtk.Window(title="WinterOS")
+window.set_icon_name("winteros")
+window.set_position(Gtk.WindowPosition.CENTER)
+window.set_resizable(False)
+window.connect("destroy", Gtk.main_quit)
+box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+box.set_border_width(28)
+logo = Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(
+    "/usr/share/icons/hicolor/scalable/apps/winteros.svg", 92, 92, True))
+box.add(logo)
+title = Gtk.Label()
+title.set_markup("<big><b>WinterOS</b></big>")
+box.add(title)
+
+def launch(_button, desktop):
+    try:
+        app = Gio.DesktopAppInfo.new_from_filename(str(desktop))
+        if not app:
+            raise RuntimeError(str(desktop))
+        app.launch([], None)
+        window.close()
+    except Exception as error:
+        dialog = Gtk.MessageDialog(transient_for=window, modal=True,
+                                   message_type=Gtk.MessageType.ERROR, buttons=Gtk.ButtonsType.CLOSE,
+                                   text="Не удалось открыть приложение" if russian else "Could not open application")
+        dialog.format_secondary_text(str(error))
+        dialog.run()
+        dialog.destroy()
+
+for label, path in (
+    ("Установить WinterOS" if russian else "Install WinterOS", installer),
+    ("Центр WinterOS" if russian else "WinterOS Center", Path("/usr/share/applications/winter-center.desktop")),
+):
+    button = Gtk.Button.new_with_label(label)
+    button.connect("clicked", launch, path)
+    box.add(button)
+
+window.add(box)
+window.show_all()
+Gtk.main()

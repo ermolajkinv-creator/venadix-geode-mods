@@ -1,0 +1,14 @@
+etc/pacman.d/hooks/zz-winteros-brand.hook
+etc/xdg/fastfetch/config.jsonc
+etc/xdg/kcm-about-distrorc
+usr/local/bin/fastfetch
+usr/local/bin/neofetch
+usr/local/bin/winter-welcome
+usr/local/lib/winteros/apply-branding
+usr/local/lib/winteros/brand-desktop
+usr/local/lib/winteros/brand-system
+usr/local/share/winteros/brand/fastfetch.txt
+usr/local/share/winteros/brand/neofetch.txt
+usr/local/share/winteros/ridge.jpg
+usr/share/glib-2.0/schemas/zzz-winteros.gschema.override
+usr/share/icons/hicolor/scalable/apps/winteros.svg

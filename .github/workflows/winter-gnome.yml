@@ -1,8 +1,8 @@
 name: WinterOS GNOME installer
 on:
   push:
-    branches: [winteros-setup]
-    paths: ['installer/**', 'live/**', '.github/workflows/winter-gnome.yml']
+    branches: [winteros-branding]
+    paths: ['installer/**', 'live/**', 'root/**', '.github/workflows/winter-gnome.yml']
 permissions:
   contents: read
 jobs:
@@ -15,10 +15,10 @@ jobs:
         with:
           persist-credentials: false
       - run: sudo apt-get -qq update && sudo apt-get -qq install --yes xorriso squashfs-tools
-      - run: python3 installer/test_setup.py && python3 installer/package.py "$RUNNER_TEMP/WinterOS-Setup.pyz"
+      - run: python3 -m unittest discover -s installer -p 'test_*.py' && python3 installer/package.py "$RUNNER_TEMP/WinterOS-Setup.pyz"
       - name: Upload verified installer
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view winteros-gnome-setup-1.0 --json isDraft --jq .isDraft | grep -Fx true
-          gh release upload winteros-gnome-setup-1.0 "$RUNNER_TEMP/WinterOS-Setup.pyz" --clobber
+          gh release view winteros-branding-1.1 --json isDraft --jq .isDraft | grep -Fx true
+          gh release upload winteros-branding-1.1 "$RUNNER_TEMP/WinterOS-Setup.pyz" --clobber

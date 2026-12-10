@@ -17,4 +17,7 @@ arch-chroot "$target" /usr/local/lib/winteros/preselect-session /usr/share/wayla
 systemctl --root="$target" enable opt-winter-core.automount opt-winter-miracle.automount
 arch-chroot "$target" /usr/local/lib/winteros/nix-setup
 systemctl --root="$target" enable nix-daemon.socket
-arch-chroot "$target" /usr/local/lib/winteros/brand-system
+bundle=/run/winteros/WinterOS-Setup.pyz
+[[ -f $bundle ]] || bundle="$src/WinterOS-Setup.pyz"
+install -Dm644 "$bundle" "$target/var/lib/winteros/WinterOS-Setup.pyz"
+arch-chroot "$target" python3 -I /var/lib/winteros/WinterOS-Setup.pyz branding --installed

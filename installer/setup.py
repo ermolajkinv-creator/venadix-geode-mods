@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import uuid
 
+from branding import deploy
 from image import check_source, SFS
 from transaction import AREA, activate, rollback
 
@@ -111,7 +112,7 @@ def boot_registration(root, esp, relative):
         '--label', 'WinterOS', '--loader', chr(92) + str(relative).replace('/', chr(92)))
 
 
-def stage_root(w, area, media, root, esp, profile, username, worker):
+def stage_root(w, area, media, root, esp, profile, username, read):
     # All temporary mounts live in an isolated mount namespace. Package manager
     # state, mirror configuration, and signing keys come from the selected ISO.
     lower = w / 'base'
@@ -133,7 +134,11 @@ def stage_root(w, area, media, root, esp, profile, username, worker):
         m(area / 'new', boot / 'mnt', '--bind')
         scratch = area / 'stage'
         scratch.mkdir()
-        (scratch / 'provision.sh').write_bytes(worker)
+        (scratch / 'provision.sh').write_bytes(read('provision.sh'))
+        deploy(read, scratch / 'branding', 'root', branding_only=True)
+        for directory in [scratch / 'branding', *(scratch / 'branding').rglob('*')]:
+            if directory.is_dir():
+                directory.chmod(0o755)
         m(scratch, boot / 'winter-stage', '--bind')
         resolver = boot / 'etc/resolv.conf'
         resolver.unlink(missing_ok=True)
@@ -163,7 +168,7 @@ def previous_attempt(area):
     raise ValueError(f'Найден предыдущий сеанс в {AREA}. При прерванном переключении используй recover.')
 
 
-def install(source, worker):
+def install(source, read):
     if not Path('/sys/firmware/efi/efivars').is_dir():
         raise ValueError('Требуется загрузить компьютер в режиме UEFI.')
     sb = Path('/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c')
@@ -214,7 +219,7 @@ def install(source, worker):
             for name in ('new','previous'):
                 (area/name).mkdir()
             (area/'building').write_text('WinterOS Setup 1\n')
-            stage_root(w, area, media, root, esp, 'full' if not profile else 'gnome', username, worker)
+            stage_root(w, area, media, root, esp, 'full' if not profile else 'gnome', username, read)
             # Known private build trees only; both overlay mounts have closed.
             shutil.rmtree(area/'work')
             shutil.rmtree(area/'upper')

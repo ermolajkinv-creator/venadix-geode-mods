@@ -1,5 +1,9 @@
 """Build the GNOME USB edition from the user's unmodified WinterOS 0.1.3 ISO."""
 import hashlib
+import zipfile
+
+import boot_brand
+from branding import deploy
 import os
 from pathlib import Path
 import re
@@ -11,9 +15,9 @@ STOCK = '0353206099de2a5daad9c3845ec6d995bca803012158368d180599fcd79408f9'
 SFS = '/arch/x86_64/airootfs.sfs'
 CONFIGS = ['/boot/grub/grub.cfg', '/boot/grub/loopback.cfg',
            '/boot/syslinux/archiso_sys-linux.cfg']
-LIVE = ['etc/sddm.conf.d/95-winter-live.conf', 'etc/systemd/system/winter-greeter.service',
-        'usr/local/lib/winteros/live-greeter', 'usr/local/lib/winteros/live-packages',
-        'usr/local/lib/winteros/to-target', 'usr/local/bin/winter-setup', 'usr/share/applications/winter-setup.desktop']
+INIT = '/winter-brand-boot/init'
+PREVIOUS_INIT = '/winter-boot/init'
+PREVIOUS_SETUP = '7c1aee35babbe3db02d10f8140304eca41aa6a1f89dce6e34f426fcf828d7221'
 
 
 def digest(path, kind='sha256'):
@@ -26,9 +30,14 @@ def boot_config(original):
     lines = []
     for line in original.splitlines(keepends=True):
         if 'archisobasedir=' in line and re.match(r'^\s*(linux(?:efi)?|append)\s', line, re.I):
-            if re.search(r'\binit=', line):
+            if re.search(r'(?<!\S)init=', line):
+                if re.search(r'(?<!\S)init=' + re.escape(PREVIOUS_INIT) + r'(?=\s|$)', line):
+                    line = line.replace('init=' + PREVIOUS_INIT, 'init=' + INIT, 1)
+                    count += 1
+                    lines.append(line)
+                    continue
                 raise ValueError('Неожиданный параметр init в меню загрузки')
-            line = re.sub(r'\barchisobasedir=', 'init=/winter-boot/init archisobasedir=', line, count=1)
+            line = re.sub(r'\barchisobasedir=', f'init={INIT} archisobasedir=', line, count=1)
             count += 1
         lines.append(line)
     if not count:
@@ -43,7 +52,6 @@ def check_source(path):
 
 
 def make_iso(source, output, asset, bundle):
-    check_source(source)
     for tool in ('xorriso', 'mksquashfs', 'unsquashfs'):
         if not shutil.which(tool):
             raise ValueError('Нужны libisoburn и squashfs-tools. В EndeavourOS: sudo pacman -S --needed libisoburn squashfs-tools')
@@ -62,37 +70,62 @@ def make_iso(source, output, asset, bundle):
                 args.extend(['-extract', old, str(new)])
             run('xorriso', '-osirrox', 'on', '-indev', 'stdio:'+str(iso), *args)
 
-        configs = [(name, w / Path(name).name) for name in CONFIGS]
+        previous = digest(source) != STOCK
+        if previous:
+            old_setup = w / 'previous.pyz'
+            try:
+                extract(source, [('/winter/WinterOS-Setup.pyz', old_setup)])
+            except subprocess.CalledProcessError:
+                raise ValueError('Нужен оригинальный ISO WinterOS 0.1.3 или его GNOME-редакция 1.0.') from None
+            if digest(old_setup) != PREVIOUS_SETUP:
+                raise ValueError('Не удалось опознать предыдущую GNOME-редакцию WinterOS 0.1.3.')
+        else:
+            print('SHA-256 оригинального ISO совпал.', flush=True)
+        configs = [(name, w / Path(name).name) for name in [*CONFIGS, *boot_brand.EXTRA_CONFIGS]]
         sfs = w / 'airootfs.sfs'
         checksum = w / 'airootfs.sha512'
         extract(source, [(SFS, sfs), (SFS[:-3] + 'sha512', checksum), *configs])
+        line = checksum.read_text()
+        if not re.fullmatch(r'[0-9a-f]{128}\s+\*?(?:\./)?airootfs\.sfs\s*', line):
+            raise ValueError('Неизвестный формат контрольной суммы SquashFS')
+        if previous:
+            if digest(sfs, 'sha512') != line[:128]:
+                raise ValueError('Повреждена файловая система прежнего GNOME ISO.')
+            old_init = subprocess.check_output(['unsquashfs', '-cat', str(sfs), PREVIOUS_INIT.lstrip('/')])
+            with zipfile.ZipFile(old_setup) as old:
+                if old_init != old.read('boot/init'):
+                    raise ValueError('Загрузчик предыдущего GNOME ISO не совпал с выпуском 1.0.')
+            print('Распознана локальная GNOME-редакция 1.0. Проверены SquashFS и её загрузочный скрипт.', flush=True)
         sfs.chmod(0o644)
-        boot = w / 'winter-boot'
+        boot = w / Path(INIT).parent.name
         boot.mkdir()
         boot.chmod(0o755)
         (boot / 'init').write_bytes(asset('boot/init'))
         (boot / 'init').chmod(0o755)
         run('mksquashfs', boot, sfs, '-keep-as-directory', '-all-root', '-root-mode', '0755', '-no-progress',
             '-no-recovery', '-processors', '2')
-        result = subprocess.check_output(['unsquashfs', '-cat', str(sfs), 'winter-boot/init'])
+        result = subprocess.check_output(['unsquashfs', '-cat', str(sfs), INIT.lstrip('/')])
         if result != (boot / 'init').read_bytes():
             raise ValueError('В записанной Live-системе не совпал загрузочный скрипт.')
-        line = checksum.read_text()
-        if not re.fullmatch(r'[0-9a-f]{128}\s+\*?(?:\./)?airootfs\.sfs\s*', line):
-            raise ValueError('Неизвестный формат контрольной суммы SquashFS')
         checksum.chmod(0o644)
         checksum.write_text(digest(sfs, 'sha512') + line[128:])
         mappings = [(sfs, SFS), (checksum, SFS[:-3] + 'sha512')]
         for name, cfg in configs:
             cfg.chmod(0o644)
-            cfg.write_text(boot_config(cfg.read_text()))
+            text = boot_brand.brand_menu(name, cfg.read_text())
+            cfg.write_text(boot_config(text) if name in CONFIGS else text)
             mappings.append((cfg, name))
-        for name in LIVE:
-            local = w / 'payload' / name
-            local.parent.mkdir(exist_ok=True, parents=True)
-            local.write_bytes(asset('live/' + name))
-            local.chmod(0o755 if '/lib/winteros/' in name or '/bin/' in name else 0o644)
-            mappings.append((local, '/winter/live/' + name))
+        splash = w / 'splash.png'
+        splash.write_bytes(asset('boot/splash.png'))
+        splash.chmod(0o644)
+        mappings.extend((splash, name) for name in boot_brand.SPLASH_PATHS)
+        for scope in ('root', 'live'):
+            directory = w / scope
+            deploy(asset, directory, scope)
+            for path in [directory, *directory.rglob('*')]:
+                if path.is_dir():
+                    path.chmod(0o755)
+            mappings.append((directory, '/winter/' + scope))
         launcher = w / 'WinterOS-Setup.pyz'
         shutil.copyfile(bundle, launcher)
         launcher.chmod(0o644)
@@ -102,12 +135,12 @@ def make_iso(source, output, asset, bundle):
             args.extend(['-map', str(local), internal])
         tmp = w / 'gnome.iso'
         run('xorriso', '-indev', 'stdio:'+str(source), '-outdev', 'stdio:'+str(tmp), '-uid', '0', '-gid', '0',
-            *args, '-boot_image', 'any', 'replay', '-volume_date', 'uuid',
+            *args, '-volid', 'WINTEROS_013', '-publisher', 'WinterOS', '-application_id', 'WinterOS Live', '-boot_image', 'any', 'replay', '-volume_date', 'uuid',
             '2026112210413100', '-commit', '-end')
         check = w / 'check'
         check.mkdir()
         extract(tmp, [('/winter/WinterOS-Setup.pyz', check/'setup'), (CONFIGS[1], check/'loopback')])
-        if digest(check/'setup') != digest(bundle) or 'init=/winter-boot/init' not in (check/'loopback').read_text():
+        if digest(check/'setup') != digest(bundle) or 'init=' + INIT not in (check/'loopback').read_text():
             raise ValueError('Проверка выходного ISO не пройдена')
         out_digest = digest(tmp)
         # Exclusive publication, including if two builders race.

@@ -5015,6 +5015,14 @@ get_args() {
     # Check the commandline flags early for '--config'.
     [[ "$*" != *--config* && "$*" != *--no_config* ]] && get_user_config
 
+    # Older CachyOS home directories may pin its logo in the default profile.
+    # An explicit --ascii_distro is parsed below and still takes precedence.
+    if [[ -r /etc/winteros-release ]]; then
+        case ${ascii_distro,,} in
+            cachyos|cachyos_small|cachyos_old_small|cachyos-linux) ascii_distro=auto ;;
+        esac
+    fi
+
     while [[ "$1" ]]; do
         case $1 in
             # Info

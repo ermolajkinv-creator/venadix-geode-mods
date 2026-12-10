@@ -1,0 +1,22 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = etc/os-release
+Target = usr/lib/os-release
+Target = etc/lsb-release
+Target = usr/share/libalpm/scripts/cachyos-branding
+Target = etc/default/grub
+Target = etc/skel/.config/autostart/cachyos-hello.desktop
+Target = etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc
+Target = usr/share/applications/cachyos-hello.desktop
+Target = usr/share/sddm/themes/breeze/Main.qml
+Target = usr/share/sddm/themes/breeze/theme.conf
+Target = usr/share/glib-2.0/schemas/org.gnome.login-screen.gschema.xml
+Target = usr/share/glib-2.0/schemas/org.gnome.desktop.background.gschema.xml
+Target = usr/share/glib-2.0/schemas/org.gnome.desktop.screensaver.gschema.xml
+
+[Action]
+Description = Updating WinterOS distribution identity...
+When = PostTransaction
+Exec = /usr/local/lib/winteros/apply-branding

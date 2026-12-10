@@ -45,4 +45,4 @@ if [[ -x /usr/bin/nix ]]; then
     systemd-tmpfiles --create /usr/lib/tmpfiles.d/nix-daemon.conf
     systemctl enable --now nix-daemon.socket
 fi
-/usr/local/lib/winteros/brand-system
+/usr/local/lib/winteros/apply-branding --live

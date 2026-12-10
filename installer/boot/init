@@ -5,6 +5,7 @@ payload=/run/archiso/bootmnt/winter
 setup_live() {
     [[ -x "$payload/root/usr/local/bin/winter-ai" ]] || return 1
     cp -a "$payload/root/." / && cp -a "$payload/live/." / || return 1
+    /usr/local/lib/winteros/apply-branding --live || echo "WinterOS: оформление применено частично" > /dev/console
     local media=/usr/local/share/winteros/media
     if [[ ! -e $media ]]; then ln -sfn "$payload/media" "$media" || return 1; fi
     ln -sfn /etc/systemd/system/winter-greeter.service /etc/systemd/system/display-manager.service

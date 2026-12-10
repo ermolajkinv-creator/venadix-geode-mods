@@ -1,0 +1,9 @@
+[org.gnome.login-screen]
+logo='/usr/share/icons/hicolor/scalable/apps/winteros.svg'
+
+[org.gnome.desktop.background]
+picture-uri='file:///usr/local/share/winteros/ridge.jpg'
+picture-uri-dark='file:///usr/local/share/winteros/ridge.jpg'
+
+[org.gnome.desktop.screensaver]
+picture-uri='file:///usr/local/share/winteros/ridge.jpg'

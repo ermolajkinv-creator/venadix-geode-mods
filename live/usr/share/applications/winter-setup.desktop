@@ -3,6 +3,6 @@ Type=Application
 Name=WinterOS Setup
 Name[ru]=Установить WinterOS
 Exec=/usr/local/bin/winter-setup
-Icon=system-software-install
+Icon=winteros
 Terminal=true
 Categories=System;

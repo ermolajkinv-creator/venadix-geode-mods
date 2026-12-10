@@ -30,6 +30,7 @@ fi
 # Fail while the previous OS still occupies / if signatures, network, or disk space fail.
 pacstrap -P "$target" "${base[@]}"
 cp -a "$payload/root/." "$target/"
+cp -a "$stage/branding/." "$target/"
 install -d "$target/usr/local/share/winteros/media"
 cp -a "$payload/media/." "$target/usr/local/share/winteros/media/"
 printf 'UUID=%s / ext4 defaults 0 1\nUUID=%s /boot/efi vfat umask=0077,noauto 0 2\n' "$rootuuid" "$espuuid" > "$target/etc/fstab"
@@ -48,7 +49,7 @@ printf '%%wheel ALL=(ALL:ALL) ALL\n' > "$target/etc/sudoers.d/10-winter-wheel"
 chmod 440 "$target/etc/sudoers.d/10-winter-wheel"
 arch-chroot "$target" visudo -c
 arch-chroot "$target" /usr/local/lib/winteros/nix-setup
-arch-chroot "$target" /usr/local/lib/winteros/brand-system
+arch-chroot "$target" /usr/local/lib/winteros/apply-branding
 systemctl --root="$target" enable sddm.service NetworkManager.service nix-daemon.socket
 install -d "$target/var/lib/sddm"
 arch-chroot "$target" /usr/local/lib/winteros/preselect-session /usr/share/wayland-sessions/gnome.desktop
