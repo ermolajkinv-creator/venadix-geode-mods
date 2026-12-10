@@ -21,4 +21,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view winteros-branding-1.1 --json isDraft --jq .isDraft | grep -Fx true
-          gh release upload winteros-branding-1.1 "$RUNNER_TEMP/WinterOS-Setup.pyz" --clobber
+          cp "$RUNNER_TEMP/WinterOS-Setup.pyz" "$RUNNER_TEMP/WinterOS-Branding-1.1.pyz"
+          gh release upload winteros-branding-1.1 "$RUNNER_TEMP/WinterOS-Setup.pyz" "$RUNNER_TEMP/WinterOS-Branding-1.1.pyz" --clobber
