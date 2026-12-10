@@ -1,0 +1,17 @@
+#!/usr/bin/bash
+# Called as PID 1 after the CachyOS initramfs mounts its writable live root.
+set -u
+payload=/run/archiso/bootmnt/winter
+setup_live() {
+    [[ -x "$payload/root/usr/local/bin/winter-ai" ]] || return 1
+    cp -a "$payload/root/." / && cp -a "$payload/live/." / || return 1
+    local media=/usr/local/share/winteros/media
+    if [[ ! -e $media ]]; then ln -sfn "$payload/media" "$media" || return 1; fi
+    ln -sfn /etc/systemd/system/winter-greeter.service /etc/systemd/system/display-manager.service
+}
+if setup_live; then
+    echo '<6>WinterOS: GNOME live session configured' > /dev/kmsg
+    exec /usr/lib/systemd/systemd "$@"
+fi
+echo 'WinterOS: не удалось подключить /winter с носителя. Доступна текстовая консоль.' > /dev/console
+exec /usr/lib/systemd/systemd --unit=multi-user.target

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=WinterOS Setup
+Name[ru]=Установить WinterOS
+Exec=/usr/local/bin/winter-setup
+Icon=system-software-install
+Terminal=true
+Categories=System;

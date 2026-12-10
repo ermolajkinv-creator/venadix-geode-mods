@@ -12,6 +12,8 @@ cp -a "$src/root/." "$target/"
 install -d "$target/usr/local/share/winteros/media"
 cp -a "$src/media/." "$target/usr/local/share/winteros/media/"
 systemctl --root="$target" enable --force sddm.service
+install -d "$target/var/lib/sddm"
+arch-chroot "$target" /usr/local/lib/winteros/preselect-session /usr/share/wayland-sessions/gnome.desktop
 systemctl --root="$target" enable opt-winter-core.automount opt-winter-miracle.automount
 arch-chroot "$target" /usr/local/lib/winteros/nix-setup
 systemctl --root="$target" enable nix-daemon.socket

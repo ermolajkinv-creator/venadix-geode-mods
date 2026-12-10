@@ -1,5 +1,9 @@
 #!/bin/bash
 set -eu
-if [[ -x /usr/bin/sddm ]]; then exec /usr/bin/sddm; fi
-unit=$(cat /run/winter-original-greeter)
-systemctl --no-block start "$unit"
+if ! [[ -x /usr/bin/sddm && -f /usr/share/wayland-sessions/gnome.desktop ]]; then
+    echo 'WinterOS: GNOME не удалось подготовить. См. journalctl -b -u winter-prepare-live.' >&2
+    systemctl --no-block start getty@tty2.service
+    chvt 2 || true
+    exit 0
+fi
+exec /usr/bin/sddm

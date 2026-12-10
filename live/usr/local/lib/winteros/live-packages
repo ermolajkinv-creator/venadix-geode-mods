@@ -4,15 +4,45 @@ src=/run/archiso/bootmnt/winter/pkgs
 [[ -d $src ]]
 pacman-key --init
 pacman-key --populate archlinux cachyos
-/usr/local/lib/winteros/enable-trinity
-# All local packages ship with detached signatures. Use the live image's trusted keyring.
-conf=$(mktemp /run/winter-pacman.XXXX.conf)
-trap 'rm -f -- "$conf"' EXIT
-{ printf '%s\n' '[options]' 'Architecture = auto' 'SigLevel = Required DatabaseOptional' 'LocalFileSigLevel = Required'; } >"$conf"
-pacman --config "$conf" -U --needed --noconfirm "$src"/*.pkg.tar.zst
+# Make the desktop available even if an unrelated optional desktop fails to install.
+cache=$(mktemp -d /run/winter-live-repo.XXXXXX)
+trap 'rm -rf -- "$cache"' EXIT
+chmod 755 "$cache"
+for package in "$src"/*.pkg.tar.zst; do
+    ln -s "$package" "$cache/"
+    ln -s "$package.sig" "$cache/"
+done
+repo-add -q "$cache/winter-live.db.tar.gz" "$cache"/*.pkg.tar.zst
+cat > "$cache/pacman.conf" <<EOF
+[options]
+Architecture = auto
+SigLevel = Required DatabaseOptional
+LocalFileSigLevel = Required
+CacheDir = $cache
+[winter-live]
+Server = file://$cache
+EOF
+# Sync only this local repository. Keep the system's normal sync databases.
+desktop=(sddm gnome-session gnome-shell gnome-control-center nautilus gnome-terminal
+         flatpak kdialog kitty llama-cpp ggml-vulkan python-gobject gtk3)
+needed=()
+for pkg in "${desktop[@]}"; do pacman -Qq "$pkg" >/dev/null 2>&1 || needed+=("$pkg"); done
+pacman --config "$cache/pacman.conf" -Sy --noconfirm
+if (( ${#needed[@]} )); then
+    pacman --config "$cache/pacman.conf" -S --needed --noconfirm "${needed[@]}"
+fi
+# The other desktops are also shipped on the ISO; their unpacked files live in RAM.
+if (( $(awk '/^MemAvailable:/{print $2}' /proc/meminfo) >= 9*1024*1024 )); then
+    if ! { /usr/local/lib/winteros/enable-trinity &&
+           pacman --config "$cache/pacman.conf" -U --needed --noconfirm "$src"/*.pkg.tar.zst; }; then
+        echo 'WinterOS: дополнительные пакеты не установились. GNOME уже подготовлен.' >&2
+    fi
+fi
 systemctl daemon-reload
 systemctl enable --now opt-winter-core.automount opt-winter-miracle.automount
-/usr/local/lib/winteros/nix-setup
-systemd-tmpfiles --create /usr/lib/tmpfiles.d/nix-daemon.conf
-systemctl enable --now nix-daemon.socket
+if [[ -x /usr/bin/nix ]]; then
+    /usr/local/lib/winteros/nix-setup
+    systemd-tmpfiles --create /usr/lib/tmpfiles.d/nix-daemon.conf
+    systemctl enable --now nix-daemon.socket
+fi
 /usr/local/lib/winteros/brand-system
