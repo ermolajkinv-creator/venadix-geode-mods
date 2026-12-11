@@ -1,0 +1,37 @@
+name: WinterOS Setup resume
+on:
+  push:
+    branches: [winter-setup-resume]
+    paths: ['installer/**', 'live/**', '.github/workflows/winter-setup-resume.yml']
+permissions:
+  contents: read
+jobs:
+  installer:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install test dependencies
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install --yes xorriso squashfs-tools python3-gi gir1.2-gtk-3.0 xvfb xauth xdg-utils desktop-file-utils grub-common grub-efi-amd64-bin bubblewrap
+      - name: Test installer and rollback
+        run: xvfb-run -a /usr/bin/python3 -m unittest discover -s installer -p 'test_*.py'
+      - name: Check staged ownership, offline service links and EFI loader
+        run: |
+          cd installer
+          sudo /usr/bin/python3 -B -m unittest -v test_resume test_service_enable test_resume_boot
+      - name: Package installer
+        run: |
+          python3 installer/package.py "$RUNNER_TEMP/WinterOS-Resume.pyz"
+          python3 "$RUNNER_TEMP/WinterOS-Resume.pyz" resume --help
+          python3 -m zipfile -t "$RUNNER_TEMP/WinterOS-Resume.pyz"
+      - name: Upload to draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh release view winteros-setup-1.2 --json isDraft --jq .isDraft)" = true
+          gh release upload winteros-setup-1.2 "$RUNNER_TEMP/WinterOS-Resume.pyz" --clobber

@@ -1,5 +1,7 @@
 # WinterOS 0.1.3 · CachyOS x86_64
 
+Если после ввода пароля установка завершилась с кодом 139 при включении служб, продолжить с сохранёнными пакетами можно через [WinterOS Setup 1.2](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/winteros-setup-1.2). Команда запуска приведена в [руководстве](installer/README.md).
+
 Обновление оформления GNOME r2 для Live и установленной системы доступно в [выпуске WinterOS](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/winteros-branding-1.1). В установленной WinterOS команда `sudo python3 WinterOS-Branding-1.1.pyz branding` применяет название и знак W. Команды для флешки и установки приведены в [руководстве](installer/README.md).
 
 ## WinterL и WinterCtrl

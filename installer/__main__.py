@@ -10,7 +10,7 @@ import zipfile
 from apps import install as update_apps
 from branding import repair
 from image import make_iso, check_source
-from setup import install, recover
+from setup import install, recover, resume
 
 
 def main():
@@ -27,6 +27,7 @@ def main():
     check.add_argument('iso', type=Path)
     target = sub.add_parser('install', help='установить WinterOS в UEFI на отдельный ext4')
     target.add_argument('iso', nargs='?', type=Path, help='исходный ISO; в Live можно опустить')
+    sub.add_parser('resume', help='завершить установку после настройки пароля без повторной загрузки')
     sub.add_parser('recover', help='вернуть файлы Nyarch после прерванного переключения')
     args = parser.parse_args()
     bundle = Path(sys.argv[0]).resolve(strict=True)
@@ -56,7 +57,9 @@ def main():
                 raise ValueError('Не удалось изолировать монтирования.')
             with open('/run/winteros-setup.lock','a') as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                if args.command == 'recover':
+                if args.command == 'resume':
+                    resume(archive.read)
+                elif args.command == 'recover':
                     recover()
                 else:
                     install(args.iso.resolve(strict=True) if args.iso else None,

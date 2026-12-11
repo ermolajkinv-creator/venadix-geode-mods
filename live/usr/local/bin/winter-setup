@@ -1,4 +1,15 @@
 #!/bin/sh
 bundle=/run/winteros/WinterOS-Setup.pyz
 [ -f "$bundle" ] || bundle=/run/archiso/bootmnt/winter/WinterOS-Setup.pyz
-exec sudo python3 -I "$bundle" install
+case ${1:-install} in
+    install|resume) exec sudo python3 -I "$bundle" "${1:-install}" ;;
+    --from-menu)
+        sudo python3 -I "$bundle" install
+        status=$?
+        if [ -t 0 ]; then
+            printf '\nНажми Enter, чтобы закрыть окно. '
+            read -r answer
+        fi
+        exit "$status" ;;
+    *) printf '%s\n' 'Использование: winter-setup [install|resume]' >&2; exit 2 ;;
+esac

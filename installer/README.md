@@ -1,5 +1,15 @@
 # WinterOS Setup · GNOME
 
+## Продолжить после ошибки при включении служб
+
+Если пароль уже принят, а `systemctl --root` завершился с кодом 139, сохраните папку `.winteros-install` на выбранном разделе. Оставьте Live-флешку подключённой. Скачайте [WinterOS-Resume.pyz](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/winteros-setup-1.2/WinterOS-Resume.pyz) и в Live-сеансе выполните
+
+```sh
+cd "$(xdg-user-dir DOWNLOAD)" && sudo python3 ./WinterOS-Resume.pyz resume
+```
+
+Сверьте раздел, пользователя и раздел EFI перед подтверждением. Мастер использует уже установленные пакеты и заданный пароль, включает службы, собирает initramfs и загрузчик. Дождитесь сообщения о завершении работы.
+
 ## WinterL и WinterCtrl
 
 Откройте терминал в папке загрузки и выполните в установленной WinterOS или в Live-сеансе GNOME r2

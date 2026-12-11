@@ -112,11 +112,14 @@ def boot_registration(root, esp, relative):
         '--label', 'WinterOS', '--loader', chr(92) + str(relative).replace('/', chr(92)))
 
 
-def stage_root(w, area, media, root, esp, profile, username, read):
+def stage_root(w, area, media, root, esp, profile, username, read, *, resume=False):
     # All temporary mounts live in an isolated mount namespace. Package manager
     # state, mirror configuration, and signing keys come from the selected ISO.
     lower = w / 'base'
-    upper, work = area / 'upper', area / 'work'
+    # A resumed installation always uses a new bootstrap; never run code from
+    # an interrupted attempt's writable system overlay or script directory.
+    build = w if resume else area
+    upper, work = build / 'upper', build / 'work'
     upper.mkdir()
     work.mkdir()
     with contextlib.ExitStack() as stack:
@@ -132,20 +135,23 @@ def stage_root(w, area, media, root, esp, profile, username, read):
             m('/run/udev', boot / 'run/udev', '--bind')
         m(media / 'winter', boot / 'winter', '--bind')
         m(area / 'new', boot / 'mnt', '--bind')
-        scratch = area / 'stage'
+        scratch = build / 'stage'
         scratch.mkdir()
         (scratch / 'provision.sh').write_bytes(read('provision.sh'))
-        deploy(read, scratch / 'root', 'root')
-        for directory in [scratch / 'root', *(scratch / 'root').rglob('*')]:
-            if directory.is_dir():
-                directory.chmod(0o755)
+        if not resume:
+            deploy(read, scratch / 'root', 'root')
+            for directory in [scratch / 'root', *(scratch / 'root').rglob('*')]:
+                if directory.is_dir():
+                    directory.chmod(0o755)
         m(scratch, boot / 'winter-stage', '--bind')
-        resolver = boot / 'etc/resolv.conf'
-        resolver.unlink(missing_ok=True)
-        shutil.copyfile('/etc/resolv.conf', resolver)
+        if not resume:
+            resolver = boot / 'etc/resolv.conf'
+            resolver.unlink(missing_ok=True)
+            shutil.copyfile('/etc/resolv.conf', resolver)
         run('unshare', '--pid', '--fork', '--kill-child', 'chroot', boot, '/usr/bin/env', '-i', 'HOME=/root', 'PATH=/usr/local/bin:/usr/bin',
             'TERM=' + os.environ.get('TERM', 'linux'), '/bin/bash', '/winter-stage/provision.sh',
-            profile, username, root['uuid'], esp['uuid'])
+            profile, username, root['uuid'], esp['uuid'], *(['--resume-services'] if resume else []))
+    return scratch / 'loader.efi'
 
 
 def area_ok(area):
@@ -162,13 +168,15 @@ def previous_attempt(area):
     previous = area / 'previous'
     if (marker.is_file() and not marker.is_symlink() and marker.read_text() == 'WinterOS Setup 1\n'
             and not (area/'state.json').exists() and previous.is_dir() and not any(previous.iterdir())):
+        if plain_file(area / 'new', 'etc/sudoers.d/10-winter-wheel') and system_name(area / 'new')[0] == 'winteros':
+            print('При сбое после ввода пароля режим resume может завершить эту установку без повторной загрузки.')
         if input('Очистить файлы незавершённой подготовки WinterOS? Введите ДА: ') == 'ДА':
             shutil.rmtree(area)
             return
     raise ValueError(f'Найден предыдущий сеанс в {AREA}. При прерванном переключении используй recover.')
 
 
-def install(source, read):
+def install_medium(source):
     if not Path('/sys/firmware/efi/efivars').is_dir():
         raise ValueError('Требуется загрузить компьютер в режиме UEFI.')
     sb = Path('/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c')
@@ -187,6 +195,11 @@ def install(source, read):
                 or not (live/'winter/root/usr/local/bin/winter-ai').is_file()):
             raise ValueError('Из установленной системы укажи исходный ISO WinterOS 0.1.3.')
         print('Источник: загруженный Live-носитель WinterOS.')
+    return live
+
+
+def install(source, read):
+    live = install_medium(source)
     rows = devices()
     root = choose([d for d in rows if available(d, 'root')], 'Целевой раздел Nyarch')
     esp = choose([d for d in rows if d['pkname'] == root['pkname'] and available(d, 'efi')],
@@ -219,28 +232,121 @@ def install(source, read):
             for name in ('new','previous'):
                 (area/name).mkdir()
             (area/'building').write_text('WinterOS Setup 1\n')
-            stage_root(w, area, media, root, esp, 'full' if not profile else 'gnome', username, read)
-            # Known private build trees only; both overlay mounts have closed.
-            shutil.rmtree(area/'work')
-            shutil.rmtree(area/'upper')
-            run('sync','-f', target)
-            relative = Path('EFI') / ('WinterOS-' + str(uuid.uuid4())[:8]) / 'grubx64.efi'
-            with mount(esp['path'], w/'efi','-t','vfat','-o','umask=0077') as efi:
-                final = efi / relative
-                final.parent.mkdir(parents=True, exist_ok=False)
-                shutil.copyfile(area/'stage/loader.efi', final)
-                run('sync','-f',efi)
-            if mounted_by_host(root['path']):
-                raise ValueError('Целевой раздел подключён вне установщика. Старая система сохранена.')
-            (area/'efi-path').write_text(str(relative)+'\n')
-            run('sync','-f',target)
-            activate(target)
-            try:
-                boot_registration(root, esp, relative)
-            except subprocess.CalledProcessError:
-                print(f'WinterOS установлена. Для запуска выбери в UEFI файл {relative}.')
-                return
-            print('WinterOS установлена. После перезагрузки выбери WinterOS и войди в GNOME.')
+            loader = stage_root(w, area, media, root, esp, 'full' if not profile else 'gnome', username, read)
+            finish(w, target, root, esp, loader)
+
+
+def finish(w, target, root, esp, loader):
+    area = target / AREA
+    # Known private build trees only; both overlay mounts have closed.
+    for name in ('work', 'upper'):
+        if os.path.lexists(area / name):
+            shutil.rmtree(area / name)
+    run('sync','-f', target)
+    if mounted_by_host(root['path']):
+        raise ValueError('Целевой раздел подключён вне установщика. Старая система сохранена.')
+    relative = Path('EFI') / ('WinterOS-' + str(uuid.uuid4())[:8]) / 'grubx64.efi'
+    with mount(esp['path'], w/'efi','-t','vfat','-o','umask=0077') as efi:
+        final = efi / relative
+        final.parent.mkdir(parents=True, exist_ok=False)
+        shutil.copyfile(loader, final)
+        run('sync','-f',efi)
+    if mounted_by_host(root['path']):
+        raise ValueError('Целевой раздел подключён вне установщика. Старая система сохранена.')
+    (area/'efi-path').write_text(str(relative)+'\n')
+    run('sync','-f',target)
+    activate(target)
+    try:
+        boot_registration(root, esp, relative)
+    except subprocess.CalledProcessError:
+        print(f'WinterOS установлена. Для запуска выбери в UEFI файл {relative}.')
+        return
+    print('WinterOS установлена. После перезагрузки выбери WinterOS и войди в GNOME.')
+
+
+def staged_settings(target, root, read):
+    """Recognize the original installer *after* account and system setup."""
+    area = target / AREA
+    if not os.path.lexists(area) or not area_ok(area):
+        raise ValueError('На разделе нет защищённой папки прежней установки WinterOS.')
+    previous = area / 'previous'
+    new = area / 'new'
+    if (plain_file(area, 'building') != 'WinterOS Setup 1\n' or (area/'building').is_symlink()
+            or any(os.path.lexists(area/name) for name in ('state.json', 'state.tmp', 'efi-path'))
+            or not previous.is_dir() or previous.is_symlink() or any(previous.iterdir())
+            or not new.is_dir() or new.is_symlink()):
+        raise ValueError('Для продолжения нужен незавершённый этап подготовки до переключения корня.')
+    for directory in ('etc', 'boot', 'dev', 'proc', 'sys', 'run', 'tmp', 'var', 'usr', 'var/lib/pacman/local'):
+        path = new / directory
+        if not path.is_dir() or path.resolve() != path:
+            raise ValueError(f'Некорректный каталог подготовленной системы: /{directory}')
+    if (plain_file(new, 'etc/winteros-release') != read('root/etc/winteros-release').decode()
+            or system_name(new)[0] != 'winteros'
+            or plain_file(new, 'usr/local/lib/winteros/preselect-session')
+            != read('root/usr/local/lib/winteros/preselect-session').decode()):
+        raise ValueError('Подготовка WinterOS не завершила настройку системы и оформления.')
+
+    # 1.0 wrote these exact two records before prompting for an account password.
+    rows = [line.split() for line in plain_file(new, 'etc/fstab').splitlines() if line.strip()]
+    if (len(rows) != 2 or rows[0] != ['UUID=' + root['uuid'], '/', 'ext4', 'defaults', '0', '1']
+            or len(rows[1]) != 6 or rows[1][1:] != ['/boot/efi', 'vfat', 'umask=0077,noauto', '0', '2']
+            or not re.fullmatch(r'UUID=[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}', rows[1][0])):
+        raise ValueError('Запись fstab подготовленной системы не соответствует выбранному разделу.')
+
+    wheel = set()
+    for line in plain_file(new, 'etc/group').splitlines():
+        fields = line.split(':')
+        if len(fields) == 4 and fields[0] == 'wheel':
+            wheel.update(fields[-1].split(','))
+    active = {fields[0] for line in plain_file(new, 'etc/shadow').splitlines()
+              if len(fields := line.split(':')) >= 2 and fields[1] and fields[1][0] not in '!*'}
+    admins = wheel & active
+    accounts = []
+    for line in plain_file(new, 'etc/passwd').splitlines():
+        fields = line.split(':')
+        if (len(fields) == 7 and fields[0] in admins and fields[0] not in ('root','nobody')
+                and re.fullmatch(r'[a-z_][a-z0-9_-]{0,30}', fields[0])
+                and fields[5:] == ['/home/' + fields[0], '/bin/bash']):
+            accounts.append(fields[0])
+    if len(accounts) != 1 or plain_file(new, 'etc/sudoers.d/10-winter-wheel') != '%wheel ALL=(ALL:ALL) ALL\n':
+        raise ValueError('Не найдена настроенная учётная запись с паролем. Продолжение с этапа служб невозможно.')
+
+    db = new/'var/lib/pacman/local'
+    full_packages = [any((pkg/'desc').is_file() for pkg in db.glob(name + '-[0-9]*'))
+                     for name in ('hyprland', 'xfce4-session')]
+    if full_packages[0] != full_packages[1]:
+        raise ValueError('Не удалось однозначно определить профиль установленных рабочих столов.')
+    return rows[1][0][5:], accounts[0], 'full' if all(full_packages) else 'gnome'
+
+
+def resume(read):
+    live = install_medium(None)
+    devices_now = devices()
+    root = choose([d for d in devices_now if available(d, 'root')], 'Раздел с подготовленной WinterOS')
+    validate_rows(root)
+    with tempfile.TemporaryDirectory(prefix='winter-resume-', dir='/run') as temp:
+        w = Path(temp)
+        with mount(root['path'], w/'info', '-t', 'ext4', '-o', 'ro,noload,nosuid,nodev,noexec') as info:
+            settings = staged_settings(info, root, read)
+        esp_uuid, username, profile = settings
+        candidates = [d for d in devices_now if d['pkname'] == root['pkname'] and available(d, 'efi')
+                      and d['uuid'].lower() == esp_uuid.lower()]
+        if len(candidates) != 1:
+            raise ValueError('Не найден единственный EFI-раздел из fstab на том же диске.')
+        esp = candidates[0]
+        validate_rows(root, esp)
+        print(f"Готовая система на {root['path']}, пользователь {username}, профиль {profile}.\n"
+              f"Будут завершены настройка служб и загрузка через {esp['path']}. "
+              f"После переключения старые файлы будут в /{AREA}/previous.")
+        if input(f"Для продолжения введи PARTUUID выбранного раздела: {root['partuuid']}\n> ").strip().lower() != root['partuuid'].lower():
+            raise ValueError('Продолжение отменено.')
+        validate_rows(root, esp)
+        with mount(root['path'], w/'target', '-t', 'ext4') as target:
+            # Recheck after the read-write mount replays the ext4 journal.
+            if staged_settings(target, root, read) != settings:
+                raise ValueError('Состояние подготовки изменилось. Продолжение отменено.')
+            loader = stage_root(w, target/AREA, live, root, esp, profile, username, read, resume=True)
+            finish(w, target, root, esp, loader)
 
 
 def recover():
