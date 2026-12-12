@@ -1,0 +1,40 @@
+name: Mirror crDroid 12.10 for Redmi Note 10S
+on:
+  push:
+    tags: [rosemary-crdroid-12.10]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      ROM: crDroidAndroid-16.0-20260518-rosemary-v12.10.zip
+      ROM_SHA256: 1ab463fbbd9963a1b36723090d9cc7e7130e9d46257bdadc3990b9674e907311
+    steps:
+      - name: Download and verify the maintainer's signed build
+        shell: bash
+        run: |
+          set -euo pipefail
+          for url in \
+            'https://drive.usercontent.google.com/download?id=1zK9avfvuf6JWLU0hwNA6fxyO588iM7vm&export=download&confirm=t' \
+            "https://downloads.sourceforge.net/project/mnzzprjkt/rosemary/crDroid/16/$ROM"; do
+            if curl -fLsS --connect-timeout 15 --max-time 500 --speed-time 45 --speed-limit 50000 "$url" -o "$ROM" && \
+               echo "$ROM_SHA256  $ROM" | sha256sum -c -; then
+              exit 0
+            fi
+          done
+          echo 'The expected build could not be verified' >&2
+          exit 1
+      - name: Publish the verified ZIP as a release asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'END'
+          Неофициальная сборка crDroid 12.10 на Android 16 для Redmi Note 10S (rosemary), Vanilla. ZIP проверен по SHA-256 автора.
+
+          [Описание выпуска](https://t.me/Aarchivee404/523) · [Метаданные сборки](https://artifacts.serverhive.in/api/builds/crdroid-android-rosemary-20260518-090846125890)
+          END
+          gh release create "$GITHUB_REF_NAME" "$ROM" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false --title 'crDroid 12.10 · Redmi Note 10S (rosemary)' --notes-file notes.md
