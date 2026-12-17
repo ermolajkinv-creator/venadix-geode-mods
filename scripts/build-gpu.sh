@@ -113,6 +113,11 @@ build_bundle() {
     echo "compiled: $(grep -c '^ok' "$OBJ/status.txt") ok, $(grep -c '^FAIL' "$OBJ/status.txt" || true) failed (logs in $OBJ)"
     ! grep -q '^FAIL' "$OBJ/status.txt" || exit 1
 
+    if [ "${1:-}" = ios16 ]; then
+        xcrun clang -arch arm64e -isysroot "$SDK" -miphoneos-version-min="$MIN" -fobjc-arc -Os -Wall -Werror \
+            -c "$COMPAT/ios16/RgfxIOS16Compat.m" -o "$OBJ/ios16-compat.o"
+    fi
+
     # IOGPU, private (no SDK has it): the device class's superclass is a link-time
     # dependency, bound two-level so dyld loads IOGPU with the bundle; compat's stub names it.
     local B=$OUT/reims-graphics.bundle WIRE

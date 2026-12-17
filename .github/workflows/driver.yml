@@ -8,7 +8,7 @@ permissions:
 jobs:
   driver:
     if: github.event.repository.private && github.repository == 'ermolajkinv-creator/venadix-geode-mods'
-    runs-on: macos-26
+    runs-on: macos-latest
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -29,6 +29,8 @@ jobs:
           bin=reims-graphics.bundle/reims-graphics
           xcrun vtool -show-build "$bin"
           xcrun otool -L "$bin"
+          xcrun nm -um "$bin" > "$RUNNER_TEMP/imports.txt"
+          if grep -Eq '_(MTLTensorDomain|MTLLogStateErrorDomain) ' "$RUNNER_TEMP/imports.txt"; then exit 1; fi
           test -f reims-graphics.bundle/wire-version-3
           zip -qr "$RUNNER_TEMP/iwinter-gpu16.zip" reims-graphics.bundle
           shasum -a 256 "$RUNNER_TEMP/iwinter-gpu16.zip"
