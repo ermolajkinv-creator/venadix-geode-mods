@@ -946,6 +946,12 @@ func TestPhone16PrivateOverlays(t *testing.T) {
 		t.Fatal(err)
 	}
 	args := []string{"-root", root, "-phone16-overlay"}
+	gpu := phone16GPUOverlay
+	defer func() { phone16GPUOverlay = gpu }()
+	if len(gpu) != 1 || overlayFile(gpu[0]) != gpuServerFile || gpu[0].cpuSubcache != ".03" ||
+		len(gpu[0].sum) != 64 || len(gpu[0].words) != 7 {
+		t.Fatal("bad 20G81 Metal warmup overlay")
+	}
 	old, display := phone16PortraitOverlay, phone16CompositorOverlay
 	defer func() { phone16PortraitOverlay, phone16CompositorOverlay = old, display }()
 	if len(display) != 2 || overlayFile(display[0]) != cpuFile || overlayFile(display[1]) != cpuAppsFile ||
@@ -980,6 +986,7 @@ func TestPhone16PrivateOverlays(t *testing.T) {
 		{addr: 0x10040, cpuSubcache: ".03", sum: hex.EncodeToString(sum[:]), words: []uint32{0x14000004}},
 		{addr: 0x10030, cpuSubcache: ".03", cpuApp: true, sum: hex.EncodeToString(wide[:]), words: display[1].words},
 	}
+	phone16GPUOverlay = []codePatch{{addr: 0x10040, cpuSubcache: ".03", gpuServer: true, sum: hex.EncodeToString(sum[:]), words: []uint32{0x7101591f}}}
 	phone16PortraitOverlay = []codePatch{{addr: 0x10040, cpuSubcache: ".11", always: true, sum: hex.EncodeToString(sum[:]), words: []uint32{0xd503201f}}}
 	for _, refresh := range []func() error{func() error { return saveCPUOverlay(dir) }, func() error { return jobCmd(args) }, func() error { return jobCmd(args) }} {
 		if err := refresh(); err != nil {
@@ -992,8 +999,9 @@ func TestPhone16PrivateOverlays(t *testing.T) {
 			t.Fatal("modified shared cache")
 		}
 		for name, body := range map[string]string{
-			cpuFile:     "10040 14000004\n",
-			cpuAppsFile: "10030 d2800000\n10034 d65f03c0\n",
+			gpuServerFile: "10040 7101591f\n",
+			cpuFile:       "10040 14000004\n",
+			cpuAppsFile:   "10030 d2800000\n10034 d65f03c0\n",
 		} {
 			got, err := os.ReadFile(filepath.Join(dir, name))
 			if err != nil || string(got) != "uuid "+phone16CacheUUID+"\n"+body+"end\n" {
@@ -1016,7 +1024,7 @@ func TestPhone16PrivateOverlays(t *testing.T) {
 	if err := jobCmd(args); err == nil {
 		t.Fatal("accepted changed QuartzCore code")
 	}
-	for _, name := range []string{cpuFile, cpuAppsFile} {
+	for _, name := range []string{cpuFile, cpuAppsFile, gpuServerFile} {
 		if _, err := os.Stat(filepath.Join(dir, name)); !os.IsNotExist(err) {
 			t.Fatalf("stale %s after mismatch", name)
 		}

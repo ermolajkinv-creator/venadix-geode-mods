@@ -301,7 +301,7 @@ final class Gpu {
                     if (a.probe == Probe.SERVICES)
                         return serviceOptions(home, true, device == Device.PHONE && enableCamera);
                     List<String> o = options(c, home, a.small, enableCamera);
-                    if (a.probe == Probe.APPS) appsOptions(device, o);
+                    rendererOptions(device, a.probe == Probe.APPS, o);
                     return o;
                 }
                 if (p.isAlive()) timedOut = true;
@@ -317,13 +317,13 @@ final class Gpu {
         return Collections.emptyList();
     }
 
-    static void appsOptions(Device device, List<String> options) {
-        Collections.addAll(options, "--gpu-not", "backboardd");
+    static void rendererOptions(Device device, boolean appsOnly, List<String> options) {
+        if (appsOnly) Collections.addAll(options, "--gpu-not", "backboardd");
         if (device == Device.PHONE16) {
             // 20G81 tries to prewarm camera pipelines even without a capture
             // provider (format 546), and the Earth poster resolves to an
             // unavailable BGR10_XR_sRGB target. Let these two clients see
-            // the software configuration. Normal apps still discover Metal.
+            // the software configuration in both modes. Normal apps still discover Metal.
             Collections.addAll(options, "--gpu-not", "mediaserverd", "--gpu-not", "AegirPoster");
         }
     }
@@ -706,7 +706,8 @@ final class Gpu {
     // QuartzCore in 20G81 exposes CA_DISABLE_INPLACE_SHADERS. Its inplace_copy_lph
     // needs RasterOrderGroups, which the translator rejects on Vulkan devices
     // without fragmentShaderPixelInterlock. Ask CA to use its alternative path.
-    // Keep the Metal host and normal device capabilities, including for apps.
+    // This covers draws. The matching 20G81 warmup filter in fwprep handles
+    // the separate eager pipeline list. Both leave the Metal host enabled.
     static boolean configureCompositor(Device device, List<String> command, int beforeExtra) {
         if (device != Device.PHONE16 || !BootStats.requestsGpu(command)
                 || BootStats.cpuCompositor(command)) return false;

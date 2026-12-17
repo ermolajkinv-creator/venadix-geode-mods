@@ -10,7 +10,7 @@
     <string name="winter_gpu16_failed">The GPU could not start. Choose CPU rendering to continue or retry the GPU.</string>
     <string name="winter_gpu16_unavailable">GPU acceleration is unavailable on this device or build. You can use CPU rendering.</string>
     <string name="winter_gpu16_apps">CPU interface, GPU apps</string>
-    <string name="winter_gpu16_full">Full GPU</string>
+    <string name="winter_gpu16_full">GPU interface and apps</string>
     <string name="winter_gpu16_cpu">CPU only</string>
     <string name="winter_gpu16_restart">Save your work. iOS 16 will restart. The GPU driver is experimental. CPU rendering can be slow.</string>
     <string name="winter_cpu16">CPU rendering enabled for iOS 16</string>

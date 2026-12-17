@@ -10,7 +10,7 @@
     <string name="winter_gpu16_failed">GPU не запустился. Можно выбрать CPU или повторить попытку с GPU.</string>
     <string name="winter_gpu16_unavailable">В этой сборке или на этом устройстве ускорение GPU недоступно. Можно выбрать CPU.</string>
     <string name="winter_gpu16_apps">Интерфейс на CPU, приложения на GPU</string>
-    <string name="winter_gpu16_full">Всё на GPU</string>
+    <string name="winter_gpu16_full">Интерфейс и приложения на GPU</string>
     <string name="winter_gpu16_cpu">Только CPU</string>
     <string name="winter_gpu16_restart">Сохрани открытые документы. iOS 16 перезапустится. Драйвер GPU пока тестируется, на CPU интерфейс может тормозить.</string>
     <string name="winter_cpu16">Отрисовка на процессоре включена для iOS 16</string>

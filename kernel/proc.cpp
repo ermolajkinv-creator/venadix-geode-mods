@@ -749,6 +749,11 @@ void exec_image(const char* path_in, const char* const* argv_in, const char* con
     on_exit(127 << 8);
     _exit(127);
   }
+  if (identity::phone() && strcmp(identity::get().os_build, "20G81") == 0 &&
+      strcmp(resolved, "/System/Library/CoreServices/SpringBoard.app/SpringBoard") == 0) {
+    // Mapping the guest executable proves a launch attempt, not Home readiness.
+    logf("20G81 display: SpringBoard mapped pid=%d", self().pid);
+  }
   {
     char host_path[path::kMax], canonical_path[path::kMax];
     if (path::resolve(resolved, true, host_path, canonical_path) == 0) {

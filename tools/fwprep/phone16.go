@@ -2,6 +2,7 @@
 package main
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -141,4 +142,78 @@ func applySlideV3(b []byte, m mapping) (int, error) {
 		}
 	}
 	return fixed, nil
+}
+
+// The stock 20G81 IDS domain enables a network flow agent for interface
+// groups which the virtual NIC does not supply. IDSGroupAgent asserts on
+// interfaceName during registration. Leave the service, all other flags,
+// and user-customized domains alone. Only run after validatePhone16.
+const phone16IDSPath = "System/Library/FeatureFlags/Domain/IDS.plist"
+const phone16IDSSHA = "64c3127cbecfe24217224312c3bf126fa08382ca80e65e15fdbbc7d47c60b5f7"
+
+func phone16FlowAgent(root, stockSHA string) (string, error) {
+	r, err := os.OpenRoot(root)
+	if err != nil {
+		return "", err
+	}
+	defer r.Close()
+	st, err := r.Lstat(phone16IDSPath)
+	if os.IsNotExist(err) {
+		return "domain absent", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if !st.Mode().IsRegular() || st.Size() > 65536 {
+		return "custom domain unchanged", nil
+	}
+	data, err := r.ReadFile(phone16IDSPath)
+	if err != nil {
+		return "", err
+	}
+	var flags map[string]map[string]bool
+	if _, err := plist.Unmarshal(data, &flags); err != nil {
+		return "unknown domain unchanged", nil
+	}
+	flag := flags["IDSNWFlowAgent"]
+	enabled, ok := flag["Enabled"]
+	if ok && !enabled {
+		return "disabled", nil
+	}
+	if !ok || fmt.Sprintf("%x", sha256.Sum256(data)) != stockSHA {
+		return "custom domain unchanged", nil
+	}
+	flag["Enabled"] = false
+	out, err := plist.Marshal(flags, plist.BinaryFormat)
+	if err != nil {
+		return "", err
+	}
+	// The guest is stopped. Keep the original inode available under a
+	// non-plist suffix, then atomically replace just the guest's domain.
+	const backup = phone16IDSPath + ".iwinter-original"
+	if err := r.Link(phone16IDSPath, backup); err != nil {
+		if !os.IsExist(err) {
+			return "", err
+		}
+		if info, e := r.Lstat(backup); e != nil || !os.SameFile(st, info) {
+			return "existing backup unchanged", nil
+		}
+	}
+	tmp := fmt.Sprintf("%s.iwinter-%d", phone16IDSPath, os.Getpid())
+	f, err := r.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, st.Mode().Perm())
+	if err != nil {
+		return "", err
+	}
+	defer r.Remove(tmp)
+	_, err = f.Write(out)
+	if e := f.Close(); err == nil {
+		err = e
+	}
+	if err != nil {
+		return "", err
+	}
+	if err := r.Rename(tmp, phone16IDSPath); err != nil {
+		return "", err
+	}
+	return "disabled", nil
 }

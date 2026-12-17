@@ -1,8 +1,8 @@
-# iWinter 0.10.13
+# iWinter 0.10.14
 
-[Скачать APK для Android arm64](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/iwinter-v0.10.13/iWinter-0.10.13-arm64.apk) · [Релиз и контрольные суммы](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/iwinter-v0.10.13)
+[Скачать APK для Android arm64](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/iwinter-v0.10.14/iWinter-0.10.14-arm64.apk) · [Релиз и контрольные суммы](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/iwinter-v0.10.14)
 
-**Буферы изображения iOS 16.6.1.** Исправлены размеры и разметка буферов, которые получает гостевая система через IOSurface. Установи APK поверх 0.10.12 и открой прежний профиль в режиме **Интерфейс на CPU, приложения на GPU**. Скачивать прошивку заново не нужно. Передача тестового кадра проверена на ARM64 в QEMU. Запуск до домашнего экрана на телефоне пока не подтверждён.
+**GPU для интерфейса iOS 16.6.1.** Обнови приложение поверх 0.10.13 и выбери **••• → Графика → Интерфейс и приложения на GPU → Перезапустить**. Повторно скачивать IPSW не нужно. Исправлена подготовка Metal для устройств без поддержки упорядоченного доступа к пикселям. Новый журнал различает первый кадр и попытку запуска SpringBoard. Проверки в QEMU прошли. Выход на домашний экран на физическом устройстве пока не подтверждён.
 
 Если после загрузки iOS 16.6.1 на шаге 4 появилась ошибка `dyld shared region dynamic config data was not set`, установи обновление поверх старой версии. Выбери тот же профиль и нажми **Подготовить**. Кнопка **Удалить загрузку** сотрёт проверенные файлы.
 

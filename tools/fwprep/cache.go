@@ -48,7 +48,8 @@ const (
 
 type codePatch struct {
 	padCPU      bool   // CPU overlay target verified on the pad as well as the phone
-	cpuSubcache string // when set, validate here and apply privately on the CPU only
+	cpuSubcache string // validate here and apply privately, by default on the CPU only
+	gpuServer   bool   // only with a Metal compositor, independent of individual app settings
 	cpuApp      bool   // gate on the app's Metal device, not the window server's
 	always      bool   // apply privately on iOS with or without a GPU (alwaysFile), with cpuSubcache
 	phone       bool   // only on the known phone cache, plus the known pad if alsoPad
@@ -755,6 +756,31 @@ var phone16CompositorOverlay = []codePatch{
 		words: []uint32{0xd2800000, 0xd65f03c0}},
 }
 
+// QuartzCore in the iPhone14,7 20G81 OS cryptex. WarmupShaders enumerates
+// pipeline recipes by Metal feature set, even when the actual renderer has
+// disabled in-place composition. Tipc (recipe 86) asks for inplace_copy_lph,
+// which requires fragment shader interlock. Filter only this optional warmup.
+// CA_DISABLE_INPLACE_SHADERS independently selects the non-in-place draw.
+// Keep the recipe table, Metal compilation and error reporting intact.
+//
+// At the 20G81 warmup loop the decoded descriptor starts at fp-208. Load
+// bytes 8..23 together; byte 21 bit 7 means invalid and byte 10 bits 0..6
+// select the recipe. Preserve the existing HDR branch (sp+429 bit 2) and
+// pass the index in x8 to the existing table lookup. Scratch: x8 and x9.
+// This is a private mapping only, checked by cache UUID and code digest.
+var phone16GPUOverlay = []codePatch{
+	{addr: 0x18876d7d4, cpuSubcache: ".03", gpuServer: true, sum: "4b2e1a351dbc5e3c23cb690edb772d3385f6df17a5161ae119c8194f71ba2dee",
+		words: []uint32{
+			0xa973a7a8, // ldp x8, x9, [x29, #-200]
+			0xb7780369, // tbnz x9, #47, next_recipe
+			0x53105908, // ubfx w8, w8, #16, #7
+			0x7101591f, // cmp w8, #86
+			0x54000300, // b.eq next_recipe
+			0x3946b7e9, // ldrb w9, [sp, #429]
+			0x37100349, // tbnz w9, #2, check_hdr
+		}},
+}
+
 // iPhone14,7 20G81. In the background block of FigPreloadShadersInternal,
 // CMCapture asks three Portrait classes to prewarmForMediaserverd. The
 // guest has no Apple ISP. PTDisparityPostProcessing builds a descriptor
@@ -949,6 +975,7 @@ const phoneCacheUUID = "2031cc2ca338374fac86d04d7e4b2b5c"
 const padCacheUUID = "a9b5c49dec3a39079f126fb734da05a1"
 const cpuFile = "idroid-cpu"
 const cpuAppsFile = "idroid-cpu-apps"
+const gpuServerFile = "idroid-gpu16"
 
 // For what a system needs with a GPU as well: the patches ikernel makes in each process's own
 // copy of the cache on iOS, whatever draws the window server (kernel/loader.cpp).
@@ -973,8 +1000,12 @@ func saveCPUOverlay(dir string) error {
 		return nil
 	}
 	if id == phoneCacheUUID || id == phone16CacheUUID {
+		var gpuErr error
+		if id == phone16CacheUUID {
+			gpuErr = saveCPUFile(main, dir, id, gpuServerFile)
+		}
 		return errors.Join(saveCPUFile(main, dir, id, cpuFile), saveCPUFile(main, dir, id, cpuAppsFile),
-			saveCPUFile(main, dir, id, alwaysFile))
+			saveCPUFile(main, dir, id, alwaysFile), gpuErr)
 	}
 	return errors.Join(saveCPUFile(main, dir, id, cpuFile), saveCPUFile(main, dir, id, alwaysFile))
 }
@@ -982,6 +1013,8 @@ func saveCPUOverlay(dir string) error {
 // The file a patch with cpuSubcache goes to.
 func overlayFile(p codePatch) string {
 	switch {
+	case p.gpuServer:
+		return gpuServerFile
 	case p.always:
 		return alwaysFile
 	case p.cpuApp:
@@ -999,6 +1032,8 @@ func saveCPUFile(main, dir, id, name string) error {
 		patches = phone16CompositorOverlay
 		if name == alwaysFile {
 			patches = phone16PortraitOverlay
+		} else if name == gpuServerFile {
+			patches = phone16GPUOverlay
 		}
 	}
 	for _, p := range patches {

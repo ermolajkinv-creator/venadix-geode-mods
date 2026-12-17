@@ -2,6 +2,9 @@
 package main
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -9,6 +12,7 @@ import (
 	"testing"
 
 	apfs "github.com/blacktop/go-apfs"
+	"github.com/blacktop/go-plist"
 )
 
 func TestSlideV3(t *testing.T) {
@@ -151,5 +155,53 @@ func TestPhone16Components(t *testing.T) {
 	migration, err := os.ReadFile(filepath.Join(root, "private/var/mobile/Library/Preferences/com.apple.migration.plist"))
 	if err != nil || !strings.Contains(string(migration), "20G81") {
 		t.Fatal("wrong migration build", err)
+	}
+}
+
+func TestPhone16FlowAgent(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, phone16IDSPath)
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		t.Fatal(err)
+	}
+	domain := map[string]map[string]bool{"IDSNWFlowAgent": {"Enabled": true}, "Other": {"Enabled": true}}
+	original, err := plist.Marshal(domain, plist.BinaryFormat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, original, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := phone16FlowAgent(root, phone16IDSSHA); err != nil || s != "custom domain unchanged" {
+		t.Fatal(s, err)
+	}
+	hash := fmt.Sprintf("%x", sha256.Sum256(original))
+	for range 2 {
+		if s, err := phone16FlowAgent(root, hash); err != nil || s != "disabled" {
+			t.Fatal(s, err)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got map[string]map[string]bool
+		if _, err := plist.Unmarshal(data, &got); err != nil {
+			t.Fatal(err)
+		}
+		if value, ok := got["IDSNWFlowAgent"]["Enabled"]; !ok || value || !got["Other"]["Enabled"] || len(got) != 2 {
+			t.Fatal(got)
+		}
+		if b, err := os.ReadFile(path + ".iwinter-original"); err != nil || !bytes.Equal(b, original) {
+			t.Fatal("original not preserved")
+		}
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("IDS.plist.iwinter-original", path); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := phone16FlowAgent(root, hash); err != nil || s != "custom domain unchanged" {
+		t.Fatal(s, err)
 	}
 }

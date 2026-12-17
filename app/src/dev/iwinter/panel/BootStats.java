@@ -7,6 +7,8 @@ final class BootStats {
     final long start, nativeBaseline;
     long launched = -1, connected = -1, ready = -1, first = -1, last = -1;
     long sampled = -1, fps = -1;
+    // Foreground frame deliveries only. A resume resets the sample baseline.
+    long observedFrames;
     int displayHz;
     boolean failed, gpu, serviceGpu, appsGpu, avoidInPlace;
     private boolean metalLoop;
@@ -156,6 +158,7 @@ final class BootStats {
     synchronized void sample(long now, long count, int hz) {
         if (now <= since) return;
         if (count > frames) {
+            observedFrames += count - frames;
             if (first < 0) first = now;
             last = now;
         }

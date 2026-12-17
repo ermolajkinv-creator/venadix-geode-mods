@@ -276,7 +276,7 @@ void apply_cache_words(const char* host_dir, const char* file) {
   close(fd);
   if (n < 38 || n == sizeof(text) - 1 || memchr(text, 0, n)) return;
   if (strcmp(file, "idroid-cpu") == 0 || strcmp(file, "idroid-cpu-apps") == 0 ||
-      strcmp(file, "idroid-always") == 0) {
+      strcmp(file, "idroid-always") == 0 || strcmp(file, "idroid-gpu16") == 0) {
     if (memcmp(text + n - 4, "end\n", 4) != 0) return;
     n -= 4;
   }
@@ -744,6 +744,9 @@ void map_shared_cache(const char* guest_dir) {
   // Even GPU-backed extensions send their snapshots to the CPU window server.
   if (identity::ios() && (!gpu::present() || gpu::kept_from("backboardd"))) {
     apply_cache_words(host, "idroid-cpu");
+  } else if (identity::phone() && strcmp(identity::get().os_build, "20G81") == 0) {
+    // All clients share the same server mode for this boot, even across exec.
+    apply_cache_words(host, "idroid-gpu16");
   }
   if (identity::ios()) apply_cache_words(host, "idroid-always");
   g_cache_cpu_apps = needs_cpu_apps();

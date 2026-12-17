@@ -116,6 +116,7 @@ public class GpuDriverTest {
                     || apps.indexOf("CA_DISABLE_INPLACE_SHADERS") >= 0 || b.checkMetal())
                 throw new AssertionError("incorrect mixed boot excerpt " + apps);
             Files.writeString(kernel.toPath(), "private startup data\n"
+                    + "20G81 display: SpringBoard mapped pid=57\n"
                     + "20G81 display: swap=1 layers=1 primary=7\n"
                     + "20G81 display: scanout surface=7 1440x1600\n"
                     + "ikernel: guest fault (/usr/libexec/backboardd pid 32): signal 11\n"
@@ -123,15 +124,21 @@ public class GpuDriverTest {
             StringBuilder busy = new StringBuilder();
             LogShare.appendPhone16(busy, home, b);
             if (busy.indexOf("swap=1 layers=1 primary=7") < 0 || busy.indexOf("1440x1600") < 0
+                    || busy.indexOf("SpringBoard mapped pid=57") < 0
                     || busy.indexOf("backboardd pid 32") < 0 || busy.indexOf("private startup") >= 0
                     || busy.indexOf("first_frame=none") < 0 || busy.indexOf("jetsam") < 0)
                 throw new AssertionError("startup milestones lost");
             b.appsGpu = false;
             b.avoidInPlace = true;
             b.picture(1750);
+            b.sample(1800, 3, 120);
+            b.resume(2200, 25);
+            b.sample(2300, 26, 120);
+            b.sample(2400, 26, 120);
             StringBuilder gpu = new StringBuilder();
             LogShare.appendPhone16(gpu, home, b);
             if (gpu.indexOf("first_frame=750ms") < 0 || gpu.indexOf("CA_DISABLE_INPLACE_SHADERS=1") < 0
+                    || gpu.indexOf("observed_frames=4 last_frame=1300ms") < 0
                     || gpu.indexOf("pipeline refused") < 0 || gpu.indexOf("old probe") >= 0)
                 throw new AssertionError("incorrect GPU boot excerpt " + gpu);
             StringBuilder saved = new StringBuilder();
@@ -167,12 +174,19 @@ public class GpuDriverTest {
         if (!light.effective(forced).spec().equals(wide.spec())) throw new AssertionError("lost override");
         for (Device device : new Device[]{Device.PHONE16, Device.PHONE, Device.PAD}) {
             List<String> options = new java.util.ArrayList<>(Arrays.asList("ikernel", "--gpu", "@host"));
-            Gpu.appsOptions(device, options);
+            Gpu.rendererOptions(device, true, options);
             if (!BootStats.cpuCompositor(options) || !BootStats.requestsGpu(options)
                     || options.contains("--gpu-only") || options.contains("SpringBoard")
                     || options.contains("mediaserverd") != (device == Device.PHONE16)
                     || options.contains("AegirPoster") != (device == Device.PHONE16))
                 throw new AssertionError("incorrect apps mode " + options);
+            options = new java.util.ArrayList<>(Arrays.asList("ikernel", "--gpu", "@host"));
+            Gpu.rendererOptions(device, false, options);
+            if (BootStats.cpuCompositor(options) || !BootStats.requestsGpu(options)
+                    || options.contains("--gpu-only") || options.contains("SpringBoard")
+                    || options.contains("mediaserverd") != (device == Device.PHONE16)
+                    || options.contains("AegirPoster") != (device == Device.PHONE16))
+                throw new AssertionError("incorrect GPU mode " + options);
         }
         List<Gpu.Driver> system = Arrays.asList(Gpu.Driver.SYSTEM);
         List<Gpu.Driver> bundled = Arrays.asList(Gpu.Driver.TURNIP, Gpu.Driver.SYSTEM, Gpu.Driver.PANVK);

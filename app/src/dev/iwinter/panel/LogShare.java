@@ -84,7 +84,9 @@ final class LogShare {
                 if (boot.appsGpu) text.append(" (apps only, backboardd=CPU)");
                 else if (boot.avoidInPlace) text.append(" (CA_DISABLE_INPLACE_SHADERS=1)");
                 text.append("\n20G81 display: panel=").append(elapsed(boot.connected, boot.start))
-                        .append(" first_frame=").append(elapsed(boot.first, boot.start)).append('\n');
+                        .append(" first_frame=").append(elapsed(boot.first, boot.start))
+                        .append(" observed_frames=").append(boot.observedFrames)
+                        .append(" last_frame=").append(elapsed(boot.last, boot.start)).append('\n');
             }
         }
         if (!launched) text.append("20G81 boot request: unknown (saved logs below)\n");

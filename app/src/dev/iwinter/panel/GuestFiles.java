@@ -33,7 +33,7 @@ final class GuestFiles {
         Device device = Device.current(c);
         if (device == Device.PHONE16) {
             // The upstream audio driver and app helpers require iOS 27.
-            // Only refresh the checked, private CMCapture and QuartzCore overlays on 20G81.
+            // Refresh checked 20G81 overlays and the virtual NIC's IDS compatibility setting.
             refreshGuest(c, root, false, true);
             timeZone(root, device);
             registry(c, root);
