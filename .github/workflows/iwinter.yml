@@ -1,0 +1,29 @@
+name: Publish verified iWinter 0.10.13 for Android
+on:
+  push:
+    branches: [downloads/iwinter-0.10.13]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.created && github.event.repository.private && github.repository == 'ermolajkinv-creator/venadix-geode-mods'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check distribution and APK signature
+        run: |
+          echo '4a7146927478c6548c0b306d0c88fb7334f81d05653e63cbb5a4e3b2849a7489  SHA256SUMS' | sha256sum --check
+          sha256sum --check SHA256SUMS
+          signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          "$signer" verify iWinter-0.10.13-arm64.apk
+          unzip -tq iWinter-0.10.13-source.zip
+      - name: Create a prerelease for the iWinter source commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          src=277b8aad1d453e19d28e1474af0b92f56e34f932
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/android/iwinter" --jq .object.sha)" = "$src"
+          gh release create iwinter-v0.10.13 --repo "$GITHUB_REPOSITORY" --target "$src" --prerelease --latest=false --title 'iWinter 0.10.13 · Буферы изображения iOS 16.6.1' --notes-file README.md iWinter-0.10.13-arm64.apk iWinter-0.10.13-source.zip iwinter-import.sh iWinter-0.10.13-guide.md iWinter-0.10.13-gpu16.zip SHA256SUMS
