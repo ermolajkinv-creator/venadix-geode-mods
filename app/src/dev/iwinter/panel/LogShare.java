@@ -90,9 +90,41 @@ final class LogShare {
         if (!launched) text.append("20G81 boot request: unknown (saved logs below)\n");
         appendExcerpt(text, new File(home, "fwprep-job.log"), 1024);
         appendExcerpt(text, new File(home, "fwprep-registry.log"), 1024);
-        appendExcerpt(text, new File(home, "ikernel.log"), 24576, true);
+        File kernel = new File(home, "ikernel.log");
+        StringBuilder tail = new StringBuilder();
+        appendExcerpt(tail, kernel, 24576, true);
+        appendDisplayStart(text, kernel, tail);
+        text.append(tail);
         if (gpu || !launched) appendExcerpt(text, new File(home, "gpu-host.log"), 8192);
         if (!launched) appendExcerpt(text, new File(home, "gpu-probe.log"), 4096);
+    }
+
+    // Jetsam and backtraces can push the very first swap or compositor
+    // crash out of the excerpt. Only copy display milestones from the head,
+    // never the entire startup log or arbitrary process paths.
+    private static void appendDisplayStart(StringBuilder text, File file, StringBuilder tail) {
+        try (RandomAccessFile r = new RandomAccessFile(file, "r")) {
+            int length = (int) Math.min(r.length(), 512 * 1024);
+            byte[] buf = new byte[length];
+            r.readFully(buf);
+            String head = new String(buf, java.nio.charset.StandardCharsets.UTF_8);
+            int kept = 0;
+            for (int at = 0, end; kept < 10 && (end = head.indexOf('\n', at)) >= 0; at = end + 1) {
+                if (end - at > 384) continue;
+                String line = head.substring(at, end);
+                if (!line.startsWith("20G81 display: ") &&
+                        !((line.startsWith("ikernel: abort_with_payload (") ||
+                           line.startsWith("ikernel: guest fault (") ||
+                           line.startsWith("ikernel: guest breakpoint (")) &&
+                          (line.contains("/usr/libexec/backboardd") ||
+                           line.contains("/SpringBoard.app/SpringBoard")))) continue;
+                if (tail.indexOf(line) >= 0) continue;
+                if (kept++ == 0) text.append("\n--- ikernel.log (display startup) ---\n");
+                text.append(line).append('\n');
+            }
+        } catch (IOException ignored) {
+            // The process may still be starting or replacing its log.
+        }
     }
 
     // At most 100 lines per file. Read one extra byte to recognize an exact line boundary.

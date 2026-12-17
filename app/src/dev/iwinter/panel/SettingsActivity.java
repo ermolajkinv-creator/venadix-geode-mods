@@ -1382,8 +1382,7 @@ public final class SettingsActivity extends Activity {
         LinearLayout g;
         if (current.phone()) {
             android.content.SharedPreferences prefs = getSharedPreferences(PhoneDisplay.PREFS, MODE_PRIVATE);
-            PhoneDisplay display = Device.phoneDisplay(this, prefs.getInt(PhoneDisplay.WIDTH, 390),
-                    prefs.getInt(PhoneDisplay.SCALE, 3));
+            PhoneDisplay display = current.preferredDisplay(this, prefs);
             LinearLayout screen = group(getString(R.string.phone_display));
             ui.switchRow(screen, getString(R.string.winter_fold),
                     getString(R.string.winter_fold_hint, display.mode()),

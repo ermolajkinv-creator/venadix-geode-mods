@@ -169,6 +169,16 @@ enum Device {
         return new File(home, "root/sbin/launchd").exists();
     }
 
+    // Resolve once before passing the same display to the guest and the GPU
+    // host. The wizard also previews profiles other than the active one.
+    PhoneDisplay preferredDisplay(Context c, android.content.SharedPreferences prefs) {
+        PhoneDisplay panel = phoneDisplay(c, prefs.getInt(PhoneDisplay.WIDTH, 390),
+                prefs.getInt(PhoneDisplay.SCALE, 3));
+        boolean mixed = this == PHONE16 && c.getSharedPreferences("panel", Context.MODE_PRIVATE)
+                .getBoolean("apps_gpu_20G81", false);
+        return panel.forCompositor(mixed, prefs.contains(PhoneDisplay.SCALE));
+    }
+
     /** Resolve the same physical panel for the settings preview and both guest renderers. */
     static PhoneDisplay phoneDisplay(Context c, int points, int quality) {
         android.hardware.display.DisplayManager dm = c.getSystemService(android.hardware.display.DisplayManager.class);

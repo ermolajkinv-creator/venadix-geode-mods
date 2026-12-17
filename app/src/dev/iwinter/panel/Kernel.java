@@ -168,10 +168,9 @@ final class Kernel {
         String macPanelSpec = null;
         if (device.phone()) {
             android.content.SharedPreferences prefs = c.getSharedPreferences(PhoneDisplay.PREFS, Context.MODE_PRIVATE);
-            int quality = prefs.getInt(PhoneDisplay.SCALE, 3);
             int points = prefs.getInt(PhoneDisplay.WIDTH, 390);
             try {
-                display = Device.phoneDisplay(c, points, quality).effective(extra);
+                display = device.preferredDisplay(c, prefs).effective(extra);
                 // Drawn on the CPU, every pixel is the processor's to draw and the link's to
                 // carry: the same layout at 2x has 4/9 of 3x's. --phone-display in
                 // ikernel.args still decides either.

@@ -296,8 +296,7 @@ public final class SetupActivity extends Activity {
         String caption = d.label(this);
         if (d.phone()) {
             android.content.SharedPreferences pref = getSharedPreferences(PhoneDisplay.PREFS, MODE_PRIVATE);
-            PhoneDisplay panel = Device.phoneDisplay(this,pref.getInt(PhoneDisplay.WIDTH,390),
-                    pref.getInt(PhoneDisplay.SCALE,3));
+            PhoneDisplay panel = d.preferredDisplay(this, pref);
             if (panel.wide) caption += "   ·   Fold  " + panel.width + " × " + panel.height;
         }
         name.setText(caption);

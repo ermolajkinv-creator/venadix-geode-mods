@@ -1695,6 +1695,10 @@ bool present(uint32_t swap_id, uint32_t surface_id, Swap* swap = nullptr, bool c
     for (const SwapEvent& e : swap->waits)
       if (!gpu::event_wait(e.name, e.value, kSwapWaitMs)) wait_failed(swap_id, e);
   }
+  if (changed && !strcmp(identity::get().os_build, "20G81") &&
+      !said_before(valid ? 0x20fb0031 : 0x20fb0041))
+    logf("20G81 display: %s surface=%u %ux%u", valid ? "scanout" : "unavailable",
+         surface_id, picture.width, picture.height);
   if (!valid) return false;
   if (changed) {
     uint32_t old;
@@ -4021,7 +4025,18 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
         } else if (selector == 4 && scalar_out >= 1) {  // SwapBegin -> swap id
           static uint32_t swap_id = 0;
           oscal[0] = ++swap_id;
-        } else if (selector == 5 && inband.size() >= 0xac) {  // SwapEnd(swap state)
+        } else if (selector == 5) {  // SwapEnd(swap state)
+          const bool legacy = !strcmp(identity::get().os_build, "20G81");
+          if (legacy && inband.size() != 0x46c) {
+            if (!said_before(0x20fb0000))
+              logf("20G81 display: unexpected SwapEnd length %zu", inband.size());
+            out.ret = kIOReturnBadArgument;
+            return true;
+          }
+          if (inband.size() < 0xac) {
+            out.ret = kIOReturnBadArgument;
+            return true;
+          }
           if (log_on(Log::kMissing)) {
             // The whole state, as non-zero 32-bit words (to learn its layout).
             char line[1024];
@@ -4033,21 +4048,22 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
             }
             logf("  SwapEnd state: %s", line);
           }
-          // The state IOMobileFramebuffer.framework builds between SwapBegin and SwapEnd:
-          // the swap id at 0x98, then the IOSurface id of each of the 4 layers.
-          // Where it names events (its 5 slots of them: the value to wait for at 0x50 and
-          // the value to signal at 0x78, 8 bytes each; the two events' ports at 0x2a8 and
-          // 0x2bc, 4 bytes each), the swap is shown once those it waits on are there.
-          // On macOS 27.3 (sz >= 0x830), swap id / layer ids / rects / active_mask / event ports
-          // are shifted by +0x40 relative to 27.2.1 (sz < 0x830).
-          const size_t delta = (inband.size() >= 0x830) ? 0x40 : 0;
+          // IOMobileFramebuffer.framework ABI (SwapBegin, SwapSetLayer and
+          // SwapEnd on iPhone14,7 20G81 and 24B156). All three layouts have
+          // the same run of id, four surface ids, src[4], metadata, dst[4],
+          // active mask. In 20G81 it starts 72 bytes earlier: reading the
+          // modern surface ids would pick up rectangle coordinates instead.
+          const size_t delta = inband.size() >= 0x830 ? 0x40 : 0;  // macOS 27.3
+          const size_t id_at = legacy ? 0x50 : 0x98 + delta;
+          const size_t src_at = id_at + 0x14, dst_at = id_at + 0x74;
+          const size_t mask_at = id_at + 0xb4;
           uint32_t ids[5];
-          memcpy(ids, inband.data() + 0x98 + delta, sizeof ids);
+          memcpy(ids, inband.data() + id_at, sizeof ids);
           const bool mac = identity::mac();
           constexpr uint32_t kCursorLayer = 1u << 1;
           uint32_t active_mask = 0;
-          if (mac && inband.size() >= 0x150 + delta) {
-            memcpy(&active_mask, inband.data() + 0x14c + delta, sizeof active_mask);
+          if (mac && inband.size() >= mask_at + sizeof active_mask) {
+            memcpy(&active_mask, inband.data() + mask_at, sizeof active_mask);
           }
           // A cursor-only update can still name the previous desktop surface. Leave it
           // on screen instead of submitting another present for it. Keep the existing
@@ -4074,15 +4090,14 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
             }
             swap.surface = ids[l];
           }
-          // Each layer's rectangles: the part of its surface shown at 0xac and where on the
-          // panel at 0x10c, 16 bytes a layer (x, y, width, height).
-          if (!cursor_only && inband.size() >= 0x14c + delta)
+          // Each rectangle is four 32-bit pixel coordinates (x, y, width, height).
+          if (!cursor_only && inband.size() >= mask_at)
             for (int l = 0; l < 4; ++l) {
               if (!ids[l + 1]) continue;
               if (mac && l == 1) continue;
               SwapLayer layer{ids[l + 1], {}, {}, nullptr, false};
-              memcpy(layer.src, inband.data() + 0xac + delta + 0x10 * l, 16);
-              memcpy(layer.dst, inband.data() + 0x10c + delta + 0x10 * l, 16);
+              memcpy(layer.src, inband.data() + src_at + 0x10 * l, 16);
+              memcpy(layer.dst, inband.data() + dst_at + 0x10 * l, 16);
               iosurface::Props lp;
               void* base;
               const uint32_t id = layer.surface;
@@ -4093,7 +4108,9 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
               }
               swap.layers.push_back(layer);
             }
-          if (inband.size() >= 0x2d0 + delta) {
+          // The five GPU event pairs belong to the modern wire format only.
+          // In 20G81 even the first wait value overlaps the swap and surface ids.
+          if (!legacy && inband.size() >= 0x2d0 + delta) {
             for (int slot = 0; slot < 5; ++slot) {
               uint32_t ports[2];
               uint64_t values[2];
@@ -4105,6 +4122,8 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
               if (uint64_t name = swap_event_name(ports[1])) swap.signals.push_back({name, values[1]});
             }
           }
+          if (legacy && !said_before(swap.surface ? 0x20fb0011 : 0x20fb0021))
+            logf("20G81 display: swap=%u layers=%zu primary=%u", swap.id, swap.layers.size(), swap.surface);
           if (active_mask & kCursorLayer) update_cursor_layer(inband, ids[2]);
           if (!mac || swap.surface || Composer::composes(swap) || !swap.waits.empty() || !swap.signals.empty()) {
             swap_end(std::move(swap));

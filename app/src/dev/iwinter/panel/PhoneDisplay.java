@@ -54,6 +54,14 @@ final class PhoneDisplay {
         height = 2 * Math.round(logical * ratio / 2) * scale;
     }
 
+    // The 20G81 software compositor sends every pixel over the panel link.
+    // Keep the Fold's logical dimensions at 4/9 of the default pixel count.
+    // Explicit quality settings (including Auto) and later CLI overrides win.
+    PhoneDisplay forCompositor(boolean mixed, boolean explicit) {
+        return mixed && wide && !explicit
+                ? new PhoneDisplay(points, 2, false, shortSide, longSide, adapt, wide) : this;
+    }
+
     String spec() { return mode() + "@" + scale; }
 
     /** Snap an initial contact at the host rim to the corresponding edge of a 1:1 frame. */

@@ -115,6 +115,17 @@ public class GpuDriverTest {
             if (apps.indexOf("GPU (apps only, backboardd=CPU)") < 0 || apps.indexOf("pipeline refused") < 0
                     || apps.indexOf("CA_DISABLE_INPLACE_SHADERS") >= 0 || b.checkMetal())
                 throw new AssertionError("incorrect mixed boot excerpt " + apps);
+            Files.writeString(kernel.toPath(), "private startup data\n"
+                    + "20G81 display: swap=1 layers=1 primary=7\n"
+                    + "20G81 display: scanout surface=7 1440x1600\n"
+                    + "ikernel: guest fault (/usr/libexec/backboardd pid 32): signal 11\n"
+                    + "ikernel: jetsam: pid 100 (Widget) shed at memory level 16\n".repeat(3000));
+            StringBuilder busy = new StringBuilder();
+            LogShare.appendPhone16(busy, home, b);
+            if (busy.indexOf("swap=1 layers=1 primary=7") < 0 || busy.indexOf("1440x1600") < 0
+                    || busy.indexOf("backboardd pid 32") < 0 || busy.indexOf("private startup") >= 0
+                    || busy.indexOf("first_frame=none") < 0 || busy.indexOf("jetsam") < 0)
+                throw new AssertionError("startup milestones lost");
             b.appsGpu = false;
             b.avoidInPlace = true;
             b.picture(1750);
@@ -145,6 +156,24 @@ public class GpuDriverTest {
     }
 
     private static void checkAttempts() {
+        PhoneDisplay wide = new PhoneDisplay(390, 3, false, 2256, 2504, true, true);
+        PhoneDisplay light = wide.forCompositor(true, false);
+        PhoneDisplay normal = new PhoneDisplay(390, 3);
+        if (!"2160x2400@3".equals(wide.spec()) || !"1440x1600@2".equals(light.spec())
+                || wide.forCompositor(false, false) != wide || wide.forCompositor(true, true) != wide
+                || normal.forCompositor(true, false) != normal)
+            throw new AssertionError("incorrect backing scale");
+        List<String> forced = Arrays.asList("--phone-display", wide.spec());
+        if (!light.effective(forced).spec().equals(wide.spec())) throw new AssertionError("lost override");
+        for (Device device : new Device[]{Device.PHONE16, Device.PHONE, Device.PAD}) {
+            List<String> options = new java.util.ArrayList<>(Arrays.asList("ikernel", "--gpu", "@host"));
+            Gpu.appsOptions(device, options);
+            if (!BootStats.cpuCompositor(options) || !BootStats.requestsGpu(options)
+                    || options.contains("--gpu-only") || options.contains("SpringBoard")
+                    || options.contains("mediaserverd") != (device == Device.PHONE16)
+                    || options.contains("AegirPoster") != (device == Device.PHONE16))
+                throw new AssertionError("incorrect apps mode " + options);
+        }
         List<Gpu.Driver> system = Arrays.asList(Gpu.Driver.SYSTEM);
         List<Gpu.Driver> bundled = Arrays.asList(Gpu.Driver.TURNIP, Gpu.Driver.SYSTEM, Gpu.Driver.PANVK);
         if (!Gpu.bundleFor(Device.PHONE16).equals("assets/gpu-ios16/reims-graphics.bundle/")

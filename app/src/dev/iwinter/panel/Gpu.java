@@ -301,7 +301,7 @@ final class Gpu {
                     if (a.probe == Probe.SERVICES)
                         return serviceOptions(home, true, device == Device.PHONE && enableCamera);
                     List<String> o = options(c, home, a.small, enableCamera);
-                    if (a.probe == Probe.APPS) Collections.addAll(o, "--gpu-not", "backboardd");
+                    if (a.probe == Probe.APPS) appsOptions(device, o);
                     return o;
                 }
                 if (p.isAlive()) timedOut = true;
@@ -315,6 +315,17 @@ final class Gpu {
             Log.w(TAG, "no GPU's host: drawing on the CPU", e);
         }
         return Collections.emptyList();
+    }
+
+    static void appsOptions(Device device, List<String> options) {
+        Collections.addAll(options, "--gpu-not", "backboardd");
+        if (device == Device.PHONE16) {
+            // 20G81 tries to prewarm camera pipelines even without a capture
+            // provider (format 546), and the Earth poster resolves to an
+            // unavailable BGR10_XR_sRGB target. Let these two clients see
+            // the software configuration. Normal apps still discover Metal.
+            Collections.addAll(options, "--gpu-not", "mediaserverd", "--gpu-not", "AegirPoster");
+        }
     }
 
     static boolean needsIdentityPanel(Device device, PhoneDisplay display) {

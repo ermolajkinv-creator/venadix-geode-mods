@@ -275,8 +275,11 @@ uint64_t scan(std::vector<uint8_t>* out, uint32_t* width, uint32_t* height) {
       vst1q_u8(d + 16, vorrq_u8(vqtbl1q_u8(v1, kSwiz), kAlpha));
       vst1q_u8(d + 32, vorrq_u8(vqtbl1q_u8(v2, kSwiz), kAlpha));
       vst1q_u8(d + 48, vorrq_u8(vqtbl1q_u8(v3, kSwiz), kAlpha));
-      uint64x2_t q0 = veorq_u64(vreinterpretq_u64_u8(v0), vreinterpretq_u64_u8(v2));
-      uint64x2_t q1 = veorq_u64(vreinterpretq_u64_u8(v1), vreinterpretq_u64_u8(v3));
+      // Equal halves used to cancel: every solid colour had the same
+      // fingerprint at widths divisible by 16. Mix the halves asymmetrically.
+      // The top bit shifted out belongs to alpha, forced opaque above.
+      uint64x2_t q0 = veorq_u64(vreinterpretq_u64_u8(v0), vshlq_n_u64(vreinterpretq_u64_u8(v2), 1));
+      uint64x2_t q1 = veorq_u64(vreinterpretq_u64_u8(v1), vshlq_n_u64(vreinterpretq_u64_u8(v3), 1));
       h0 = (h0 ^ vgetq_lane_u64(q0, 0)) * kPrime;
       h1 = (h1 ^ vgetq_lane_u64(q0, 1)) * kPrime;
       h2 = (h2 ^ vgetq_lane_u64(q1, 0)) * kPrime;

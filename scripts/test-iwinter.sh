@@ -20,13 +20,21 @@ python3 tests/host/test_iwinter.py
 python3 scripts/check-translations.py --require-complete values-ru
 python3 tests/android/test_translations.py
 (umask 022; cd tools/fwprep; ./with-apfs.sh test ./...)
-# Optional on x86 hosts. These exercise the ARM64 production MIG and IPC paths
-# separately, without a firmware image or the signal tests that need a real kernel.
+# Optional on x86 hosts. Exercise the ARM64 display, MIG and IPC paths
+# without a firmware image or the signal tests that need a real kernel.
 if [[ -n "${IWINTER_QEMU_ARM64:-}" ]]; then
     cxx="${ANDROID_NDK:?Set ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android33-clang++"
     flags=(-std=gnu++20 -O2 -fno-exceptions -fno-rtti -ffunction-sections -fdata-sections -pthread -static -Wl,--gc-sections)
     "$cxx" "${flags[@]}" tests/host/threadinfotest.cpp kernel/{mig,signals}.cpp -o "$D/migtest"
     "$cxx" "${flags[@]}" tests/host/msgtest.cpp kernel/{ipc,shm,counter}.cpp -o "$D/ipctest"
+    "$cxx" "${flags[@]}" tests/host/iokittest.cpp kernel/{iokit,path,darwin,shm,counter,log}.cpp -o "$D/iokittest"
+    "${IWINTER_QEMU_ARM64}" -cpu cortex-a72 "$D/iokittest" --framebuffer
+    "$cxx" "${flags[@]}" tests/host/panelframetest.cpp kernel/{hostlink,shm,counter,log}.cpp -o "$D/panelframetest"
+    (
+        socket_dir=$(mktemp -d)
+        trap 'unlink "$socket_dir/panel.sock" 2>/dev/null || true; unlink "$socket_dir/panel.sock.lock" 2>/dev/null || true; rmdir "$socket_dir"' EXIT
+        "${IWINTER_QEMU_ARM64}" -cpu cortex-a72 "$D/panelframetest" "$socket_dir/panel.sock"
+    )
     for binary in "$D/migtest" "$D/ipctest"; do
         "${IWINTER_QEMU_ARM64}" -cpu cortex-a72 "$binary" --registered-ports
     done

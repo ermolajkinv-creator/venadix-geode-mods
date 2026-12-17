@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <limits>
 #include <mutex>
 #include <string>
@@ -90,10 +91,8 @@ static bool g_test_mac = false;
 namespace identity {
 unsigned display_scale() { return 2; }
 bool mac() { return g_test_mac; }
-const Identity& get() {
-  static Identity i;
-  return i;
-}
+static Identity test_identity;
+const Identity& get() { return test_identity; }
 }  // namespace identity
 
 namespace proc {
@@ -128,7 +127,7 @@ namespace gpu {
 bool available = false, excluded = false;
 bool present() { return available; }
 bool kept_from(const char* name) { return excluded && !strcmp(name, "cameracaptured"); }
-bool kept_from_here() { return false; }
+bool kept_from_here() { return excluded; }
 int32_t open(uint32_t) { return 0; }
 void close(uint32_t) {}
 int32_t method(uint32_t, uint32_t, const std::vector<uint64_t>&, const std::string&, uint64_t,
@@ -170,7 +169,12 @@ void set_input_sink(InputSink sink) { deliver_input = sink; }
 void power(bool) {}
 void brightness(uint32_t) {}
 void sensor_interval(Sensor, uint32_t) {}
-void set_scanout(bool (*)(Picture*), void (*)()) {}
+static bool (*scan_lock)(Picture*);
+static void (*scan_unlock)();
+void set_scanout(bool (*lock)(Picture*), void (*unlock)()) {
+  scan_lock = lock;
+  scan_unlock = unlock;
+}
 static void (*g_changed_hook)() = nullptr;
 void changed(bool) {
   ++g_changed_calls;
@@ -1219,7 +1223,70 @@ static void test_surface_copyout() {
   expect("empty surface OOL reply does not touch destination", read_value(1, page), 0);
   munmap(mem, page * 2);
 }
-int main() {
+// Synthetic IOConnectCallStructMethod input, independent of the decoder. Check
+// the actual bytes and references exposed to the panel, not just success on the RPC.
+static void test_phone_framebuffer() {
+  auto opened = hid_request(2862, mig::Kobj::kIoObject, 4);
+  uint64_t conn = 0;
+  if (opened.ret || opened.ports.size() != 1 ||
+      ipc::kobject_of(opened.ports[0], &conn) == mig::Kobj::kNone) {
+    expect("open phone framebuffer", 0, 1);
+    return;
+  }
+  auto submit = [&](const std::string& state) {
+    std::string req;
+    put32(req, 5);
+    put32(req, 0);
+    put32(req, state.size());
+    req.append(state);
+    while (req.size() & 3) req.push_back(0);
+    req.append(40, '\0');  // empty OOL input, output counts, OOL output
+    return ask(2865, conn, req, nullptr, mig::Kobj::kIoConnect);
+  };
+  auto check_pixels = [&](uint32_t width, const uint8_t* pixels) {
+    hostlink::Picture front{};
+    const bool ok = hostlink::scan_lock && hostlink::scan_unlock && hostlink::scan_lock(&front);
+    expect("panel sees expected pixels", ok && front.pixels == pixels &&
+           front.width == width && front.height == width && front.bytes_per_row == 4 * width, 1);
+    if (ok) hostlink::scan_unlock();
+  };
+  // Secondary planes smaller than half the panel are overlays, not a front.
+  iokit::g_panel_width = iokit::g_panel_height = 128;
+  strcpy(identity::test_identity.os_build, "20G81");
+  gpu::available = gpu::excluded = true;  // APPS, backboardd on the CPU
+  std::string state(0x46c, '\0');
+  auto word = [&](size_t offset, uint32_t n) { memcpy(&state[offset], &n, 4); };
+  word(0x50, 42);
+  word(0x54, 7);
+  word(0x6c, 64); word(0x70, 64);
+  word(0xcc, 64); word(0xd0, 64);
+  word(0x104, 1);
+  // A modern decoder would treat part of a source rectangle as an IOSurface.
+  word(0x9c, 9);
+  word(0x2bc, 0x3005);  // a valid event port in this fixture, unrelated data in 20G81
+  expect("20G81 truncated swap rejected", submit(state.substr(0, 0x46b)) != 0, 1);
+  expect("truncated swap did not present", g_changed_calls, 0);
+  expect("20G81 primary layer", submit(state), 0);
+  expect("mixed display notified", g_changed_calls, 1);
+  check_pixels(64, g_fake_desktop_bgra);
+  expect("one retained front", iosurface::desktop_refs, 1);
+  gpu::available = false;
+  word(0x50, 43); word(0x54, 0); word(0x58, 9); word(0x104, 2);
+  expect("20G81 second layer", submit(state), 0);
+  expect("CPU display notified", g_changed_calls, 2);
+  check_pixels(128, g_fake_cursor_bgra);
+  expect("old front released", iosurface::desktop_refs, 0);
+  word(0x58, kInvalidLayoutSurf);
+  expect("invalid surface", submit(state), 0);
+  expect("invalid layout did not present", g_changed_calls, 2);
+  strcpy(identity::test_identity.os_build, "24B156");
+  word(0x54, 9); word(0x98, 44); word(0x9c, 7); word(0x2bc, 0);
+  expect("24B156 retains its own offsets even at the same length", submit(state), 0);
+  expect("modern display notified", g_changed_calls, 3);
+  check_pixels(64, g_fake_desktop_bgra);
+}
+
+int main(int argc, char** argv) {
   test_swap();
   const char* tmp = getenv("TMPDIR");
   if (!tmp || !*tmp) tmp = access("/data/local/tmp", W_OK) == 0 ? "/data/local/tmp" : "/tmp";
@@ -1231,8 +1298,8 @@ int main() {
   }
   char dir[path::kMax], file[path::kMax];
   snprintf(dir, sizeof dir, "%s/System/Library/Caches/idroid", root);
-  std::string mk = std::string("mkdir -p ") + dir;
-  if (system(mk.c_str()) != 0) {
+  std::error_code ec;
+  if (!std::filesystem::create_directories(dir, ec)) {
     fprintf(stderr, "mkdir -p failed\n");
     return 2;
   }
@@ -1368,6 +1435,11 @@ int main() {
   iokit::init();
   iokit::init_panel_power();
   path::set_root(root);
+  if (argc == 2 && !strcmp(argv[1], "--framebuffer")) {
+    test_phone_framebuffer();
+    std::filesystem::remove_all(root, ec);
+    return failures != 0;
+  }
 
   // The registry loads once per process. Check the camera's class chain on
   // separate boots, including a GPU available only to wallpaper providers.
@@ -2132,8 +2204,7 @@ int main() {
 
   test_package_service(root);
 
-  std::string rm = std::string("rm -rf ") + root;
-  system(rm.c_str());
+  std::filesystem::remove_all(root, ec);
 
   printf(failures ? "FAILED\n" : "done\n");
   return failures != 0;

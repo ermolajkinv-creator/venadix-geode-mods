@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Exercise the real panel socket writer and ARM64 pixel conversion without a guest.
+#include "../../kernel/hostlink.h"
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <pthread.h>
+#include <mutex>
+#include <vector>
+
+namespace idroid {
+int create_host_thread(pthread_t* t, const pthread_attr_t* a, void* (*fn)(void*), void* arg) {
+  return pthread_create(t, a, fn, arg);
+}
+}
+
+using namespace idroid::hostlink;
+static constexpr uint32_t width = 1440, height = 1600;
+static std::mutex pixels_lock;
+static std::vector<uint32_t> pixels(width * height);
+
+static bool lock_picture(Picture* p) {
+  pixels_lock.lock();
+  *p = {reinterpret_cast<const uint8_t*>(pixels.data()), width, height, width * 4, false};
+  return true;
+}
+
+static void receive_frame(int fd, uint32_t rgba) {
+  uint32_t header[4];
+  for (;;) {
+    if (recv(fd, header, sizeof header, MSG_WAITALL) != sizeof header) {
+      fprintf(stderr, "no frame for RGBA %#x\n", rgba);
+      exit(1);
+    }
+    if (header[0] != 0x57504449 /* IDPW */) break;
+  }
+  if (header[0] != 0x42464449 || header[1] != width || header[2] != height) exit(2);
+  std::vector<uint32_t> out(width * height);
+  if (recv(fd, out.data(), out.size() * 4, MSG_WAITALL) != ssize_t(out.size() * 4)) exit(3);
+  for (uint32_t pixel : out) if (pixel != rgba) exit(4);
+  printf("ok   panel socket %ux%u RGBA %#x\n", width, height, rgba);
+}
+int main(int argc, char** argv) {
+  if (argc != 2) return 5;
+  g_panel_socket = argv[1];
+  g_port = 0;
+  set_scanout(lock_picture, [] { pixels_lock.unlock(); });
+  start();
+  sockaddr_un addr{};
+  addr.sun_family = AF_UNIX;
+  if (strlen(g_panel_socket) >= sizeof addr.sun_path) return 6;
+  strcpy(addr.sun_path, g_panel_socket);
+  int fd = -1;
+  for (int attempt = 0; attempt < 200; ++attempt) {
+    fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd < 0) return 7;
+    if (!connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof addr)) break;
+    close(fd);
+    fd = -1;
+    usleep(10000);
+  }
+  if (fd < 0) return 8;
+  timeval timeout{5, 0};
+  if (setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof timeout)) return 9;
+  receive_frame(fd, 0xff000000);
+  {
+    std::lock_guard<std::mutex> hold(pixels_lock);
+    std::fill(pixels.begin(), pixels.end(), 0x00112233);
+  }
+  changed();
+  receive_frame(fd, 0xff332211);
+  {
+    std::lock_guard<std::mutex> hold(pixels_lock);
+    std::fill(pixels.begin(), pixels.end(), 0x00ffffff);
+  }
+  changed();
+  receive_frame(fd, 0xffffffff);
+  close(fd);
+}

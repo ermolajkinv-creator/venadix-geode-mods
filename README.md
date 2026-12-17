@@ -1,8 +1,8 @@
-# iWinter 0.10.11
+# iWinter 0.10.12
 
-[Скачать APK для Android arm64](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/iwinter-v0.10.11/iWinter-0.10.11-arm64.apk) · [Релиз и контрольные суммы](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/iwinter-v0.10.11)
+[Скачать APK для Android arm64](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/iwinter-v0.10.12/iWinter-0.10.12-arm64.apk) · [Релиз и контрольные суммы](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/iwinter-v0.10.12)
 
-**iOS 16.6.1 и чёрный экран до первого кадра**. В 0.10.11 исправлены данные о яркости виртуального дисплея, которые нужны службе `backboardd`. Установи APK поверх 0.10.10 и снова запусти тот же профиль. Для проверки оставь режим **Интерфейс на CPU, приложения на GPU**. Прошивку заново скачивать не нужно. [Как проверить запуск](IWINTER.md#запуск-ios-1661)
+**Вывод изображения на iOS 16.6.1.** В 0.10.12 исправлены чтение слоёв кадра и потеря обновлений однотонного экрана. Установи APK поверх 0.10.11 и открой прежний профиль в режиме **Интерфейс на CPU, приложения на GPU**. Скачивать прошивку заново не нужно. Тестовые кадры проверены на ARM64 в QEMU. Запуск до домашнего экрана на телефоне пока не подтверждён. [Как проверить запуск](IWINTER.md#запуск-ios-1661)
 
 Если после загрузки iOS 16.6.1 на шаге 4 появилась ошибка `dyld shared region dynamic config data was not set`, установи обновление поверх старой версии. Выбери тот же профиль и нажми **Подготовить**. Кнопка **Удалить загрузку** сотрёт проверенные файлы.
 
