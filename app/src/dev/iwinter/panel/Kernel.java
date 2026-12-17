@@ -580,7 +580,7 @@ final class Kernel {
                 || !phone.phone() || !hasFirmware(c)
                 || expected.waitsForFrame() != (phone == Device.PHONE16)) return false;
         boolean tryGpu = action == BootStats.Waiting.MIXED_FIRST_ONLY;
-        boolean standard = action == BootStats.Waiting.FOLD_IDLE;
+        boolean standard = action != null && action.fold();
         if (standard && (phone != Device.PHONE16 || Gpu.Mode16.current(c) != Gpu.Mode16.GPU
                 || !Gpu.gpu16Chosen(c) || shuttingDown)) return false;
         if (tryGpu && (phone != Device.PHONE16 || Gpu.Mode16.current(c) != Gpu.Mode16.APPS
@@ -589,18 +589,10 @@ final class Kernel {
         BootStats.Waiting stage = expected.waiting(android.os.SystemClock.elapsedRealtime());
         if (stage == null || stage == BootStats.Waiting.PREPARATION
                 || tryGpu != (stage == BootStats.Waiting.MIXED_FIRST_ONLY)
-                || standard != (stage == BootStats.Waiting.FOLD_IDLE) || HomeReady.isSince(c, 0)) return false;
+                || standard != stage.fold() || (standard && action != stage)
+                || !expected.matchesSignal(action, HomeReady.stamp(c), DisplayLink.frames())) return false;
         BootDiagnostics.keepPrevious(c, report);
-        if (standard) {
-            java.util.List<String> extra = lines(new File(home(c), "ikernel.args"));
-            if (extra.contains("--phone-display") || extra.contains("--panel")
-                    || expected.waiting(android.os.SystemClock.elapsedRealtime()) != stage
-                    || HomeReady.isSince(c, 0) || Gpu.Mode16.current(c) != Gpu.Mode16.GPU
-                    || !Gpu.gpu16Chosen(c)) return false;
-            switchTo(c, phone);
-            boot(c, false, true);
-            return true;
-        }
+        if (standard) return restartStandard16(c, expected, stage);
         if (tryGpu) {
             // A second frame, a disconnected panel or a changed preference
             // while saving diagnostics cancels the proposed mode change.
@@ -609,6 +601,22 @@ final class Kernel {
             Gpu.Mode16.GPU.save(c);
         }
         restartPhone(c);
+        return true;
+    }
+
+    /** A null offer means the user picked the size explicitly in Graphics. */
+    static synchronized boolean restartStandard16(Context c, BootStats expected, BootStats.Waiting offer) {
+        if (shuttingDown || expected == null || expected != stats || process == null
+                || process != expected.child || Device.current(c) != Device.PHONE16 || !hasFirmware(c)
+                || !expected.canTryStandard() || Gpu.Mode16.current(c) != Gpu.Mode16.GPU
+                || !Gpu.gpu16Chosen(c)) return false;
+        java.util.List<String> extra = lines(new File(home(c), "ikernel.args"));
+        if (extra.contains("--phone-display") || extra.contains("--panel")) return false;
+        if (offer != null && (!offer.fold()
+                || expected.waiting(android.os.SystemClock.elapsedRealtime()) != offer
+                || !expected.matchesSignal(offer, HomeReady.stamp(c), DisplayLink.frames()))) return false;
+        switchTo(c, Device.PHONE16);
+        boot(c, false, true);
         return true;
     }
 

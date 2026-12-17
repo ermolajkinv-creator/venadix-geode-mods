@@ -106,7 +106,8 @@ int32_t self_pid() { return 4242; }
 
 namespace commpage {
 static int time_reads;
-uint64_t absolute_time() { ++time_reads; return 0; }
+static uint64_t ticks = 0;
+uint64_t absolute_time() { ++time_reads; return ticks; }
 }  // namespace commpage
 
 static constexpr uint32_t kSwapSurfBase = 100;
@@ -322,6 +323,21 @@ void copy(const iosurface::Props&, const uint8_t*, Rect, const iosurface::Props&
 }  // namespace scaler
 
 namespace ipc {
+static std::atomic<int> vsync_count;
+static std::atomic<bool> bad_vsync;
+uint64_t io_vsync_key(uint32_t name) { return name == 42 ? 55 : 0; }
+bool io_vsync_notify(uint64_t key, const void* body, uint32_t size) {
+  uint32_t words[31]{};
+  if (size != sizeof words || key != 55) return false;
+  memcpy(words, body, size);
+  uint64_t args[6];
+  memcpy(args, words + 19, sizeof args);
+  if (words[0] != 52 || words[1] != 150 || words[4] != 0x1234 || words[6] != 0xabcd ||
+      words[18] != 0 || !args[0] || args[1] || args[2] != 17 || args[3] != 9 ||
+      args[4] != 200000 || args[5]) bad_vsync = true;
+  ++vsync_count;
+  return true;
+}
 mig::Kobj kobject_of(uint32_t name, uint64_t* data) {
   if (name >= 0x3000 && name < 0x3100) {
     if (data) *data = gpu::kEventPortTag | (name - 0x3000);
@@ -1306,6 +1322,44 @@ static void test_phone_framebuffer() {
   int status = 0;
   expect("20G81 async GPU path: logo, GPU surface and same-ID update",
          child > 0 && waitpid(child, &status, 0) == child && status == 0, 1);
+  // Backboardd opts in on a dedicated notification port. No swap is
+  // needed to start its clock, including immediately after panel wake.
+  fflush(stdout);
+  pid_t clock_child = fork();
+  if (clock_child == 0) {
+    strcpy(g_exe_path, "/usr/libexec/backboardd");
+    g_run_host_threads = true;
+    hostlink::g_refresh_hz = 120;
+    commpage::ticks = (9ull << 32) + 17;
+    auto method = [&](uint32_t selector, std::initializer_list<uint64_t> args) {
+      std::string req;
+      put32(req, selector);
+      put32(req, args.size());
+      for (uint64_t value : args) put64(req, value);
+      req.append(44, '\0');
+      return ask(2865, conn, req, nullptr, mig::Kobj::kIoConnect);
+    };
+    auto enable = [&]() { return method(0x48, {0x1234, 0xabcd, 5, 0}); };
+    auto ticking = [&]() {
+      const int prev = ipc::vsync_count;
+      for (int i = 0; i < 200 && ipc::vsync_count <= prev; ++i) usleep(5000);
+      return ipc::vsync_count > prev && !ipc::bad_vsync;
+    };
+    auto stopped = [&]() {
+      const int prev = ipc::vsync_count;
+      usleep(50000);
+      return ipc::vsync_count == prev;
+    };
+    if (enable() || !stopped()) _exit(1);
+    if (hid_request(2818, mig::Kobj::kIoConnect, conn, 5).ret || !ticking()) _exit(2);
+    if (method(12, {0}) || !stopped() || method(12, {1}) || !ticking()) _exit(3);
+    if (method(0x48, {0, 0, 5, 0}) || !stopped() || enable() || !ticking()) _exit(4);
+    if (hid_request(2816, mig::Kobj::kIoConnect, conn).ret || !stopped()) _exit(5);
+    _exit(0);
+  }
+  expect("20G81 VSync registration, timestamps, power cycle, disable, close",
+         clock_child > 0 && waitpid(clock_child, &status, 0) == clock_child && WIFEXITED(status)
+             ? WEXITSTATUS(status) : 99, 0);
   gpu::available = false;
   word(0x50, 43); word(0x54, 0); word(0x58, 9); word(0x104, 2);
   expect("20G81 second layer", submit(state), 0);

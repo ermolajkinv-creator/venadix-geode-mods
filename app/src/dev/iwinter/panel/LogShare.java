@@ -90,6 +90,8 @@ final class LogShare {
                 text.append("20G81 startup: geometry=").append(boot.geometry)
                         .append(" standard_retry=").append(boot.standardRetry)
                         .append(" home_signal=").append(elapsed(boot.ready, boot.start))
+                        .append(" frames_after_home=").append(boot.framesAtSignal < 0 ? "unknown"
+                                : Long.toString(boot.observedFrames - boot.framesAtSignal))
                         .append(" sampled=").append(elapsed(boot.sampled, boot.start))
                         .append('\n');
             }

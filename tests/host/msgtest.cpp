@@ -469,6 +469,29 @@ static void blocked_receiver_round_trip() {
   cleanup(pid);
 }
 
+static void display_notifications() {
+  const int task = ipc::current_task();
+  const uint32_t port = ipc::port_allocate(1);
+  const uint64_t key = ipc::io_vsync_key(port);
+  uint32_t body[31] = {52, 150};
+  body[30] = 1234;
+  check(key && !ipc::io_vsync_key(0), "VSync needs a live receive right");
+  check(ipc::io_vsync_notify(key, body, sizeof body), "deliver first VSync");
+  bool pending = true;
+  for (int i = 0; i < 50; ++i) pending &= ipc::io_vsync_notify(key, body, sizeof body);
+  check(pending, "coalesce pending VSync");
+  uint32_t out[40] = {}, n = 0;
+  check(!ipc::receive_into(port, 0, reinterpret_cast<uint64_t>(out), sizeof out, &n) &&
+        out[1] == 148 && out[5] == 53 && !memcmp(out + 6, body, sizeof body),
+        "IOKit VSync body survives Mach delivery");
+  check(!ipc::peek(port, nullptr), "no clock backlog");
+  check(ipc::io_vsync_notify(key, body, sizeof body) && ipc::peek(port, nullptr), "next tick");
+  ipc::port_destroy(task, port);
+  const uint32_t next = ipc::port_allocate(1);
+  check(!ipc::io_vsync_notify(key, body, sizeof body) && !ipc::peek(next, nullptr), "never write a reused port");
+  ipc::port_destroy(task, next);
+}
+
 static void stashed_ports() {
   int task = ipc::current_task();
   int32_t pid = ipc::pid_of_task(task);
@@ -504,6 +527,7 @@ int main(int argc, char** argv) {
   shm::init();
   ipc::init(static_cast<int32_t>(getpid()));
   stashed_ports();
+  display_notifications();
   if (argc == 2 && !strcmp(argv[1], "--registered-ports")) return failures != 0;
   blocked_receiver_wakes();
   blocked_receiver_round_trip();

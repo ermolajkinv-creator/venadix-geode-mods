@@ -110,6 +110,82 @@ public class BootStatsTest {
         if (b.beginRestart(270010)) throw new AssertionError("Home must cancel recovery");
     }
 
+    private static BootStats afterLogo() {
+        // SM-F976B on 0.10.16, including an old native frame baseline.
+        BootStats b = new BootStats(0, 100);
+        b.watchFrames();
+        b.gpu = b.wide16 = true;
+        b.launched = 100;
+        b.connection(1591);
+        b.sample(3462, 101, 120);
+        b.sample(11468, 106, 120);
+        b.signal16(12401, 7, 106, 0);
+        b.sample(16004, 106, 120);
+        return b;
+    }
+
+    private static void foldAfterSignal() {
+        BootStats b = afterLogo();
+        BootStats.Waiting still = BootStats.Waiting.FOLD_STILL;
+        if (b.framesAtSignal != 6 || b.last != 11468 || b.ready != 12401)
+            throw new AssertionError("startup observation drift");
+        expect(b, 32400, null);
+        expect(b, 32401, still);
+        if (!b.matchesSignal(still, 7, 106) || b.matchesSignal(still, 8, 106)
+                || b.matchesSignal(still, 7, 107) || b.matchesSignal(still, 0, 106)
+                || b.matchesSignal(BootStats.Waiting.FOLD_IDLE, 7, 106)
+                || b.matchesSignal(null, 7, 106)) throw new AssertionError("stale confirmation");
+        if (!b.beginRestart(33000) || b.beginRestart(33000)) throw new AssertionError("duplicate retry");
+        b.sample(33100, 107, 120);
+        if (b.waiting(33101) != null) throw new AssertionError("late frame should cancel restart");
+        b.endRestart();
+        expect(b, 100000, null);
+        if (!b.canTryStandard()) throw new AssertionError("manual comparison after extra frames");
+        b.failed = true;
+        if (b.canTryStandard()) throw new AssertionError("manual comparison on a dead session");
+        b = afterLogo();
+        b.disconnect();
+        expect(b, 60000, null);
+        b.connection(62000);
+        b.resume(62000, 106);
+        expect(b, 81999, null);
+        expect(b, 82000, still);
+        b.signal16(83000, 8, 106, 0); // respring
+        expect(b, 110000, null);
+        b = afterLogo();
+        b.resume(40000, 110);
+        expect(b, 80000, null);
+        b = afterLogo();
+        b.standardRetry = true;
+        if (b.canTryStandard()) throw new AssertionError("nested comparison");
+        expect(b, 60000, null);
+        b = afterLogo();
+        b.appsGpu = true;
+        if (b.canTryStandard()) throw new AssertionError("mixed comparison");
+        expect(b, 60000, null);
+        b = afterLogo();
+        b.wide16 = false;
+        if (b.canTryStandard()) throw new AssertionError("already standard");
+        expect(b, 60000, null);
+        b = afterLogo();
+        b.dismissHelp();
+        expect(b, 60000, null);
+
+        BootStats race = new BootStats(0, 10);
+        race.watchFrames();
+        race.gpu = race.wide16 = true;
+        race.launched = 100;
+        race.connection(1200);
+        race.sample(5000, 12, 120);
+        race.signal16(5500, 4, 15, 1);  // between samples
+        race.sample(6000, 16, 120);
+        if (race.observedFrames != 6 || race.framesAtSignal != 6 || race.last != 5500)
+            throw new AssertionError("pre-signal delivery counted after startup");
+        expect(race, 35000, still);
+        race.sample(36000, 17, 120);
+        expect(race, 99000, null);
+    }
+
     private static void mixedFrameOffer() {
         BootStats b = new BootStats(1000, 77);
         b.watchFrames();
@@ -183,6 +259,7 @@ public class BootStatsTest {
         firstPicture();
         mixedFrameOffer();
         foldIdle();
+        foldAfterSignal();
         metalDiagnostics();
         java.util.List<String> filtered = BootStats.withoutPhonePackageFlags(java.util.Arrays.asList(
                 "--sileo", "--guest-env", "VALUE=--tweaks", "--tweaks", "--gpu", "@host",

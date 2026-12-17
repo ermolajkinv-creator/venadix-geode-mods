@@ -292,6 +292,16 @@ int guest_env(const char* gpath, const char** out) {
     if (!replaced) out[n++] = g_guest_env[i];
   }
   if (g_panel_env) out[n++] = g_panel_env;
+  // On 20G81 QuartzCore normally uses a shared display clock. Our virtual
+  // panel supplies IOMFB VSync notifications instead. Select that transport
+  // only for the GPU compositor, respecting any explicit choice in ikernel.args.
+  if (!strcmp(gpath, "/usr/libexec/backboardd") && !strcmp(identity::get().os_build, "20G81") &&
+      gpu::present() && !gpu::kept_from("backboardd")) {
+    for (int i = 0; i < n; ++i)
+      if (std::string_view(out[i]).starts_with("CA_FORCE_TIMER=")) return n;
+    out[n++] = "CA_FORCE_TIMER=1";
+    return n;
+  }
   // The Maps widget can request a snapshot before loading Metal. Load its MapKit
   // adapter at exec, only where installed and without replacing a developer's override.
   if (identity::phone() &&

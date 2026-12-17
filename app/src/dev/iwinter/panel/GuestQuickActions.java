@@ -120,8 +120,27 @@ final class GuestQuickActions {
             confirmGraphics16(Gpu.Mode16.CPU);
             return;
         }
-        track(ui.choose(activity.getString(R.string.winter_gpu16_title), Gpu.Mode16.labels(activity),
-                running.ordinal(), which -> confirmGraphics16(Gpu.Mode16.values()[which])));
+        String[] labels = Gpu.Mode16.labels(activity);
+        int standard = labels.length;
+        if (boot != null && boot.canTryStandard() && Gpu.Mode16.current(activity) == Gpu.Mode16.GPU) {
+            labels = java.util.Arrays.copyOf(labels, standard + 1);
+            labels[standard] = activity.getString(R.string.winter_boot16_standard);
+        }
+        track(ui.choose(activity.getString(R.string.winter_gpu16_title), labels, running.ordinal(), which -> {
+            if (which == standard) confirmStandard16(boot);
+            else confirmGraphics16(Gpu.Mode16.values()[which]);
+        }));
+    }
+
+    private void confirmStandard16(BootStats expected) {
+        if (expected != Kernel.stats || restarting || !active) return;
+        track(Dialogs.builder(activity)
+                .setTitle(R.string.winter_boot16_standard)
+                .setMessage(activity.getString(R.string.winter_boot16_standard_hint))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.winter_restart, (dlg, which) -> {
+                    if (active && expected == Kernel.stats) restart(expected);
+                }).show());
     }
 
     private void confirmGraphics16(Gpu.Mode16 mode) {
@@ -350,12 +369,23 @@ final class GuestQuickActions {
     }
 
     private void restart() {
+        restart(null);
+    }
+
+    private void restart(BootStats standard) {
         if (restarting) return;
         restarting = true;
         close();
         Context app = activity.getApplicationContext();
         new Thread(() -> {
-            Kernel.restartPhone(app);
+            if (standard == null) Kernel.restartPhone(app);
+            else if (!Kernel.restartStandard16(app, standard, null)) {
+                activity.runOnUiThread(() -> {
+                    restarting = false;
+                    updateButton();
+                });
+                return;
+            }
             activity.runOnUiThread(() -> {
                 if (!activity.isFinishing() && !activity.isDestroyed()) activity.recreate();
             });

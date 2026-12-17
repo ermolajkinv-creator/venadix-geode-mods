@@ -3333,6 +3333,32 @@ bool port_is_receive(uint32_t name) {
   return e && (e->recv || e->pset);
 }
 
+uint64_t io_vsync_key(uint32_t name) {
+  IpcHold h;
+  Entry* e = entry(name);
+  if (!e || !e->recv || !e->port || e->port >= kMaxPorts) return 0;
+  const Port& p = g->ports[e->port];
+  if (!p.used || !p.alive || p.gen != e->port_gen || p.kind != Kind::kNormal || p.recv_task != g_task)
+    return 0;
+  return port_key(e->port);
+}
+
+bool io_vsync_notify(uint64_t key, const void* body, uint32_t size) {
+  IpcHold h;
+  const uint32_t id = port_for_key(key);
+  if (!id || g->ports[id].kind != Kind::kNormal || g->ports[id].recv_task != g_task) return false;
+  // IOMFB gives VSync a dedicated port. An unread tick is enough to wake
+  // its run loop. Never build a backlog while the client is suspended.
+  if (g->ports[id].head) return true;
+  Msg* m = shm::make<Msg>();
+  m->id = 53;  // kOSNotificationMessageID, IOKit/OSMessageNotification.h
+  m->dest_right = R_SEND;
+  m->init_body(size);
+  memcpy(m->body, body, size);
+  enqueue(id, m);
+  return true;
+}
+
 uint64_t io_interest_create(uint32_t wake_port, uint64_t service_node) {
   IpcHold h;
   Entry* wake = entry(wake_port);

@@ -100,11 +100,12 @@ final class BootDiagnostics {
                     b.launched < 0 ? "—" : b.serviceGpu ? a.getString(R.string.diag_service_gpu)
                             : b.appsGpu ? a.getString(R.string.winter_gpu16_apps) : b.gpu ? "GPU" : "CPU",
                     b.displayHz > 0 ? Integer.toString(b.displayHz) : "—");
+            BootStats.Waiting waiting = b.waiting(now);
             if (b.metalFailed())
                 boot = a.getString(R.string.winter_boot16_metal_loop) + "\n\n" + boot;
-            else if (b.waiting(now) == BootStats.Waiting.FOLD_IDLE)
+            else if (waiting != null && waiting.fold())
                 boot = a.getString(R.string.winter_boot16_standard_hint) + "\n\n" + boot;
-            else if (b.waiting(now) == BootStats.Waiting.MIXED_FIRST_ONLY)
+            else if (waiting == BootStats.Waiting.MIXED_FIRST_ONLY)
                 boot = a.getString(R.string.winter_boot16_mixed_hint) + "\n\n" + boot;
             else if (b.waitsForFrame() && !b.ended() && b.first < 0 && now - b.start >= 30_000)
                 boot += "\n\n" + a.getString(b.gpu && !b.appsGpu && b.connected >= 0

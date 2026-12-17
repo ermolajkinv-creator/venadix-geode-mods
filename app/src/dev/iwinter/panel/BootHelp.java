@@ -56,7 +56,7 @@ final class BootHelp {
         long now = SystemClock.elapsedRealtime();
         BootStats.Waiting waiting = boot == null ? null : boot.help(now);
         boolean mixed = waiting == BootStats.Waiting.MIXED_FIRST_ONLY;
-        boolean fold = waiting == BootStats.Waiting.FOLD_IDLE;
+        boolean fold = waiting != null && waiting.fold();
         BootStats.Waiting action = (mixed || fold) ? waiting : null;
         if (shown != null && (boot != shown || waiting == null || action != offer)) hide();
         if (waiting == null) return;
@@ -90,7 +90,7 @@ final class BootHelp {
         final BootStats.Waiting action = offer;
         if (action != null) {
             if (boot.help(SystemClock.elapsedRealtime()) != action) return;
-            boolean fold = action == BootStats.Waiting.FOLD_IDLE;
+            boolean fold = action.fold();
             confirming = true;
             dialog = Dialogs.builder(activity)
                     .setTitle(fold ? R.string.winter_boot16_standard : R.string.winter_gpu16_full)

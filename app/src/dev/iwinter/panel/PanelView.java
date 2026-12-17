@@ -1851,7 +1851,11 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         synchronized (lock) {
             long now = SystemClock.uptimeMillis();
             boolean wasUp = up(now);
-            if (isReady && stats != null) stats.home(android.os.SystemClock.elapsedRealtime());
+            if (isReady && stats != null) {
+                long elapsed = SystemClock.elapsedRealtime();
+                if (phone16) stats.signal16(elapsed, markerStamp, DisplayLink.frames(), linkFrames - linkBaseline);
+                else stats.home(elapsed);
+            }
             if (isReady && !ready) {
                 readyAt = now;
                 framesAtReady = framesSeen = DisplayLink.frames() + linkFrames;

@@ -1548,6 +1548,109 @@ void ool_reply(ReplySpec& out, const std::vector<uint8_t>& bytes) {
   out.ool_len = static_cast<uint32_t>(g_ool.size());
 }
 
+// iPhone14,7 / 20G81 IOMobileFramebuffer. GetVSyncRunLoopSource registers
+// notification port 5. Enable/DisableVSyncNotifications use scalar method
+// 0x48 with [completion, context, type, 0]. The completion is opaque guest
+// data. Only the guest's IODispatchCalloutFromCFMessage interprets it.
+bool display_clock16() {
+  return !strcmp(identity::get().os_build, "20G81") && !strcmp(g_exe_path, "/usr/libexec/backboardd");
+}
+
+// OSNotificationHeader64 + IOAsyncCompletionContent64 (IOKit/OSMessageNotification.h).
+// 20G81's VSync callback takes three 64-bit quantities, each sent as two
+// pointer-sized arguments containing the low and high 32-bit words.
+struct __attribute__((packed)) VSyncMessage {
+  uint32_t size = 4 + 6 * 8, type = 150;
+  uint64_t refs[8] = {};
+  uint32_t result = 0;
+  uint64_t args[6] = {};
+};
+static_assert(sizeof(VSyncMessage) == 124);
+
+struct VSyncClient {
+  uint64_t key = 0, completion = 0, context = 0;
+  bool active() const { return key && completion; }
+};
+
+struct DisplayClock {
+  using Clock = std::chrono::steady_clock;
+  std::mutex lock;
+  std::condition_variable changed;
+  std::map<uint64_t, VSyncClient> clients;  // by IOConnect, confined to the compositor
+  bool started = false, reported = false;
+
+  bool running() const {
+    if (!g_panel_on->load(std::memory_order_acquire)) return false;
+    for (const auto& [id, c] : clients)
+      if (c.active()) return true;
+    return false;
+  }
+
+  static void* run(void* context) {
+    auto& timer = *static_cast<DisplayClock*>(context);
+    const int hz = std::clamp(hostlink::g_refresh_hz, 10, 240);
+    const auto period = std::chrono::nanoseconds(1000000000 / hz);
+    uint64_t sequence = 0;
+    std::unique_lock<std::mutex> hold(timer.lock);
+    for (;;) {
+      timer.changed.wait(hold, [&] { return timer.running(); });
+      auto next = Clock::now() + period;
+      while (!timer.changed.wait_until(hold, next, [&] { return !timer.running(); })) {
+        const uint64_t now = commpage::absolute_time();
+        const uint64_t interval = commpage::kFrequency / hz;
+        ++sequence;
+        for (auto& [id, c] : timer.clients) {
+          if (!c.active()) continue;
+          VSyncMessage message;
+          message.refs[1] = c.completion;
+          message.refs[2] = c.context;
+          message.args[0] = static_cast<uint32_t>(sequence);
+          message.args[1] = sequence >> 32;
+          message.args[2] = static_cast<uint32_t>(now);
+          message.args[3] = now >> 32;
+          message.args[4] = interval;
+          if (!ipc::io_vsync_notify(c.key, &message, sizeof message)) {
+            c = {};
+          } else if (!timer.reported) {
+            logf("20G81 display: IOMFB vsync active hz=%d", hz);
+            timer.reported = true;
+          }
+        }
+        next += period;
+        // A suspended process must not dump missed ticks into the run loop.
+        if (next <= Clock::now()) next = Clock::now() + period;
+      }
+    }
+  }
+
+  int32_t update(uint64_t conn, uint64_t key, const std::vector<uint64_t>* args) {
+    std::lock_guard<std::mutex> hold(lock);
+    if (!args && !key) {
+      clients.erase(conn);
+    } else {
+      auto& c = clients[conn];
+      if (args) {
+        c.completion = (*args)[0];
+        c.context = (*args)[1];
+      } else {
+        c.key = key;
+      }
+      if (!started && c.active()) {
+        pthread_t thread;
+        if (create_host_thread(&thread, nullptr, run, this)) {
+          clients.erase(conn);
+          return kIOReturnNoResources;
+        }
+        pthread_detach(thread);
+        started = true;
+      }
+    }
+    changed.notify_one();
+    return 0;
+  }
+};
+DisplayClock g_display_clock;
+
 // The display. A swap makes a surface the front buffer: the framebuffer holds it (it
 // stays mapped) until another takes its place, and the panel link reads it when it has
 // something to send, as a panel scans out the buffer it is given: not once per swap
@@ -2145,6 +2248,7 @@ void reset_after_fork() {
     g_dt_root = g_battery = -1;
   }
   // Held, perhaps, by a thread that is not here; the swaps in it are the parent's to show.
+  new (&g_display_clock) DisplayClock();
   new (&g_swaps_lock) std::mutex();
   new (&g_swaps_changed) std::condition_variable();
   // (Left, not cleared: the references their layers hold are the parent's to give back.)
@@ -2939,6 +3043,12 @@ void input_from_host(const hostlink::Input& in) {
   if (in.kind == hostlink::Input::kTouch || in.kind == hostlink::Input::kTrackpad) {
     HidService* d = in.kind == hostlink::Input::kTouch
                         ? hid_service_for(kUsagePageDigitizer, kUsageTouchScreen) : nullptr;
+    if (in.kind == hostlink::Input::kTouch && in.b == 0 && display_clock16()) {
+      // One hardware milestone only. Never log positions or raw touch events.
+      const bool ready = d && d->queue && d->notify_port;
+      if (!said_before(ready ? 0x20fb0081 : 0x20fb0082))
+        logf("20G81 display: touch received hid_ready=%d", ready);
+    }
     if (d) {
       if (!d->queue || !d->notify_port || in.a >= 5) return;
       auto& f = g_fingers[in.a];
@@ -3658,6 +3768,13 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
       if (conn) release_fast_path(*conn);
       return true;
     case 2818: case 2867:  // io_connect_set_notification_port(_64)(type, port, reference)
+      if (conn && g_nodes[conn->node].cls == "IOMobileFramebufferShim" && display_clock16() &&
+          rq.data_size >= 4 && rd.u32() == 5) {
+        const uint32_t name = rq.nports ? rq.ports[0] : 0;
+        const uint64_t key = name ? ipc::io_vsync_key(name) : 0;
+        out.ret = name && !key ? kIOReturnBadArgument : g_display_clock.update(rq.kobj_data, key, nullptr);
+        return true;
+      }
       if (conn && conforms(g_nodes[conn->node], "IOHIDEventService")) {
         std::lock_guard<std::mutex> hold(g_hid_lock);
         hid_service(conn->node)->notify_port = rq.nports ? rq.ports[0] : 0;
@@ -3672,6 +3789,8 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
         conn->home_button = false;
       }
       if (rq.id == 2816 && conn) {
+        if (g_nodes[conn->node].cls == "IOMobileFramebufferShim" && display_clock16())
+          g_display_clock.update(rq.kobj_data, 0, nullptr);
         if (conforms(g_nodes[conn->node], gpu::kServiceClass)) gpu::close(conn->type);
         release_fast_path(*conn);
         if (!g_nodes[conn->node].socket.empty()) {
@@ -4022,7 +4141,10 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
       } else if (cls == "IOMobileFramebufferShim") {
         // The panel geometry (CLI --panel override or identity::get()). Everything else answers
         // success with zeros.
-        if (selector == 8 && scalar_out >= 2) {  // GetDisplaySize
+        if (selector == 0x48 && display_clock16() && scalars.size() == 4 && scalars[2] == 5) {
+          out.ret = g_display_clock.update(rq.kobj_data, 0, &scalars);
+          if (out.ret) return true;
+        } else if (selector == 8 && scalar_out >= 2) {  // GetDisplaySize
           oscal[0] = kPanelWidth;
           oscal[1] = kPanelHeight;
         } else if (selector == 28 && scalar_out >= 1) {  // GetDotPitch
@@ -4035,6 +4157,10 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
         } else if (selector == 12 && !scalars.empty()) {  // RequestPowerChange(on)
           const bool on = scalars[0] != 0;
           g_panel_on->store(on, std::memory_order_release);
+          if (display_clock16()) {
+            std::lock_guard<std::mutex> hold(g_display_clock.lock);
+            g_display_clock.changed.notify_one();
+          }
           hostlink::power(on);
           if (!on) {
             swaps_blank();

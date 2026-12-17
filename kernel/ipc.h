@@ -217,6 +217,11 @@ uint64_t io_interest_create(uint32_t wake_port, uint64_t service_node);
 void io_interest_cancel(uint64_t key);
 bool io_interest_notify(uint64_t key, uint32_t msg_id, const void* body, uint32_t size);
 
+// Weak key for an IOMobileFramebuffer notification port in this task.
+// A destroyed, recycled or transferred receive right ends delivery.
+uint64_t io_vsync_key(uint32_t name);
+bool io_vsync_notify(uint64_t key, const void* body, uint32_t size);
+
 // Receive readiness for kevent: does the port or port set have a message, and its size.
 bool peek(uint32_t name, uint32_t* size, uint32_t* member_name = nullptr);
 // Receives into buf (kevent's MACH_RCV_MSG); returns a mach_msg return code.

@@ -39,9 +39,13 @@ final class HomeReady {
         new File(dir(c), REBOOT_REQUEST).delete();
     }
 
+    static long stamp(Context c) {
+        return new File(dir(c), Device.current(c) == Device.PHONE16 ? NAME16 : NAME).lastModified();
+    }
+
     /** Has the Home Screen of the system that runs been up for `ms`? */
     static boolean isSince(Context c, long ms) {
-        long at = new File(dir(c), Device.current(c) == Device.PHONE16 ? NAME16 : NAME).lastModified();  // 0: there is none
+        long at = stamp(c);
         long age = System.currentTimeMillis() - at;
         return at != 0 && (age >= ms || age < 0);  // (negative: the clock was set back)
     }

@@ -139,6 +139,7 @@ public class GpuDriverTest {
             b.avoidInPlace = true;
             b.picture(1750);
             b.sample(1800, 3, 120);
+            b.signal16(1900, 1, 3, 0);
             b.resume(2200, 25);
             b.sample(2300, 26, 120);
             b.sample(2400, 26, 120);
@@ -146,6 +147,7 @@ public class GpuDriverTest {
             LogShare.appendPhone16(gpu, home, b);
             if (gpu.indexOf("first_frame=750ms") < 0 || gpu.indexOf("CA_DISABLE_INPLACE_SHADERS=1") < 0
                     || gpu.indexOf("observed_frames=4 last_frame=1300ms") < 0
+                    || gpu.indexOf("frames_after_home=1") < 0
                     || gpu.indexOf("pipeline refused") < 0 || gpu.indexOf("old probe") >= 0)
                 throw new AssertionError("incorrect GPU boot excerpt " + gpu);
             StringBuilder saved = new StringBuilder();
