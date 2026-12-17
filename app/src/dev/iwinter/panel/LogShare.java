@@ -89,6 +89,7 @@ final class LogShare {
         }
         if (!launched) text.append("20G81 boot request: unknown (saved logs below)\n");
         appendExcerpt(text, new File(home, "fwprep-job.log"), 1024);
+        appendExcerpt(text, new File(home, "fwprep-registry.log"), 1024);
         appendExcerpt(text, new File(home, "ikernel.log"), 24576, true);
         if (gpu || !launched) appendExcerpt(text, new File(home, "gpu-host.log"), 8192);
         if (!launched) appendExcerpt(text, new File(home, "gpu-probe.log"), 4096);

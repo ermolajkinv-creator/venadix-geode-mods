@@ -625,6 +625,92 @@ func readRegistryBytes(b []byte) (value, error) {
 	return r.value(0)
 }
 
+// Model a 0.10.10 installation with only the saved virtual display.
+// Any firmware download and even the retained device tree are absent.
+func TestPhone16BacklightUpgrade(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, registryDir)
+	version := filepath.Join(root, "System/Library/CoreServices/SystemVersion.plist")
+	for _, d := range []string{dir, filepath.Dir(version)} {
+		if err := os.MkdirAll(d, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	panel := &regNode{name: "backlight", props: vDict{
+		{"LmaxProduct", vData(u32(700 << 16))}, {"LmidProduct", vData(u32(125 << 16))},
+		{"LminProduct", vData(u32(1 << 16))}}}
+	panel.children = []*regNode{backlightService(panel, &ids{42})}
+	legacy := nodeValue(panel)
+	if err := writeRegistryAndStamp(dir, legacy, registryVersion); err != nil {
+		t.Fatal(err)
+	}
+	if made, err := refreshRegistry(root, ""); err != nil || made {
+		t.Fatalf("changed non-20G81 guest: %v, %v", made, err)
+	}
+	if err := writePlist(version, map[string]any{"ProductVersion": "16.6.1", "ProductBuildVersion": "20G81"}); err != nil {
+		t.Fatal(err)
+	}
+	if made, err := refreshRegistry(root, ""); err != nil || !made {
+		t.Fatalf("upgrade: %v, %v", made, err)
+	}
+	path := filepath.Join(dir, registryFile)
+	got, err := readRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, children, _ := registryNodes(got)
+	if len(children) != 1 {
+		t.Fatalf("unexpected display count %d", len(children))
+	}
+	driver, _, _ := registryNodes(children[0])
+	if id, _ := driver.get("id"); id != vNum(42) {
+		t.Fatalf("changed driver ID %v", id)
+	}
+	field := func(d vDict, key string) vDict {
+		v, _ := d.get(key)
+		return v.(vDict)
+	}
+	props := field(driver, "props")
+	cal := field(props, "backlight-calibration-parameters")
+	for name, want := range map[string]vNum{
+		"current-for-max-backlight": 700 << 16, "current-for-mid-backlight": 125 << 16,
+		"hardware-max-current-limit": 700 << 16, "lMaxPanel": 700 << 16, "lMinProduct": 1 << 16,
+	} {
+		if value, _ := cal.get(name); value != want {
+			t.Errorf("%s = %v, want %d", name, value, want)
+		}
+	}
+	params := field(props, "IODisplayParameters")
+	amps := field(params, "BrightnessMicroAmps")
+	for name, want := range map[string]vNum{"max": 700000, "value": 125000, "min": 0} {
+		if value, _ := amps.get(name); value != want {
+			t.Errorf("microamps %s = %v, want %d", name, value, want)
+		}
+	}
+	if made, err := refreshRegistry(root, ""); err != nil || made {
+		t.Fatalf("repeated refresh: %v, %v", made, err)
+	}
+	// A fresh installation must agree with the upgraded one.
+	if err := writeRegistryAndStamp(dir, legacy, registryVersion); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(path); err != nil || !bytes.Equal(b, serializeRegistry(got)) {
+		t.Fatalf("fresh and upgraded registries differ: %v", err)
+	}
+	// A damaged mid point with no recovery tree must not replace the saved file.
+	cal.set("lMidPanel", vNum(0))
+	bad := serializeRegistry(got)
+	if err := os.WriteFile(path, bad, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := refreshRegistry(root, ""); err == nil {
+		t.Fatal("accepted invalid calibration")
+	}
+	if b, err := os.ReadFile(path); err != nil || !bytes.Equal(b, bad) {
+		t.Fatal("failed upgrade changed the registry")
+	}
+}
+
 func TestMigrateBacklightControl(t *testing.T) {
 	node := nodeValue(&regNode{name: "backlight", props: vDict{{"LmaxProduct", vData(u32(500 << 16))}}})
 	next := &ids{42}

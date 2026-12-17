@@ -41,6 +41,65 @@ func validatePhone16(root, cacheDir string) error {
 	return nil
 }
 
+// Only 20G81 needs this schema. Keep the phone's normal revision in the
+// stamp so a later general registry change also refreshes this guest.
+const phone16RegistryVersion = "20G81-" + registryVersion
+
+// CoreBrightness in 20G81 reads three current values as CFNumbers before
+// reading the luminance limits. A missing current-for-max-backlight led to
+// CFNumberGetValue(NULL, ...) in backboardd (return PC 0x1b2075f60).
+// D27 has a virtual OLED slider without LCD current tables. Use the same
+// 16.16 unit scale as backlightService, so one virtual mA equals one nit.
+// Only the slider position reaches Android. No physical current is set.
+func calibratePhone16Backlight(v value) (bool, error) {
+	var find func(value) vDict
+	find = func(v value) vDict {
+		node, children, _ := registryNodes(v)
+		if class, _ := node.get("class"); class == vStr("AppleARMBacklight") {
+			return node
+		}
+		for _, child := range children {
+			if found := find(child); found != nil {
+				return found
+			}
+		}
+		return nil
+	}
+	dict := func(d vDict, key string) vDict {
+		entry, _ := d.get(key)
+		out, _ := entry.(vDict)
+		return out
+	}
+	props := dict(find(v), "props")
+	const key = "backlight-calibration-parameters"
+	cal := dict(props, key)
+	params := dict(props, "IODisplayParameters")
+	amps := dict(params, "BrightnessMicroAmps")
+	maxValue, _ := cal.get("lMaxPanel")
+	midValue, _ := cal.get("lMidPanel")
+	high, _ := maxValue.(vNum)
+	mid, _ := midValue.(vNum)
+	scale, _ := cal.get("milliAmps2NitsScaleFactor")
+	if mid == 0 || mid >= high || high > 0xffffffff || scale != vNum(1<<16) || amps == nil {
+		return false, fmt.Errorf("20G81: missing or invalid virtual backlight calibration")
+	}
+	changed := false
+	set := func(d *vDict, name string, n vNum) {
+		if old, _ := d.get(name); old != n {
+			d.set(name, n)
+			changed = true
+		}
+	}
+	set(&cal, "current-for-max-backlight", high)
+	set(&cal, "current-for-mid-backlight", mid)
+	set(&cal, "hardware-max-current-limit", high)
+	props.set(key, cal)
+	set(&amps, "max", high*1000>>16)
+	set(&amps, "value", mid*1000>>16)
+	params.set("BrightnessMicroAmps", amps)
+	return changed, nil
+}
+
 // dyld_cache_slide_info3 uses byte offsets for the page starts, and 8-byte
 // units for the 11-bit distance between consecutive pointers. The cache is
 // mapped at its preferred address. Like v5, no per-process slide is needed.

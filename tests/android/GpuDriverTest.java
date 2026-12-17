@@ -87,10 +87,12 @@ public class GpuDriverTest {
     private static void checkBootExcerpt(File home) throws Exception {
         File host = new File(home, "gpu-host.log"), probe = new File(home, "gpu-probe.log");
         File job = new File(home, "fwprep-job.log"), kernel = new File(home, "ikernel.log");
+        File registry = new File(home, "fwprep-registry.log");
         try {
             Files.writeString(host.toPath(), "pipeline refused\n");
             Files.writeString(probe.toPath(), "old probe\n");
             Files.writeString(job.toPath(), "20G81 Portrait prewarm overlay verified\n");
+            Files.writeString(registry.toPath(), "20G81 virtual backlight calibration verified\n");
             Files.writeString(kernel.toPath(), "ikernel: panel link on /test\n" + "  kev B kq 168\n".repeat(160)
                     + "ikernel: guest breakpoint (brk) (/usr/sbin/mediaserverd pid 150)\n"
                     + "  libsystem_c.dylib's message: computeFunction must not be nil.");
@@ -104,7 +106,8 @@ public class GpuDriverTest {
             if (text.contains("pipeline refused") || text.contains("old probe") || text.contains("kev B")
                     || !text.contains("panel=300ms first_frame=none") || !text.contains("ikernel: panel link")
                     || !text.contains("mediaserverd") || !text.contains("computeFunction must not be nil.")
-                    || !text.contains("Portrait prewarm overlay verified"))
+                    || !text.contains("Portrait prewarm overlay verified")
+                    || !text.contains("virtual backlight calibration verified"))
                 throw new AssertionError("incorrect CPU boot excerpt " + text);
             b.gpu = b.appsGpu = true;
             StringBuilder apps = new StringBuilder();
@@ -137,7 +140,7 @@ public class GpuDriverTest {
                     throw new AssertionError("100 line limit");
             }
         } finally {
-            for (File f : new File[]{host, probe, job, kernel}) Files.deleteIfExists(f.toPath());
+            for (File f : new File[]{host, probe, job, registry, kernel}) Files.deleteIfExists(f.toPath());
         }
     }
 

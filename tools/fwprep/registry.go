@@ -827,7 +827,19 @@ func refreshRegistry(root, tree string) (bool, error) {
 	if err != nil && !os.IsNotExist(err) {
 		return false, err
 	}
-	_, regErr := readRegistry(filepath.Join(dir, registryFile))
+	reg, regErr := readRegistry(filepath.Join(dir, registryFile))
+	// Existing 20G81 installations already have the panel range. Upgrade only
+	// the virtual control, even without the download or a retained DeviceTree.
+	if regErr == nil && (string(stamp) == registryVersion || string(stamp) == phone16RegistryVersion) && phone16Version(root) {
+		changed, err := calibratePhone16Backlight(reg)
+		if err == nil {
+			if !changed && string(stamp) == phone16RegistryVersion {
+				return false, nil
+			}
+			return true, writeRegistryAndStamp(dir, reg, phone16RegistryVersion)
+		}
+		regErr = err // Rebuild an incomplete registry from the tree if available.
+	}
 	regOK := regErr == nil
 	dt, _, keptErr := readDeviceTree(filepath.Join(dir, registryTree))
 	if keptErr == nil {
@@ -892,6 +904,12 @@ func writeRegistry(dir string, dt *dtNode, keepTree []byte) error {
 }
 
 func writeRegistryAndStamp(dir string, v value, stamp string) error {
+	if stamp == registryVersion && phone16Version(filepath.Join(dir, "../../../..")) {
+		if _, err := calibratePhone16Backlight(v); err != nil {
+			return err
+		}
+		stamp = phone16RegistryVersion
+	}
 	if err := writeFileAtomic(filepath.Join(dir, registryFile), serializeRegistry(v)); err != nil {
 		return err
 	}
@@ -943,10 +961,16 @@ func registryCmd(args []string) error {
 			usage()
 		}
 		made, err := refreshRegistry(*root, fl.Arg(0))
+		if err != nil {
+			return err
+		}
 		if made {
 			fmt.Println("registry: made again")
 		}
-		return err
+		if phone16Version(*root) {
+			fmt.Println("20G81 virtual backlight calibration verified")
+		}
+		return nil
 	}
 	if fl.NArg() != 2 {
 		usage()
