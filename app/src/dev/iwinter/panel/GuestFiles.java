@@ -31,6 +31,12 @@ final class GuestFiles {
 
     static void install(Context c, File root, boolean enableCamera, boolean enableSileo) {
         Device device = Device.current(c);
+        if (device == Device.PHONE16) {
+            // The upstream audio driver and app helpers require iOS 27.
+            timeZone(root, device);
+            registry(c, root);
+            return;
+        }
         if (device == Device.MAC) {
             copyCached(c, "assets/audio-mac/iDroidAudio.driver/", new File(root, "Library/Audio/Plug-Ins/HAL/iDroidAudio.driver"));
             copyCached(c, "assets/daemons-mac/", new File(root, "usr/libexec"));

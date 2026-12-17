@@ -45,12 +45,16 @@ type firmwareSet struct {
 }
 
 const (
-	phoneDevice = "iPhone14,7"
-	macDevice   = "MacBookAir10,1"
+	phoneDevice   = "iPhone14,7"
+	phone16Device = "iPhone14,7-20G81"
+	macDevice     = "MacBookAir10,1"
 )
 
 // The firmwares install knows, by device. Device.java lists the same IPSW members.
 var firmwares = map[string]firmwareSet{
+	// Separate restore profile. 20G81 ships plain DMGs and both Cryptex1 images are deflated.
+	phone16Device: {6767482449, "096-57494-082.dmg", 5228526978, "096-57564-083.dmg", 2902458368,
+		"096-57613-084.dmg", 10485760, deviceTree, 49769},
 	phoneDevice: {ipswSize, systemImage, systemSize, cryptexImage, cryptexSize, "", 0, deviceTree, deviceTreeSize},
 	"Watch7,1":  {5578255034, "141-08453-168.dmg.aea", 5033164800, "", 0, "", 0, "DeviceTree.n207sap.im4p", 39613},
 	// MacBook Air (M1): macOS 27.2.1 (26B131).
@@ -67,7 +71,7 @@ func (f firmwareSet) members() []ipswMember {
 		m = append(m, ipswMember{f.appCryptexImage, f.appCryptexSize, false})
 	}
 	if f.cryptexImage != "" {
-		m = append(m, ipswMember{f.cryptexImage, f.cryptexSize, true})
+		m = append(m, ipswMember{f.cryptexImage, f.cryptexSize, strings.HasSuffix(f.cryptexImage, ".aea")})
 	}
 	return append(m, ipswMember{f.systemImage, f.systemSize, true})
 }
@@ -253,7 +257,10 @@ func install(args []string) error {
 			if err != nil {
 				return err
 			}
-			appCryptexRoot := filepath.Join(*root, "System/Volumes/Preboot/Cryptexes/App")
+			appCryptexRoot := filepath.Join(*root, "private/preboot/Cryptexes/App")
+			if *device == macDevice {
+				appCryptexRoot = filepath.Join(*root, "System/Volumes/Preboot/Cryptexes/App")
+			}
 			err = extract(im, "", appCryptexRoot, extractOptions{}, progressBytes)
 			im.Close()
 			if err != nil {
@@ -274,6 +281,11 @@ func install(args []string) error {
 		}
 	}
 
+	if *device == phone16Device {
+		if err := validatePhone16(*root, cacheDir); err != nil {
+			return err
+		}
+	}
 	step("cache")
 	if err := patchCache(cacheDir); err != nil {
 		return fmt.Errorf("shared cache: %w", err)

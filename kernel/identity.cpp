@@ -27,6 +27,7 @@ void apply(const char* k, const char* v) {
   else if (!strcmp(k, "board")) set(g_id.board, sizeof g_id.board, v);
   else if (!strcmp(k, "target_type")) set(g_id.target_type, sizeof g_id.target_type, v);
   else if (!strcmp(k, "hostname")) set(g_id.hostname, sizeof g_id.hostname, v);
+  else if (!strcmp(k, "os_release")) set(g_id.os_release, sizeof g_id.os_release, v);
   else if (!strcmp(k, "os_build")) set(g_id.os_build, sizeof g_id.os_build, v);
   else if (!strcmp(k, "os_version")) set(g_id.os_version, sizeof g_id.os_version, v);
   else if (!strcmp(k, "kern_version")) set(g_id.kern_version, sizeof g_id.kern_version, v);

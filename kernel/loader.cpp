@@ -190,8 +190,11 @@ void map_cache_file(const char* host_path, bool first) {
     g_cache.dyld_mh = rd<uint64_t>(hdr + 0x78);
     g_cache.dyld_entry = rd<uint64_t>(hdr + 0x80);
     g_cache.size = rd<uint64_t>(hdr + 0xE8);  // sharedRegionSize
-    g_cache.dynamic_offset = rd<uint64_t>(hdr + 0x1F0);
-    g_cache.dynamic_size = rd<uint64_t>(hdr + 0x1F8);
+    // Older dyld headers may end before the dynamic-data fields.
+    if (moff >= 0x200) {
+      g_cache.dynamic_offset = rd<uint64_t>(hdr + 0x1F0);
+      g_cache.dynamic_size = rd<uint64_t>(hdr + 0x1F8);
+    }
     struct stat st;
     fstat(fd, &st);
     // As the guest's stat reports it: dyld compares the two.
@@ -736,12 +739,15 @@ void map_shared_cache(const char* guest_dir) {
     map_cache_file(p, false);
   }
   closedir(d);
+  // These absolute QuartzCore/audio addresses belong only to the 24B156
+  // iPhone and iPad caches. The same phone hardware also runs 20G81.
+  const bool modern_ios = identity::ios() && strcmp(identity::get().os_build, "24B156") == 0;
   g_cache_metal = needs_metal();
   if (g_cache_metal) {
     // An iPad's QuartzCore is the phone's, at the phone's addresses (restore_metal_compositor
     // looks before it writes). macOS has no CPU-only QuartzCore patches to undo.
-    if (identity::ios()) restore_metal_compositor();
-    else if (!identity::mac())
+    if (modern_ios) restore_metal_compositor();
+    else if (!identity::ios() && !identity::mac())
       apply_cache_words(host, gpu::kept_from("backboardd") ? "idroid-restore-apps" : "idroid-restore");
   }
   // Even GPU-backed extensions send their snapshots to the CPU window server.
@@ -751,7 +757,7 @@ void map_shared_cache(const char* guest_dir) {
   if (identity::ios()) apply_cache_words(host, "idroid-always");
   g_cache_cpu_apps = needs_cpu_apps();
   if (g_cache_cpu_apps) apply_cache_words(host, "idroid-cpu-apps");
-  if (identity::phone()) set_counter_rate();
+  if (modern_ios && identity::phone()) set_counter_rate();
   patch_shared_cache_fast_svc();
   make_dynamic_region(guest_dir);
   reserve_pacga_regions();

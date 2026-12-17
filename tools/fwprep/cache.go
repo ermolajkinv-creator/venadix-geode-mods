@@ -28,7 +28,7 @@ import (
 // signed pointer is the plain pointer. This does once, in place, what the kernel and dyld
 // would do at every boot:
 //
-//   - applies slide info v5 with slide 0: every chained rebase becomes the raw pointer
+//   - applies slide info v3 or v5 with slide 0: every chained rebase becomes the raw pointer
 //     (regular: value_add + offset | high8 << 56; auth: value_add + offset, no signature);
 //   - rewrites `mrs xN, tpidrro_el0` to `mov xN, x18` in executable mappings (Linux keeps
 //     TPIDRRO_EL0 at zero; ikernel keeps the guest's thread pointer in x18, which Apple's
@@ -383,7 +383,7 @@ func plainMappings(b []byte) ([]mapping, error) {
 	return out, nil
 }
 
-func applySlideV5(b []byte, m mapping) (int, error) {
+func applySlide(b []byte, m mapping) (int, error) {
 	if m.sfoff > uint64(len(b)) {
 		return 0, fmt.Errorf("slide info out of range (mapping at %#x)", m.addr)
 	}
@@ -392,6 +392,9 @@ func applySlideV5(b []byte, m mapping) (int, error) {
 		return 0, fmt.Errorf("short slide info (mapping at %#x)", m.addr)
 	}
 	version, pageSize, count := le.Uint32(s), le.Uint32(s[4:]), le.Uint32(s[8:])
+	if version == 3 {
+		return applySlideV3(b, m)
+	}
 	if version != 5 {
 		return 0, fmt.Errorf("slide info v%d not handled (mapping at %#x)", version, m.addr)
 	}
@@ -741,6 +744,7 @@ var macCodePatches = []codePatch{
 // The patches of the caches that have their own, by the UUID in the main file's header;
 // every other cache gets codePatches, which fail on a cache they were not made for.
 var patchesByCache = map[string][]codePatch{
+	phone16CacheUUID:                   nil, // Never apply addresses from 24B156 to 20G81.
 	"5d2c3c24243038ad87c8de1e45cab89c": watchCodePatches,
 	"c208f2eb29b03d9eba5645fd90e37b16": macCodePatches,
 }
@@ -1207,7 +1211,7 @@ func prepareCacheFile(path string, o Options, patch bool) error {
 			if m.sfsize == 0 {
 				continue
 			}
-			if _, err := applySlideV5(b, m); err != nil {
+			if _, err := applySlide(b, m); err != nil {
 				return err
 			}
 		}

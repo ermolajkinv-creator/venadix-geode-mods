@@ -799,7 +799,7 @@ public final class SettingsActivity extends Activity {
                 R.drawable.ic_ui_home_device, grey);
         for (Device d : Device.listed()) {
             searchIndex.add(new SearchEntry(d.name, pageCategory(Page.DEVICE),
-                    d.system + " " + d.version, "device system 系统 设备 切换 " + d.name + " " + d.system,
+                    d.label(this), "device system 系统 设备 切换 " + d.name + " " + d.system,
                     Page.DEVICE, R.drawable.ic_ui_home_device, grey));
         }
         if (phone && current.installed(this)) {
@@ -1234,7 +1234,7 @@ public final class SettingsActivity extends Activity {
         LinearLayout g = group(null);
         for (Device d : Device.listed()) {
             boolean now = d == current;
-            String detail = d.system + " " + d.version + (now ? " · " + getString(R.string.settings_device_current) : "");
+            String detail = d.label(this) + (now ? " · " + getString(R.string.settings_device_current) : "");
             row(g, d.name, detail, v -> { if (!now) SystemSwitch.confirm(this, d); });
         }
         android.content.SharedPreferences menu = getSharedPreferences("panel", MODE_PRIVATE);
@@ -1377,7 +1377,7 @@ public final class SettingsActivity extends Activity {
         themePicker(appearance);
         Device current = Device.current(this);
         LinearLayout g;
-        if (Device.current(this) == Device.PHONE) {
+        if (current.phone()) {
             android.content.SharedPreferences prefs = getSharedPreferences(PhoneDisplay.PREFS, MODE_PRIVATE);
             PhoneDisplay display = Device.phoneDisplay(this, prefs.getInt(PhoneDisplay.WIDTH, 390),
                     prefs.getInt(PhoneDisplay.SCALE, 3));
@@ -2051,7 +2051,7 @@ public final class SettingsActivity extends Activity {
         String[] names = new String[installed.size()];
         for (int i = 0; i < names.length; i++) {
             Device d = installed.get(i);
-            names[i] = d.name + " · " + d.system + " " + d.version;
+            names[i] = d.name + " · " + d.label(this);
         }
         Dialogs.builder(this)
                 .setTitle(R.string.settings_delete_system_choose)
@@ -2063,7 +2063,7 @@ public final class SettingsActivity extends Activity {
     private void confirmDelete(Device d) {
         boolean now = d == Device.current(this);
         Dialogs.danger(Dialogs.builder(this)
-                .setTitle(getString(R.string.settings_delete_system_confirm, d.system, d.name))
+                .setTitle(getString(R.string.settings_delete_system_confirm, d.title(), d.name))
                 .setMessage(getString(R.string.settings_delete_system_confirm_detail, d.name)
                         + (now ? "\n\n" + getString(R.string.settings_delete_system_running, d.name) : ""))
                 .setNegativeButton(android.R.string.cancel, null)

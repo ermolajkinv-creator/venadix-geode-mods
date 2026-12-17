@@ -159,12 +159,12 @@ final class Kernel {
         // Read once so a change during startup takes effect on the next boot.
         File root = new File(home, "root");
         android.content.SharedPreferences panelPrefs = c.getSharedPreferences("panel", Context.MODE_PRIVATE);
-        boolean camera = device != Device.PHONE || !safe && panelPrefs.getBoolean(CameraLink.ENABLED, true);
+        boolean camera = device != Device.PHONE16 && (device != Device.PHONE || !safe && panelPrefs.getBoolean(CameraLink.ENABLED, true));
         boolean sileoSetting = !safe && device == Device.PHONE
                 && panelPrefs.getBoolean(SileoBootstrap.ENABLED + device.model, false);
         PhoneDisplay display = null, lighter = null;
         String macPanelSpec = null;
-        if (device == Device.PHONE) {
+        if (device.phone()) {
             android.content.SharedPreferences prefs = c.getSharedPreferences(PhoneDisplay.PREFS, Context.MODE_PRIVATE);
             int quality = prefs.getInt(PhoneDisplay.SCALE, 3);
             int points = prefs.getInt(PhoneDisplay.WIDTH, 390);
@@ -190,7 +190,7 @@ final class Kernel {
             if (device.ios()) Locales.apply(c, root);  // Android's languages, region, clock format
         };
         java.util.List<String> gpu;
-        if (safe) {
+        if (safe || device == Device.PHONE16) {
             guestPrep.run();
             gpu = java.util.Collections.emptyList();
         } else {
@@ -225,7 +225,7 @@ final class Kernel {
             return State.FAILED;
         }
         cmd.addAll(gpu);
-        if (device == Device.PHONE) {
+        if (device.phone()) {
             // The picture drawn on the CPU is the lighter one (Gpu.start gave a host for the
             // wallpapers the same). Use the resolved scale, including Battery Saver and
             // command-line overrides. A pre-upgrade installation may have an untracked cache
@@ -235,11 +235,12 @@ final class Kernel {
             int scale = display == null ? 3 : display.scale;
             runningWide = display != null && display.wide;
             String geometry = display == null ? "1170x2532" : display.mode();
-            int previous = geometry.equals(prefs.getString("boot-geometry", ""))
-                    ? prefs.getInt("boot-scale", 0) : 0;
+            String suffix = device == Device.PHONE16 ? "-20G81" : "";
+            int previous = geometry.equals(prefs.getString("boot-geometry" + suffix, ""))
+                    ? prefs.getInt("boot-scale" + suffix, 0) : 0;
             if (previous != scale) {
                 if (PhoneDisplay.refreshScale(root, previous, scale))
-                    prefs.edit().putInt("boot-scale", scale).putString("boot-geometry", geometry).commit();
+                    prefs.edit().putInt("boot-scale" + suffix, scale).putString("boot-geometry" + suffix, geometry).commit();
                 else Log.w(TAG, "could not refresh MobileGestalt scale");
             }
             if (display != null && !extra.contains("--phone-display")) {
@@ -256,7 +257,7 @@ final class Kernel {
                 cmd.add(String.valueOf(limited));
             }
         }
-        if (device.ios() && (cpuDisplay || gpu.contains("backboardd"))) {
+        if ((device.ios() || device == Device.PHONE16) && (cpuDisplay || gpu.contains("backboardd"))) {
             // Drawn on the CPU, going Home from an app can abort backboardd ("found !=
             // slist->end ()", push_surface, ogl-context.cpp, under
             // CA::OGL::AsynchronousNode::retain_surface), and SpringBoard starts again. It
@@ -539,8 +540,9 @@ final class Kernel {
 
     /** Finish a requested restart even if its activity goes away while the guest stops. */
     static synchronized void restartPhone(Context c) {
-        if (Device.current(c) != Device.PHONE || !hasFirmware(c)) return;
-        switchTo(c, Device.PHONE);
+        Device phone = Device.current(c);
+        if (!phone.phone() || !hasFirmware(c)) return;
+        switchTo(c, phone);
         boot(c);
     }
 

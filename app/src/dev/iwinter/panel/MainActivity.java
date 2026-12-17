@@ -825,7 +825,7 @@ public final class MainActivity extends Activity {
     private android.app.Dialog foldQuestion;
     private final Runnable offerFold = () -> {
         if (!resumed || isFinishing() || isDestroyed() || isInPictureInPictureMode()
-                || Device.current(this) != Device.PHONE || !Kernel.started()
+                || !Device.current(this).phone() || !Kernel.started()
                 || Kernel.runningWide == null) return;
         PhoneDisplay now = Device.phoneDisplay(this, 390, 3);
         if (!now.adapt || now.wide == Kernel.runningWide) {

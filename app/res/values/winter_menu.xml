@@ -1,5 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
+    <string name="winter_experimental">Experimental</string>
+    <string name="winter_ios16_exp">iOS 16.6.1 uses separate storage. The Home Screen may fail to start. Only slow CPU rendering is available. Sileo, IPA installation and the iOS 27 import are unavailable here.</string>
+    <string name="winter_cpu16">CPU rendering enabled for iOS 16</string>
     <string name="winter_system_menu">iWinter systems</string>
     <string name="winter_menu_toggle">Floating menu button</string>
     <string name="winter_menu_help">Tap ••• to choose a system. Drag the button to either edge. On iOS, hold it to go Home.</string>

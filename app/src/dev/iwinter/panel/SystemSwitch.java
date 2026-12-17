@@ -30,11 +30,12 @@ final class SystemSwitch {
         Device previous = Device.current(host);
         if (previous == destination || blocked(host)) return null;
         boolean installed = destination.installed(host);
-        String detail = host.getString(R.string.winter_switch_detail, previous.system);
+        String detail = host.getString(R.string.winter_switch_detail, previous.title());
+        if (destination == Device.PHONE16) detail += "\n\n" + host.getString(R.string.winter_ios16_exp);
         if (!installed) detail += "\n\n" + host.getString(R.string.winter_first_install,
-                destination.system, Setup.bytes(destination.downloadTotal()));
+                destination.title(), Setup.bytes(destination.downloadTotal()));
         return Dialogs.builder(host)
-                .setTitle(host.getString(R.string.settings_device_switch, destination.system))
+                .setTitle(host.getString(R.string.settings_device_switch, destination.title()))
                 .setMessage(detail)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(installed ? R.string.winter_switch_go : R.string.winter_configure,
@@ -42,7 +43,7 @@ final class SystemSwitch {
                             if (Device.current(host) != previous || blocked(host)) return;
                             changing = true;
                             Context app = host.getApplicationContext();
-                            Toast.makeText(host, host.getString(R.string.winter_switching, destination.system),
+                            Toast.makeText(host, host.getString(R.string.winter_switching, destination.title()),
                                     Toast.LENGTH_SHORT).show();
                             new Thread(() -> {
                                 Kernel.switchTo(app, destination);

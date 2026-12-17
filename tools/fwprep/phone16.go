@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"github.com/blacktop/go-plist"
+)
+
+// Public dyld cache format, UUID of the iPhone14,7 20G81 OS cryptex.
+const phone16CacheUUID = "27d5ae9924ff3d2fa638299d9d9e7865"
+
+func phone16Version(root string) bool {
+	var version struct{ ProductVersion, ProductBuildVersion string }
+	data, err := os.ReadFile(filepath.Join(root, "System/Library/CoreServices/SystemVersion.plist"))
+	if err != nil {
+		return false
+	}
+	_, err = plist.Unmarshal(data, &version)
+	return err == nil && version.ProductVersion == "16.6.1" && version.ProductBuildVersion == "20G81"
+}
+
+func validatePhone16(root, cacheDir string) error {
+	if !phone16Version(root) {
+		return fmt.Errorf("expected iOS 16.6.1 (20G81) in system image")
+	}
+	f, err := os.Open(filepath.Join(cacheDir, "dyld_shared_cache_arm64e"))
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	var uuid [16]byte
+	if _, err = f.ReadAt(uuid[:], 0x58); err != nil {
+		return err
+	}
+	if fmt.Sprintf("%x", uuid) != phone16CacheUUID {
+		return fmt.Errorf("unexpected 20G81 dyld cache UUID")
+	}
+	return nil
+}
+
+// dyld_cache_slide_info3 uses byte offsets for the page starts, and 8-byte
+// units for the 11-bit distance between consecutive pointers. The cache is
+// mapped at its preferred address. Like v5, no per-process slide is needed.
+func applySlideV3(b []byte, m mapping) (int, error) {
+	if !m.inFile(b) || m.sfsize < 24 {
+		return 0, fmt.Errorf("invalid v3 mapping")
+	}
+	s := b[m.sfoff : m.sfoff+m.sfsize]
+	pageSize, count, base := uint64(le.Uint32(s[4:])), uint64(le.Uint32(s[8:])), le.Uint64(s[16:])
+	if (pageSize != 4096 && pageSize != 16384) || count*2+24 > m.sfsize || count*pageSize > m.size {
+		return 0, fmt.Errorf("invalid v3 page table")
+	}
+	fixed := 0
+	for page := uint64(0); page < count; page++ {
+		off := uint64(le.Uint16(s[24+page*2:]))
+		if off == pageAttrNoRebase {
+			continue
+		}
+		for {
+			if off%8 != 0 || off > pageSize-8 {
+				return fixed, fmt.Errorf("invalid v3 chain at page %d offset %d", page, off)
+			}
+			ptr := b[m.foff+page*pageSize+off:]
+			raw := le.Uint64(ptr)
+			delta := (raw >> 51) & 0x7ff
+			value := (raw & ((1 << 43) - 1)) | (((raw >> 43) & 0xff) << 56)
+			if raw>>63 != 0 {
+				value = base + uint64(uint32(raw))
+				if value < base {
+					return fixed, fmt.Errorf("v3 address overflow")
+				}
+			}
+			le.PutUint64(ptr, value)
+			fixed++
+			if delta == 0 {
+				break
+			}
+			off += delta * 8
+		}
+	}
+	return fixed, nil
+}

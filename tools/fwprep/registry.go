@@ -884,6 +884,9 @@ func writeRegistry(dir string, dt *dtNode, keepTree []byte) error {
 		reg = buildMacRegistry(dt)
 	} else {
 		reg = buildRegistry(dt, false)
+		if phone16Version(filepath.Join(dir, "../../../..")) {
+			reg.props.set("IOKitBuildVersion", vStr("Darwin Kernel Version 22.6.0"))
+		}
 	}
 	return writeRegistryAndStamp(dir, nodeValue(reg), stampFor(dt))
 }

@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	apfs "github.com/blacktop/go-apfs"
+)
+
+func TestSlideV3(t *testing.T) {
+	b := make([]byte, 8192+28)
+	m := mapping{size: 8192, sfoff: 8192, sfsize: 28}
+	s := b[8192:]
+	le.PutUint32(s, 3)
+	le.PutUint32(s[4:], 4096)
+	le.PutUint32(s[8:], 2)
+	le.PutUint64(s[16:], 0x180000000)
+	le.PutUint16(s[24:], 16)
+	le.PutUint16(s[26:], 0xffff)
+	le.PutUint64(b[16:], (1<<63)|(3<<51)|0x7654)
+	le.PutUint64(b[40:], (0xa5<<43)|0x181234567)
+	n, err := applySlide(b, m)
+	if err != nil || n != 2 || le.Uint64(b[16:]) != 0x180007654 || le.Uint64(b[40:]) != 0xa500000181234567 {
+		t.Fatal(n, err)
+	}
+	for _, off := range []uint16{3, 4096, 4088} {
+		le.PutUint16(s[24:], off)
+		le.PutUint64(b[4088:], 1<<51)
+		if _, err := applySlide(b, m); err == nil {
+			t.Fatalf("accepted malformed chain at %d", off)
+		}
+	}
+}
+
+func TestPhone16IPSWPlan(t *testing.T) {
+	f := firmwares[phone16Device]
+	parts := f.members()
+	if len(parts) != 4 || parts[0].size != 49769 || parts[1].stored || parts[2].stored || !parts[3].stored || f.ipswSize != 6767482449 {
+		t.Fatal(parts)
+	}
+	if !firmwares[phoneDevice].members()[1].stored {
+		t.Fatal("modern OS image must still be stored")
+	}
+	if l, ok := patchesByCache[phone16CacheUUID]; !ok || len(l) != 0 {
+		t.Fatal("20G81 needs its own patch selection")
+	}
+}
+
+// Optional integration test. Inputs stay read-only and outside the source tree.
+// The system subset keeps the test small. Both cryptexes and the actual cache
+// preparation are exercised in full. No ARM executable runs on the test host.
+func TestPhone16Components(t *testing.T) {
+	dir := os.Getenv("IWINTER_16_IMAGES")
+	if dir == "" {
+		t.Skip("set IWINTER_16_IMAGES to the directory of unpacked 20G81 members")
+	}
+	fw := firmwares[phone16Device]
+	work, err := os.MkdirTemp(os.Getenv("IWINTER_16_TMP"), "iwinter-test-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(work)
+	root := filepath.Join(work, "root")
+	keep := []string{
+		"sbin/launchd", "sbin/newfs_apfs", "usr/lib/dyld",
+		"System/Library/Filesystems/apfs.fs/newfs_apfs",
+		"System/Library/CoreServices/SystemVersion.plist",
+		"System/Library/CoreServices/SpringBoard.app/SpringBoard",
+		"System/Library/xpc/launchd.plist", "System/Cryptexes/App", "System/Cryptexes/OS",
+	}
+	options := extractOptions{filter: func(rel string, entries []apfs.Entry) []apfs.Entry {
+		return slices.DeleteFunc(entries, func(e apfs.Entry) bool {
+			name := filepath.Join(rel, e.Name)
+			for _, k := range keep {
+				if name == k || strings.HasPrefix(k, name+"/") {
+					return false
+				}
+			}
+			return true
+		})
+	}}
+	unpack := func(name, dst string, opts extractOptions) {
+		im, err := openImage(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer im.Close()
+		if err = extract(im, "", dst, opts, nil); err != nil {
+			t.Fatal(err)
+		}
+		t.Log("read", name)
+	}
+	unpack(fw.systemImage, root, options)
+	osdir := filepath.Join(root, "private/preboot/Cryptexes/OS")
+	cache := filepath.Join(osdir, iosCacheDir)
+	unpack(fw.cryptexImage, osdir, installOptions(osdir, false, iosCacheDir))
+	unpack(fw.appCryptexImage, filepath.Join(root, "private/preboot/Cryptexes/App"), extractOptions{})
+	for _, k := range keep {
+		if _, err := os.Stat(filepath.Join(root, k)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := validatePhone16(root, cache); err != nil {
+		t.Fatal(err)
+	}
+	header, err := os.Open(filepath.Join(cache, "dyld_shared_cache_arm64e"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, 512)
+	_, err = header.ReadAt(buf, 0)
+	header.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("dyld header %#x, dyld %#x, entry %#x, dynamic %#x + %#x", le.Uint32(buf[16:]),
+		le.Uint64(buf[0x78:]), le.Uint64(buf[0x80:]), le.Uint64(buf[0x1f0:]), le.Uint64(buf[0x1f8:]))
+	if err := patchCache(cache); err != nil {
+		t.Fatal(err)
+	}
+	if len(activePatches) > 0 {
+		t.Fatal("cross-version patches")
+	}
+	if err := installRegistry(root, filepath.Join(dir, fw.deviceTree)); err != nil {
+		t.Fatal(err)
+	}
+	id, err := os.ReadFile(filepath.Join(root, registryDir, identityFile))
+	if err != nil || !strings.Contains(string(id), "os_build=20G81") {
+		t.Fatal("missing identity", err)
+	}
+	registry, err := os.ReadFile(filepath.Join(root, registryDir, registryFile))
+	if err != nil || !strings.Contains(string(registry), "Darwin Kernel Version 22.6.0") {
+		t.Fatal("wrong registry version", err)
+	}
+	// Exercise the host portion of Data preparation on a pre-existing disk fixture.
+	// Formatting a new disk via newfs_apfs requires the ARM64 runtime on Android.
+	disks := filepath.Join(work, "disks")
+	if err := os.Mkdir(disks, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(disks, "disk0s1"), []byte("fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := prepareData(root, "", false); err != nil {
+		t.Fatal(err)
+	}
+	migration, err := os.ReadFile(filepath.Join(root, "private/var/mobile/Library/Preferences/com.apple.migration.plist"))
+	if err != nil || !strings.Contains(string(migration), "20G81") {
+		t.Fatal("wrong migration build", err)
+	}
+}

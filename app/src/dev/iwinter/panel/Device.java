@@ -11,9 +11,9 @@ import java.nio.file.Files;
 
 /**
  * Each device has its own firmware (tools/fwprep/install.go lists the same members).
- * The iPhone uses files/ itself. Apple Watch, iPad and Mac use files/watch/, files/pad/
+ * iOS 27 uses files/ itself, iOS 16 uses files/ios16/. Apple Watch, iPad and Mac use files/watch/, files/pad/
  * and files/mac/ respectively. The guide's welcome step or Settings selects one device at
- * a time and records its model in files/device, absent for the phone.
+ * a time and records its model in files/device, absent for the original phone.
  */
 enum Device {
     PHONE("iPhone14,7", "iPhone 14", "iPhone", "iOS", "27.2.1", "24B156", null,
@@ -24,6 +24,15 @@ enum Device {
             new long[] {51588L, 2415919104L, 8388608000L},
             new long[] {14_487_942_246L, 6_388_701_698L, 10_000_000L, 10_000_000L, 300_000_000L},
             50_000_000_000L, 1170f / 2532f, 1170),
+    // Separate profile key for the same hardware. ZIP sizes here are compressed.
+    PHONE16("iPhone14,7-20G81", "iPhone 14", "iPhone", "iOS", "16.6.1", "20G81", "ios16",
+            "https://updates.cdn-apple.com/2023SummerFCS/fullrestores/042-44329/17C4DE84-C4BB-492B-AE32-AA9D84354BB7/iPhone14,7_16.6.1_20G81_Restore.ipsw",
+            6767482449L,
+            new String[] {"Firmware/all_flash/DeviceTree.d27ap.im4p", "096-57613-084.dmg",
+                    "096-57564-083.dmg", "096-57494-082.dmg"},
+            new long[] {49789L, 2391009L, 1124023445L, 5228526978L},
+            new long[] {12_000_000_000L, 3_100_000_000L, 10_000_000L, 10_000_000L, 300_000_000L},
+            34_000_000_000L, 1170f / 2532f, 1170),
     /** Apple Watch Series 9, 41 mm. Its firmware has no OS cryptex: the shared cache is on the System volume. */
     WATCH("Watch7,1", "Apple Watch Series 9", "Apple Watch", "watchOS", "27.2", "24S118", "watch",
             "https://updates.cdn-apple.com/2026FallFCS/fullrestores/142-48899/8300757E-0764-4393-ACB8-F3B486BF7D19/"
@@ -109,10 +118,15 @@ enum Device {
         return n;
     }
 
-    /**
-     * Whether the device's system is iOS, a phone's or an iPad's: with SpringBoard, the apps
-     * of the App Store's kind, and room for iDroid's own daemons, which are built for it.
-     */
+    boolean phone() { return this == PHONE || this == PHONE16; }
+
+    String title() { return phone() ? system + " " + version : system; }
+
+    String label(Context c) {
+        return system + " " + version + (this == PHONE16 ? " · " + c.getString(R.string.winter_experimental) : "");
+    }
+
+    /** Can run the iOS 27 guest daemons used for app installation and Android services. */
     boolean ios() {
         return this == PHONE || this == PAD;
     }
@@ -135,7 +149,7 @@ enum Device {
      * from the nearest to it to the furthest.
      */
     static Device[] listed() {
-        return new Device[] {PHONE, PAD, MAC, WATCH};
+        return new Device[] {PHONE, PHONE16, PAD, MAC, WATCH};
     }
 
     /** Whether this device's firmware is installed (Kernel.hasFirmware, for any device; makes no directory). */
@@ -218,7 +232,7 @@ enum Device {
      * and it instead (styles kept).
      */
     CharSequence words(CharSequence text) {
-        if (this == PHONE || text == null) return text;
+        if (phone() || text == null) return text;
         android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder(text);
         String[][] swaps = {{PHONE.name, name}, {PHONE.kind, kind}, {PHONE.system, system}};
         for (String[] swap : swaps)

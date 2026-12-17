@@ -270,6 +270,7 @@ public final class SetupActivity extends Activity {
         TextView choose = text(body, getString(R.string.welcome_choose), 13, GREY);
         choose.setPadding(0, dp(4), 0, 0);
         Device current = Device.current(this);
+        if (current == Device.PHONE16) text(body, getText(R.string.winter_ios16_exp), 14, AMBER);
         for (Device d : Device.listed()) deviceRow(d, d == current);
         // What Start leads to and under whose license (each row says how much it downloads).
         text(body, getText(current == Device.PHONE ? R.string.welcome_note
@@ -292,8 +293,8 @@ public final class SetupActivity extends Activity {
         LinearLayout words = new LinearLayout(this);
         words.setOrientation(LinearLayout.VERTICAL);
         TextView name = new TextView(this);
-        String caption = d.system + " " + d.version;
-        if (d == Device.PHONE) {
+        String caption = d.label(this);
+        if (d.phone()) {
             android.content.SharedPreferences pref = getSharedPreferences(PhoneDisplay.PREFS, MODE_PRIVATE);
             PhoneDisplay panel = Device.phoneDisplay(this,pref.getInt(PhoneDisplay.WIDTH,390),
                     pref.getInt(PhoneDisplay.SCALE,3));
@@ -448,6 +449,7 @@ public final class SetupActivity extends Activity {
 
     /** Whether iOS will draw on the CPU; null while the GPU has not answered for this device. */
     private Boolean cpuRendering() {
+        if (Device.current(this) == Device.PHONE16) return true;
         if (gpu == null || gpuFor != Device.current(this)) return null;
         return gpu.cpuRendering();
     }
@@ -572,6 +574,17 @@ public final class SetupActivity extends Activity {
 
     private void gpu() {
         title.setText(words(getText(R.string.gpu_title)));
+        if (Device.current(this) == Device.PHONE16) {
+            text(body, getString(R.string.winter_ios16_exp), 16, AMBER);
+            if (!cpuAllowed()) {
+                button(body, getString(R.string.gpu_cpu_anyway), v -> chooseCpu());
+                offerCancelDownload();
+                next.setEnabled(false);
+            } else {
+                item(R.string.gpu_title, getString(R.string.winter_cpu16), GREEN);
+            }
+            return;
+        }
         text(body, getString(R.string.gpu_body), 16, WHITE);
         boolean allowed = cpuAllowed();
         if (!Gpu.supportsHost()) {

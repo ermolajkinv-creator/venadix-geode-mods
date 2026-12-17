@@ -34,6 +34,9 @@ func writeIdentity(dir string, dt *dtNode) error {
 	path := filepath.Join(dir, identityFile)
 	m, _ := dt.prop("model")
 	model := cstr(m)
+	if model == phoneModel && phone16Version(filepath.Join(dir, "../../../..")) {
+		return writeFileAtomic(path, []byte("machine=iPhone14,7\nos_version=16.6.1\nos_build=20G81\nos_release=22.6.0\nkern_version=Darwin Kernel Version 22.6.0: iWinter compatibility kernel for iPhone14,7\n"))
+	}
 	if model == "" || model == phoneModel {
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 			return err

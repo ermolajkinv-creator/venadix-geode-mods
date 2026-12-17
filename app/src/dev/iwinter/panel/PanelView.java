@@ -333,11 +333,11 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         Device device = Device.current(context);
         watch = device == Device.WATCH;
         mac = device == Device.MAC;
-        phoneDisplayPrefs = device == Device.PHONE
+        phoneDisplayPrefs = device.phone()
                 ? context.getSharedPreferences(PhoneDisplay.PREFS, Context.MODE_PRIVATE) : null;
         macTouchPrefs = mac ? context.getSharedPreferences("panel", Context.MODE_PRIVATE) : null;
         padZoomPrefs = device == Device.PAD ? context.getSharedPreferences("panel", Context.MODE_PRIVATE) : null;
-        islandPrefs = device == Device.PHONE ? context.getSharedPreferences("panel", Context.MODE_PRIVATE) : null;
+        islandPrefs = device.phone() ? context.getSharedPreferences("panel", Context.MODE_PRIVATE) : null;
         cutout = islandPrefs != null ? cutoutStyle(islandPrefs) : CUTOUT_OFF;
         islandPaint.setColor(Color.BLACK);
         cutoutView = islandPrefs != null ? new CutoutView(context) : null;

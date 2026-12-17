@@ -745,7 +745,7 @@ func ownJobsStamp(root string, st os.FileInfo) string {
 // missing or differ (`fwprep data`, and `fwprep job`, which the app runs before each boot).
 // pruneLaunchdCache puts them in too when it makes the cache again from the firmware's.
 func ensureOwnJobs(root string) error {
-	if isWatch(root) {
+	if isWatch(root) || phone16Version(root) {
 		return nil // iDroid's daemons are built for the phone's system
 	}
 	xpcDir := filepath.Join(root, "System/Library/xpc")
@@ -794,6 +794,10 @@ func ensureOwnJobs(root string) error {
 // stand-in where its binary is (and mDNSResponder then gives up its service). Says whether
 // anything changed.
 func ownJobs(root string, lds map[string]any) bool {
+	// The packaged helpers target iOS 27 and cannot run in 20G81.
+	if phone16Version(root) {
+		return false
+	}
 	want := installerJob()
 	changed := !reflect.DeepEqual(lds[installerJobKey], want)
 	lds[installerJobKey] = want

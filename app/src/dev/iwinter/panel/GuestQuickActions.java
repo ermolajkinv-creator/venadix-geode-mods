@@ -130,7 +130,7 @@ final class GuestQuickActions {
         words.setOrientation(LinearLayout.VERTICAL);
         words.setPadding(dp(12), 0, dp(4), 0);
         TextView name = new TextView(activity);
-        name.setText(device.system + " " + device.version);
+        name.setText(device.label(activity));
         name.setTextSize(16);
         name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         name.setTextColor(tint);

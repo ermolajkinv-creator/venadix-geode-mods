@@ -14,4 +14,5 @@ mapfile -t profiles < <(tr ' ' '\n' < "$D/modes" | sed '/^$/d')
 python3 tests/host/test_iwinter.py
 python3 scripts/check-translations.py --require-complete values-ru
 python3 tests/android/test_translations.py
+(umask 022; cd tools/fwprep; ./with-apfs.sh test ./...)
 echo "iWinter tests passed."

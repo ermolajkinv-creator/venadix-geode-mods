@@ -1,5 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
+    <string name="winter_experimental">Тестовая</string>
+    <string name="winter_ios16_exp">iOS 16.6.1 установится отдельно. Домашний экран может не запуститься. Доступна только медленная отрисовка на процессоре. В этом профиле нет Sileo, установки IPA и импорта из iOS 27.</string>
+    <string name="winter_cpu16">Отрисовка на процессоре включена для iOS 16</string>
     <string name="winter_system_menu">Системы iWinter</string>
     <string name="winter_menu_toggle">Плавающая кнопка меню</string>
     <string name="winter_menu_help">Нажми ••• для выбора системы. Перетащи кнопку к удобному краю. В iOS удерживай её для перехода на экран «Домой».</string>

@@ -1,12 +1,14 @@
-# iWinter 0.10.2
+# iWinter 0.10.3
 
-[Скачать APK для Android arm64](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/iwinter-v0.10.2/iWinter-0.10.2-arm64.apk) · [Релиз и контрольные суммы](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/iwinter-v0.10.2)
+[Скачать APK для Android arm64](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/iwinter-v0.10.3/iWinter-0.10.3-arm64.apk) · [Релиз и контрольные суммы](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/iwinter-v0.10.3)
+
+**Тестовый профиль iOS 16.6.1 (20G81) для iPhone 14** хранится отдельно от iOS 27.2.1. Проверены подготовка компонентов и переключение профилей. Загрузка до домашнего экрана на Android arm64 пока не подтверждена. [Установка и ограничения](IWINTER.md#ios-1661)
 
 Нажми **•••** у края экрана, чтобы выбрать iOS, iPadOS, macOS или watchOS. Сохрани открытые документы перед переключением. Предыдущая система выключится.
 
 [Меню систем, перенос iOS из iDroid, складные экраны, Sileo и сборка](IWINTER.md)
 
-В этой ветке сценарии GitHub Actions исходного проекта хранятся в `.github/upstream-workflows`, чтобы не запускать сборки других проектов. В архиве исходников релиза сохранена исходная структура.
+В этой ветке сценарии GitHub Actions исходного проекта хранятся в `.github/upstream-workflows`, чтобы не запускать их при публикации.
 
 This independent Android fork is based on tiann/iDroid v0.10. Use `scripts/build-iwinter.sh` for the iWinter APK and `scripts/test-iwinter.sh` for host checks. The upstream project information below describes iDroid. Its release links lead to the original app.
 

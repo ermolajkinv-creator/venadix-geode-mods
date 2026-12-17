@@ -124,12 +124,16 @@ final class Gpu {
     /** The user's choice to have iOS drawn on the CPU where the GPU cannot draw for it. */
     private static final String CPU_PREF = "cpu_rendering";
 
+    private static String cpuPref(Context c) {
+        return Device.current(c) == Device.PHONE16 ? CPU_PREF + "_20G81" : CPU_PREF;
+    }
+
     static boolean cpuChosen(Context c) {
-        return c.getSharedPreferences("panel", Context.MODE_PRIVATE).getBoolean(CPU_PREF, false);
+        return c.getSharedPreferences("panel", Context.MODE_PRIVATE).getBoolean(cpuPref(c), false);
     }
 
     static void chooseCpu(Context c, boolean on) {
-        c.getSharedPreferences("panel", Context.MODE_PRIVATE).edit().putBoolean(CPU_PREF, on).apply();
+        c.getSharedPreferences("panel", Context.MODE_PRIVATE).edit().putBoolean(cpuPref(c), on).apply();
     }
 
     /**
@@ -294,7 +298,7 @@ final class Gpu {
      * package carries them. A few seconds; not on the main thread.
      */
     static Probe probe(Context c) {
-        if (!supportsHost()) return Probe.NO_HOST;
+        if (Device.current(c) == Device.PHONE16 || !supportsHost()) return Probe.NO_HOST;
         File host = new File(c.getApplicationInfo().nativeLibraryDir, HOST);
         if (!host.exists()) return Probe.NO_HOST;
         File home = Kernel.home(c);

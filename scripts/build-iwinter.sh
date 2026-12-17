@@ -22,11 +22,12 @@ if ! test -f "$APK"; then
 fi
 echo "fe09ed677e39ade857a7fcdc4a50fac3e3dc64bb1caf2463c54512341d35998c  $APK" | sha256sum -c -
 scripts/build.sh
+scripts/build-fwprep.sh android
 O=$(mktemp -d "$D/temp.XXXXXX")
 trap 'rm -rf "$O"' EXIT
 mkdir -p "$O"/{gen,stub,classes,dex}
 "$BT/aapt2" compile --dir app/res -o "$O/res.zip"
-"$BT/aapt2" link --debug-mode -o "$O/app.apk" -I "$JAR" --manifest app/AndroidManifest.xml --java "$O/gen" --version-code 10002 --version-name "0.10.2" "$O/res.zip"
+"$BT/aapt2" link --debug-mode -o "$O/app.apk" -I "$JAR" --manifest app/AndroidManifest.xml --java "$O/gen" --version-code 10003 --version-name "0.10.3" "$O/res.zip"
 javac --release 8 -Xlint:-options -cp "$JAR" -d "$O/stub" $(find app/hidden-api -name '*.java')
 javac --release 8 -Xlint:-options -cp "$JAR:$O/stub:app/libs/runtime/*" -d "$O/classes" $(find app/src "$O/gen" -name '*.java')
 find "$O/classes" -name '*.class' > "$O/dexargs"
@@ -36,6 +37,7 @@ printf '%s\n' app/libs/runtime/*.jar >> "$O/dexargs"
 unzip -qq "$APK" 'assets/*' 'lib/arm64-v8a/*' -d "$O"
 LIB="$O/lib/arm64-v8a"
 "$BIN/llvm-strip" -o "$LIB/libikernel.so" build/android/ikernel
+cp build/android/fwprep "$LIB/libfwprep.so"
 "$BIN/aarch64-linux-android29-clang" -shared -fPIC -O2 -Wl,-z,max-page-size=16384 app/jni/display.c -landroid -lnativewindow -llog -ldl -o "$LIB/libidroidpanel.so"
 "$BIN/aarch64-linux-android26-clang++" -std=c++17 -O2 -Wall -Wextra -Wl,-z,max-page-size=16384 -static-libstdc++ app/jni/wintercopy.cpp -o "$LIB/libwintercopy.so"
 "$BIN/llvm-strip" "$LIB/libidroidpanel.so" "$LIB/libwintercopy.so"
