@@ -33,6 +33,8 @@ final class GuestFiles {
         Device device = Device.current(c);
         if (device == Device.PHONE16) {
             // The upstream audio driver and app helpers require iOS 27.
+            // Only refresh the checked, private CMCapture overlay on 20G81.
+            refreshGuest(c, root, false, true);
             timeZone(root, device);
             registry(c, root);
             return;
@@ -210,17 +212,22 @@ final class GuestFiles {
      * present) and changes nothing where it is current, so it runs before every boot.
      */
     private static void daemonJobs(Context c, File root, boolean packages) {
-        if (!new File(root, "System/Library/xpc/launchd.plist").exists()
+        refreshGuest(c, root, packages, false);
+    }
+
+    private static void refreshGuest(Context c, File root, boolean packages, boolean overlay16) {
+        if (!overlay16 && !new File(root, "System/Library/xpc/launchd.plist").exists()
                 && !new File(root, "System/Library/xpc/launchd.plist.orig").exists()) return;
         try {
             File fwprep = new File(c.getApplicationInfo().nativeLibraryDir, "libfwprep.so");
             if (!fwprep.exists()) {
-                Log.w(TAG, "no fwprep in this build: cannot register guest daemons");
+                Log.w(TAG, "no fwprep in this build: cannot refresh guest files");
                 return;
             }
             java.util.List<String> command = new java.util.ArrayList<>(
                     java.util.Arrays.asList(fwprep.getPath(), "job", "-root", root.getPath()));
-            if (packages) command.add("-packages");
+            if (overlay16) command.add("-phone16-overlay");
+            else if (packages) command.add("-packages");
             Process p = new ProcessBuilder(command)
                     .redirectErrorStream(true)
                     .redirectOutput(new File(root.getParentFile(), "fwprep-job.log"))
@@ -228,7 +235,7 @@ final class GuestFiles {
             if (!BootWait.exited(p, 30)) p.destroy();
             else if (p.exitValue() != 0) Log.w(TAG, "fwprep job failed (files/fwprep-job.log)");
         } catch (IOException e) {
-            Log.w(TAG, "cannot register guest daemons", e);
+            Log.w(TAG, "cannot refresh guest files", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }

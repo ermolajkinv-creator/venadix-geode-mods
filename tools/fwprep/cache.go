@@ -741,6 +741,24 @@ var macCodePatches = []codePatch{
 	{addr: 0x181E8C00C, expect: []uint32{0x39556108}, words: []uint32{0x52800008}},
 }
 
+// iPhone14,7 20G81. In the background block of FigPreloadShadersInternal,
+// CMCapture asks three Portrait classes to prewarmForMediaserverd. The
+// guest has no Apple ISP. PTDisparityPostProcessing builds a descriptor
+// with a nil compute function even on CPU boots (return PC 0x1a3e6b240).
+// The other two requests use PTRenderPipeline and PTEffect. Each optional
+// send has an existing no-selector path to the next instruction. Skip just
+// the sends, leaving completion, cleanup and the rest of mediaserverd intact.
+// Validated against the call sites in the 20G81 cryptex. Only the private
+// idroid-always mapping uses this list. Never write it into a cache file.
+var phone16PortraitOverlay = []codePatch{
+	{addr: 0x1a3e6b23c, cpuSubcache: ".11", always: true, sum: "f06642c9baefe0654c1dd617298a0b92c648e17470ea25aa36a02c433273ff8a",
+		words: []uint32{0xd503201f}},
+	{addr: 0x1a3e6b254, cpuSubcache: ".11", always: true, sum: "ea0decc63a36b72c70ddced123fc5176bfa6c434c4486acd8affa343f5722004",
+		words: []uint32{0xd503201f}},
+	{addr: 0x1a3e6b2d4, cpuSubcache: ".11", always: true, sum: "b359f45a20b9112d9cbfed26360f3fa86903214ed4aca294cb44020ff07b2acd",
+		words: []uint32{0xd503201f}},
+}
+
 // The patches of the caches that have their own, by the UUID in the main file's header;
 // every other cache gets codePatches, which fail on a cache they were not made for.
 var patchesByCache = map[string][]codePatch{
@@ -937,6 +955,9 @@ func saveCPUOverlay(dir string) error {
 	_, err = f.ReadAt(uuid[:], 0x58)
 	f.Close()
 	id := hex.EncodeToString(uuid[:])
+	if err == nil && id == phone16CacheUUID {
+		return saveCPUFile(main, dir, id, alwaysFile)
+	}
 	if err != nil || (id != phoneCacheUUID && id != padCacheUUID) {
 		return nil
 	}
@@ -962,7 +983,11 @@ func saveCPUFile(main, dir, id, name string) error {
 	path := filepath.Join(dir, name)
 	var out strings.Builder
 	fmt.Fprintf(&out, "uuid %s\n", id)
-	for _, p := range codePatches {
+	patches := codePatches
+	if id == phone16CacheUUID {
+		patches = phone16PortraitOverlay
+	}
+	for _, p := range patches {
 		if p.cpuSubcache == "" || (id == padCacheUUID && !p.padCPU) || overlayFile(p) != name {
 			continue
 		}

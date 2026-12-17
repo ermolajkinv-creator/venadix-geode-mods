@@ -844,9 +844,23 @@ func jobCmd(args []string) error {
 	fl := flag.NewFlagSet("job", flag.ExitOnError)
 	root := fl.String("root", "", "the root")
 	packages := fl.Bool("packages", false, "register the launch daemons of the rootless bootstrap's packages")
+	overlay16 := fl.Bool("phone16-overlay", false, "only verify and refresh the 20G81 Portrait overlay")
 	fl.Parse(args)
-	if *root == "" || fl.NArg() != 0 {
+	if *root == "" || fl.NArg() != 0 || (*packages && *overlay16) {
 		usage()
+	}
+	// An update to the experimental guest must never stage the modern
+	// helpers, change launchd jobs or reprocess an installed cryptex.
+	if *overlay16 || phone16Version(*root) {
+		dir := filepath.Join(*root, "private/preboot/Cryptexes/OS", iosCacheDir)
+		if err := validatePhone16(*root, dir); err != nil {
+			return err
+		}
+		if err := saveCPUOverlay(dir); err != nil {
+			return err
+		}
+		fmt.Println("20G81 Portrait prewarm overlay verified")
+		return nil
 	}
 	// macOS has its own offline launchd pruning (pruneMacLaunchd) and no iOS guest daemons,
 	// so `fwprep job` refreshes macOS launchd pruning, shared-cache patches, the DNS bridge

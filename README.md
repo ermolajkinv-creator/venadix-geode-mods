@@ -1,8 +1,8 @@
-# iWinter 0.10.8
+# iWinter 0.10.9
 
-[Скачать APK для Android arm64](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/iwinter-v0.10.8/iWinter-0.10.8-arm64.apk) · [Релиз и контрольные суммы](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/iwinter-v0.10.8)
+[Скачать APK для Android arm64](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/iwinter-v0.10.9/iWinter-0.10.9-arm64.apk) · [Релиз и контрольные суммы](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/iwinter-v0.10.9)
 
-**Если iOS 16.6.1 зависла на заставке**, установи APK поверх 0.10.7 и запусти тот же профиль с GPU. В этой версии iWinter просит Core Animation обойти шейдер, на котором падала служба экрана `backboardd`. Скачивать прошивку заново не нужно. Чтобы проверить, появился ли кадр, открой **••• → Диагностика**. [Подробнее](IWINTER.md#запуск-ios-1661)
+**Если в iOS 16.6.1 падает `mediaserverd` с ошибкой `computeFunction must not be nil`**, установи APK поверх 0.10.8 и запусти тот же профиль с прежней настройкой графики. iWinter пропустит предварительную подготовку портретных эффектов. Повторно скачивать прошивку не нужно. [Как проверить запуск](IWINTER.md#запуск-ios-1661)
 
 Если после загрузки iOS 16.6.1 на шаге 4 появилась ошибка `dyld shared region dynamic config data was not set`, установи обновление поверх старой версии. Выбери тот же профиль и нажми **Подготовить**. Кнопка **Удалить загрузку** сотрёт проверенные файлы.
 

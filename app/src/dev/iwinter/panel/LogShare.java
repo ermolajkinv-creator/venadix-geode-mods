@@ -60,44 +60,64 @@ final class LogShare {
             text.append("\n20G81 rendering preference: ")
                     .append(Gpu.gpu16Chosen(c) ? "GPU" : Gpu.cpuChosen(c) ? "CPU" : "unset")
                     .append("\n");
-            BootStats boot = Kernel.stats;
-            if (boot != null) synchronized (boot) {
-                if (boot.waitsForFrame() && boot.launched >= 0) {
-                    text.append("20G81 boot request: ").append(boot.gpu ? "GPU" : "CPU");
-                    if (boot.avoidInPlace) text.append(" (CA_DISABLE_INPLACE_SHADERS=1)");
-                    text.append("\n");
-                }
-            }
-            appendExcerpt(text, new File(home, "gpu-host.log"), 8192);
+            appendPhone16(text, home, Kernel.stats);
+        } else {
+            appendExcerpt(text, new File(home, "gpu-probe.log"), 8192);
+            appendExcerpt(text, new File(home, "ikernel.log"), 24576);
         }
-        appendExcerpt(text, new File(home, "gpu-probe.log"), 8192);
-        appendExcerpt(text, new File(home, "ikernel.log"), 24576);
         return text.toString();
+    }
+
+    private static String elapsed(long event, long start) {
+        return event < 0 ? "none" : Math.max(0, event - start) + "ms";
+    }
+
+    // The setup probe and a previous GPU host can both outlive a switch to CPU
+    // on disk. Keep their files for the zip, never attribute them to a CPU boot.
+    static void appendPhone16(StringBuilder text, File home, BootStats boot) {
+        boolean launched = false, gpu = false;
+        if (boot != null) synchronized (boot) {
+            launched = boot.waitsForFrame() && boot.launched >= 0;
+            if (launched) {
+                gpu = boot.gpu;
+                text.append("20G81 boot request: ").append(gpu ? "GPU" : "CPU");
+                if (boot.avoidInPlace) text.append(" (CA_DISABLE_INPLACE_SHADERS=1)");
+                text.append("\n20G81 display: panel=").append(elapsed(boot.connected, boot.start))
+                        .append(" first_frame=").append(elapsed(boot.first, boot.start)).append('\n');
+            }
+        }
+        if (!launched) text.append("20G81 boot request: unknown (saved logs below)\n");
+        appendExcerpt(text, new File(home, "fwprep-job.log"), 1024);
+        appendExcerpt(text, new File(home, "ikernel.log"), 24576, true);
+        if (gpu || !launched) appendExcerpt(text, new File(home, "gpu-host.log"), 8192);
+        if (!launched) appendExcerpt(text, new File(home, "gpu-probe.log"), 4096);
     }
 
     // At most 100 lines per file. Read one extra byte to recognize an exact line boundary.
     static void appendExcerpt(StringBuilder text, File file, int limit) {
+        appendExcerpt(text, file, limit, false);
+    }
+
+    // A kqueue dump can use the entire 100-line budget and hide the preceding crash.
+    private static void appendExcerpt(StringBuilder text, File file, int limit, boolean omitEvents) {
         if (!file.isFile()) return;
         try (RandomAccessFile r = new RandomAccessFile(file, "r")) {
             long end = r.length(), start = Math.max(0, end - limit - 1);
             byte[] buf = new byte[(int) (end - start)];
             r.seek(start);
             r.readFully(buf);
-            int first = buf.length;
-            int lines = 0;
-            while (first > 0) {
-                if (buf[--first] == '\n' && first < buf.length - 1 && ++lines == 100) {
-                    first++;
-                    break;
-                }
+            int begin = 0;
+            if (buf.length > limit) while (begin < buf.length && buf[begin++] != '\n') {}
+            String raw = new String(buf, begin, buf.length - begin, java.nio.charset.StandardCharsets.UTF_8);
+            if (omitEvents) raw = raw.replaceAll("(?m)^  kev [^\\n]*\\n?", "");
+            if (raw.isEmpty()) return;
+            int first = raw.length();
+            for (int lines = 0; lines < 100 && first > 0; lines++) {
+                // Starting on the last byte of a line, skip its optional final newline.
+                first = raw.lastIndexOf('\n', first - 2) + 1;
             }
-            if (first == 0 && buf.length > limit) {
-                while (first < buf.length && buf[first++] != '\n') {}
-            }
-            if (first < buf.length) {
-                text.append("\n--- ").append(file.getName()).append(" ---\n")
-                        .append(new String(buf, first, buf.length - first, java.nio.charset.StandardCharsets.UTF_8));
-            }
+            text.append("\n--- ").append(file.getName()).append(" ---\n")
+                    .append(raw, first, raw.length());
         } catch (IOException ignored) {
             // A missing or truncated log does not prevent sharing the other one.
         }

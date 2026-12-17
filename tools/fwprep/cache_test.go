@@ -917,3 +917,82 @@ func TestRefreshSoftPacga(t *testing.T) {
 		t.Errorf("done again though stamped: %#08x", got)
 	}
 }
+
+// A synthetic mapping exercises both fresh installation and the upgrade
+// from an existing 20G81 guest. No firmware or guest code is needed.
+func TestPhone16PortraitOverlay(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "private/preboot/Cryptexes/OS", iosCacheDir)
+	version := filepath.Join(root, "System/Library/CoreServices/SystemVersion.plist")
+	for _, d := range []string{dir, filepath.Dir(version)} {
+		if err := os.MkdirAll(d, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writePlist(version, map[string]any{"ProductVersion": "16.6.1", "ProductBuildVersion": "20G81"}); err != nil {
+		t.Fatal(err)
+	}
+	main := filepath.Join(dir, "dyld_shared_cache_arm64e")
+	header := make([]byte, 0x80)
+	id, _ := hex.DecodeString(phone16CacheUUID)
+	copy(header[0x58:], id)
+	if err := os.WriteFile(main, header, 0644); err != nil {
+		t.Fatal(err)
+	}
+	data := patchCacheFile(0x48)
+	le.PutUint32(data[0x40+28:], 5)
+	sub := main + ".11"
+	if err := os.WriteFile(sub, data, 0644); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"-root", root, "-phone16-overlay"}
+	old := phone16PortraitOverlay
+	defer func() { phone16PortraitOverlay = old }()
+	if len(old) != 3 {
+		t.Fatalf("expected three optional Portrait calls, got %d", len(old))
+	}
+	for _, p := range old {
+		if p.cpuSubcache != ".11" || !p.always || len(p.sum) != 64 || !slices.Equal(p.words, []uint32{0xd503201f}) {
+			t.Fatal("bad Portrait overlay definition")
+		}
+	}
+	out := filepath.Join(dir, alwaysFile)
+	if err := jobCmd(args); err == nil {
+		t.Fatal("accepted unrelated cache contents")
+	}
+	sum := sha256.Sum256(data[0x1040:0x1044])
+	phone16PortraitOverlay = []codePatch{{addr: 0x10040, cpuSubcache: ".11", always: true, sum: hex.EncodeToString(sum[:]), words: []uint32{0xd503201f}}}
+	for _, refresh := range []func() error{func() error { return saveCPUOverlay(dir) }, func() error { return jobCmd(args) }, func() error { return jobCmd(args) }} {
+		if err := refresh(); err != nil {
+			t.Fatal(err)
+		}
+		if b, err := os.ReadFile(out); err != nil || string(b) != "uuid "+phone16CacheUUID+"\n10040 d503201f\nend\n" {
+			t.Fatalf("overlay %q: %v", b, err)
+		}
+		if b, err := os.ReadFile(sub); err != nil || !bytes.Equal(b, data) {
+			t.Fatal("modified shared cache")
+		}
+		for _, name := range []string{cpuFile, cpuAppsFile, restoreFile} {
+			if _, err := os.Stat(filepath.Join(dir, name)); !os.IsNotExist(err) {
+				t.Fatalf("unexpected overlay %s", name)
+			}
+		}
+	}
+	data[0x1040] ^= 1
+	if err := os.WriteFile(sub, data, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := jobCmd(args); err == nil {
+		t.Fatal("accepted changed CMCapture code")
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Fatal("stale overlay left after mismatch")
+	}
+	copy(header[0x58:], make([]byte, 16))
+	if err := os.WriteFile(main, header, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := jobCmd(args); err == nil || !strings.Contains(err.Error(), "UUID") {
+		t.Fatalf("expected UUID error, got %v", err)
+	}
+}

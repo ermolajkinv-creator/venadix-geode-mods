@@ -73,6 +73,56 @@ public class GpuDriverTest {
         }
     }
 
+    private static void checkBootExcerpt(File home) throws Exception {
+        File host = new File(home, "gpu-host.log"), probe = new File(home, "gpu-probe.log");
+        File job = new File(home, "fwprep-job.log"), kernel = new File(home, "ikernel.log");
+        try {
+            Files.writeString(host.toPath(), "pipeline refused\n");
+            Files.writeString(probe.toPath(), "old probe\n");
+            Files.writeString(job.toPath(), "20G81 Portrait prewarm overlay verified\n");
+            Files.writeString(kernel.toPath(), "ikernel: panel link on /test\n" + "  kev B kq 168\n".repeat(160)
+                    + "ikernel: guest breakpoint (brk) (/usr/sbin/mediaserverd pid 150)\n"
+                    + "  libsystem_c.dylib's message: computeFunction must not be nil.");
+            BootStats b = new BootStats(1000, 0);
+            b.watchFrames();
+            b.launched = 1100;
+            b.connection(1300);
+            StringBuilder cpu = new StringBuilder();
+            LogShare.appendPhone16(cpu, home, b);
+            String text = cpu.toString();
+            if (text.contains("pipeline refused") || text.contains("old probe") || text.contains("kev B")
+                    || !text.contains("panel=300ms first_frame=none") || !text.contains("ikernel: panel link")
+                    || !text.contains("mediaserverd") || !text.contains("computeFunction must not be nil.")
+                    || !text.contains("Portrait prewarm overlay verified"))
+                throw new AssertionError("incorrect CPU boot excerpt " + text);
+            b.gpu = b.avoidInPlace = true;
+            b.picture(1750);
+            StringBuilder gpu = new StringBuilder();
+            LogShare.appendPhone16(gpu, home, b);
+            if (gpu.indexOf("first_frame=750ms") < 0 || gpu.indexOf("CA_DISABLE_INPLACE_SHADERS=1") < 0
+                    || gpu.indexOf("pipeline refused") < 0 || gpu.indexOf("old probe") >= 0)
+                throw new AssertionError("incorrect GPU boot excerpt " + gpu);
+            StringBuilder saved = new StringBuilder();
+            LogShare.appendPhone16(saved, home, null);
+            if (saved.indexOf("unknown") < 0 || saved.indexOf("old probe") < 0)
+                throw new AssertionError("missing saved log context");
+            // Exercise the common excerpt's byte and line boundaries too.
+            Files.writeString(kernel.toPath(), "old\nabc\n中文");
+            StringBuilder limited = new StringBuilder();
+            LogShare.appendExcerpt(limited, kernel, 7);
+            if (!limited.toString().equals("\n--- ikernel.log ---\n中文")) throw new AssertionError(limited);
+            for (String end : new String[]{"", "\n"}) {
+                Files.writeString(kernel.toPath(), "old\n" + "line\n".repeat(99) + "last" + end);
+                limited.setLength(0);
+                LogShare.appendExcerpt(limited, kernel, 4096);
+                if (!limited.toString().equals("\n--- ikernel.log ---\n" + "line\n".repeat(99) + "last" + end))
+                    throw new AssertionError("100 line limit");
+            }
+        } finally {
+            for (File f : new File[]{host, probe, job, kernel}) Files.deleteIfExists(f.toPath());
+        }
+    }
+
     private static void checkAttempts() {
         List<Gpu.Driver> system = Arrays.asList(Gpu.Driver.SYSTEM);
         List<Gpu.Driver> bundled = Arrays.asList(Gpu.Driver.TURNIP, Gpu.Driver.SYSTEM, Gpu.Driver.PANVK);
@@ -176,6 +226,7 @@ public class GpuDriverTest {
         File isp = new File(home, "root/System/Library/MediaCapture/ISP.mediacapture");
         try {
             checkBootLog(home);
+            checkBootExcerpt(home);
             List<String> expected = new java.util.ArrayList<>(Arrays.asList(
                     "--gpu", "@dev.iwinter.panel.gpu", "--gpu-only", "MercuryPosterExtension",
                     "--gpu-only", "CollectionsPoster"));
