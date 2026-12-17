@@ -66,7 +66,7 @@ final class Kernel {
     /** Boots iOS unless it is running already (from this or an earlier app process). */
     static synchronized State boot(Context c) {
         if (shuttingDown) return State.FAILED;
-        return boot(c, false);
+        return boot(c, false, false);
     }
 
     static synchronized State safeBoot(Context c) throws IOException {
@@ -82,10 +82,10 @@ final class Kernel {
         if (!Gpu.cpuAllowed(c, home(c)) && Gpu.probe(c).cpuRendering())
             throw new IOException(c.getString(R.string.gpu_required));
         offline(c);
-        return boot(c, true);
+        return boot(c, true, false);
     }
 
-    private static State boot(Context c, boolean safe) {
+    private static State boot(Context c, boolean safe, boolean standardRetry) {
         if (!hasFirmware(c)) return State.NO_FIRMWARE;
         if (process != null && process.isAlive()) {
             if (Device.current(c).ios()) WifiLink.start(c);
@@ -170,7 +170,14 @@ final class Kernel {
             android.content.SharedPreferences prefs = c.getSharedPreferences(PhoneDisplay.PREFS, Context.MODE_PRIVATE);
             int points = prefs.getInt(PhoneDisplay.WIDTH, 390);
             try {
-                display = device.preferredDisplay(c, prefs).effective(extra);
+                // A confirmed single boot only. Both GPU host and guest use
+                // the firmware identity when display is null. Do not edit prefs.
+                if (standardRetry && device == Device.PHONE16) {
+                    display = null;
+                    boot.standardRetry = true;
+                } else {
+                    display = device.preferredDisplay(c, prefs).effective(extra);
+                }
                 // Drawn on the CPU, every pixel is the processor's to draw and the link's to
                 // carry: the same layout at 2x has 4/9 of 3x's. --phone-display in
                 // ikernel.args still decides either.
@@ -234,8 +241,13 @@ final class Kernel {
             if (cpuDisplay) display = lighter;
             android.content.SharedPreferences prefs = c.getSharedPreferences(PhoneDisplay.PREFS, Context.MODE_PRIVATE);
             int scale = display == null ? 3 : display.scale;
-            runningWide = display != null && display.wide;
+            runningWide = boot.standardRetry ? null : Boolean.valueOf(display != null && display.wide);
             String geometry = display == null ? "1170x2532" : display.mode();
+            synchronized (boot) {
+                boot.geometry = geometry;
+                boot.wide16 = device == Device.PHONE16 && display != null && display.wide
+                        && !extra.contains("--phone-display") && !extra.contains("--panel");
+            }
             String suffix = device == Device.PHONE16 ? "-20G81" : "";
             int previous = geometry.equals(prefs.getString("boot-geometry" + suffix, ""))
                     ? prefs.getInt("boot-scale" + suffix, 0) : 0;
@@ -562,19 +574,33 @@ final class Kernel {
     }
 
     /** Recheck the confirmed boot under the switch lock. The Home signal can beat its observer. */
-    static synchronized boolean restartWaitingPhone(Context c, BootStats expected, boolean tryGpu) {
+    static synchronized boolean restartWaitingPhone(Context c, BootStats expected, BootStats.Waiting action) {
         Device phone = Device.current(c);
         if (expected == null || expected != stats || process == null || process != expected.child
                 || !phone.phone() || !hasFirmware(c)
                 || expected.waitsForFrame() != (phone == Device.PHONE16)) return false;
+        boolean tryGpu = action == BootStats.Waiting.MIXED_FIRST_ONLY;
+        boolean standard = action == BootStats.Waiting.FOLD_IDLE;
+        if (standard && (phone != Device.PHONE16 || Gpu.Mode16.current(c) != Gpu.Mode16.GPU
+                || !Gpu.gpu16Chosen(c) || shuttingDown)) return false;
         if (tryGpu && (phone != Device.PHONE16 || Gpu.Mode16.current(c) != Gpu.Mode16.APPS
                 || !Gpu.carries16(c))) return false;
         String report = BootDiagnostics.summary(c, expected);
         BootStats.Waiting stage = expected.waiting(android.os.SystemClock.elapsedRealtime());
         if (stage == null || stage == BootStats.Waiting.PREPARATION
                 || tryGpu != (stage == BootStats.Waiting.MIXED_FIRST_ONLY)
-                || (phone == Device.PHONE && HomeReady.isSince(c, 0))) return false;
+                || standard != (stage == BootStats.Waiting.FOLD_IDLE) || HomeReady.isSince(c, 0)) return false;
         BootDiagnostics.keepPrevious(c, report);
+        if (standard) {
+            java.util.List<String> extra = lines(new File(home(c), "ikernel.args"));
+            if (extra.contains("--phone-display") || extra.contains("--panel")
+                    || expected.waiting(android.os.SystemClock.elapsedRealtime()) != stage
+                    || HomeReady.isSince(c, 0) || Gpu.Mode16.current(c) != Gpu.Mode16.GPU
+                    || !Gpu.gpu16Chosen(c)) return false;
+            switchTo(c, phone);
+            boot(c, false, true);
+            return true;
+        }
         if (tryGpu) {
             // A second frame, a disconnected panel or a changed preference
             // while saving diagnostics cancels the proposed mode change.

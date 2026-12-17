@@ -1,8 +1,8 @@
-# iWinter 0.10.15
+# iWinter 0.10.16
 
-[Скачать APK для Android arm64](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/iwinter-v0.10.15/iWinter-0.10.15-arm64.apk) · [Релиз и контрольные суммы](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/iwinter-v0.10.15)
+[Скачать APK для Android arm64](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/iwinter-v0.10.16/iWinter-0.10.16-arm64.apk) · [Релиз и контрольные суммы](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/iwinter-v0.10.16)
 
-**Исправлена ошибка `linkat: permission denied` при подготовке iOS 16.6.1.** Обнови приложение поверх 0.10.14. Чтобы включить GPU для интерфейса, выбери **••• → Графика → Интерфейс и приложения на GPU → Перезапустить**. Повторно скачивать IPSW не нужно. Если в смешанном режиме приходит только первый кадр, через 45 секунд появляется кнопка перехода на GPU. Выход на домашний экран на физическом телефоне пока не подтверждён.
+**iOS 16.6.1 на Fold.** Установи APK поверх 0.10.15, оставь GPU включённым и открой прежнюю систему. iWinter восстановит параметры фоновых заданий из исходной копии на устройстве. После минуты без новых кадров на широком экране кнопка **Попробовать экран iPhone** позволяет один раз запустить систему в 1170 × 2532. Переустанавливать прошивку не нужно. [Что проверено и где искать сигнал Home](IWINTER.md#запуск-ios-1661).
 
 Если после загрузки iOS 16.6.1 на шаге 4 появилась ошибка `dyld shared region dynamic config data was not set`, установи обновление поверх старой версии. Выбери тот же профиль и нажми **Подготовить**. Кнопка **Удалить загрузку** сотрёт проверенные файлы.
 
@@ -13,8 +13,6 @@
 Нажми **•••** у края экрана, чтобы выбрать iOS, iPadOS, macOS или watchOS. Сохрани открытые документы перед переключением. Предыдущая система выключится.
 
 [Меню систем, перенос iOS из iDroid, складные экраны, Sileo и сборка](IWINTER.md)
-
-В этой ветке сценарии GitHub Actions исходного проекта хранятся в `.github/upstream-workflows`, чтобы не запускать их при публикации.
 
 This independent Android fork is based on tiann/iDroid v0.10. Use `scripts/build-iwinter.sh` for the iWinter APK and `scripts/test-iwinter.sh` for host checks. The upstream project information below describes iDroid. Its release links lead to the original app.
 

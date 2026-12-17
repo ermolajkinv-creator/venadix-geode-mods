@@ -17,7 +17,8 @@ final class BootHelp {
     private final Button button;
     private BootStats shown;
     private Dialogs.Modal dialog;
-    private boolean confirming, offerGpu;
+    private boolean confirming;
+    private BootStats.Waiting offer;
 
     BootHelp(Activity a) {
         activity = a;
@@ -55,12 +56,14 @@ final class BootHelp {
         long now = SystemClock.elapsedRealtime();
         BootStats.Waiting waiting = boot == null ? null : boot.help(now);
         boolean mixed = waiting == BootStats.Waiting.MIXED_FIRST_ONLY;
-        if (shown != null && (boot != shown || waiting == null || mixed != offerGpu)) hide();
+        boolean fold = waiting == BootStats.Waiting.FOLD_IDLE;
+        BootStats.Waiting action = (mixed || fold) ? waiting : null;
+        if (shown != null && (boot != shown || waiting == null || action != offer)) hide();
         if (waiting == null) return;
         shown = boot;
-        offerGpu = mixed;
-        if (mixed) {
-            button.setText(R.string.winter_boot16_try_gpu);
+        offer = action;
+        if (action != null) {
+            button.setText(mixed ? R.string.winter_boot16_try_gpu : R.string.winter_boot16_standard);
             button.setVisibility(View.VISIBLE);
             return;
         }
@@ -84,16 +87,19 @@ final class BootHelp {
 
     private void inspect(BootStats boot) {
         if (!current(boot) || (dialog != null && dialog.isShowing())) return;
-        if (offerGpu) {
-            if (boot.help(SystemClock.elapsedRealtime()) != BootStats.Waiting.MIXED_FIRST_ONLY) return;
+        final BootStats.Waiting action = offer;
+        if (action != null) {
+            if (boot.help(SystemClock.elapsedRealtime()) != action) return;
+            boolean fold = action == BootStats.Waiting.FOLD_IDLE;
             confirming = true;
-            dialog = Dialogs.builder(activity).setTitle(R.string.winter_gpu16_full)
-                    .setMessage(R.string.winter_boot16_first_only)
+            dialog = Dialogs.builder(activity)
+                    .setTitle(fold ? R.string.winter_boot16_standard : R.string.winter_gpu16_full)
+                    .setMessage(fold ? R.string.winter_boot16_standard_hint : R.string.winter_boot16_first_only)
                     .setNegativeButton(R.string.boot_wait, null)
                     .setNeutralButton(R.string.boot_hide, (d, w) -> {
                         if (current(boot)) { boot.dismissHelp(); hide(); }
                     })
-                    .setPositiveButton(R.string.boot_restart, (d, w) -> restart(boot, true)).show();
+                    .setPositiveButton(R.string.boot_restart, (d, w) -> restart(boot, action)).show();
             return;
         }
         confirming = false;
@@ -112,15 +118,15 @@ final class BootHelp {
         dialog = Dialogs.builder(activity).setTitle(R.string.nav_confirm_restart)
                 .setMessage(R.string.boot_confirm)
                 .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.boot_restart, (d, w) -> restart(boot, false)).show();
+                .setPositiveButton(R.string.boot_restart, (d, w) -> restart(boot, null)).show();
     }
 
-    private void restart(BootStats boot, boolean tryGpu) {
+    private void restart(BootStats boot, BootStats.Waiting action) {
         if (!current(boot) || !boot.beginRestart(SystemClock.elapsedRealtime())) return;
         hide();
         Context app = activity.getApplicationContext();
         new Thread(() -> {
-            boolean restarted = Kernel.restartWaitingPhone(app, boot, tryGpu);
+            boolean restarted = Kernel.restartWaitingPhone(app, boot, action);
             activity.runOnUiThread(() -> {
                 boot.endRestart();
                 if (restarted && !activity.isFinishing() && !activity.isDestroyed()) activity.recreate();

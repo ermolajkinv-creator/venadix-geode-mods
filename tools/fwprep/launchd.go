@@ -850,7 +850,7 @@ func jobCmd(args []string) error {
 		usage()
 	}
 	// An update to the experimental guest must never stage the modern
-	// helpers, change launchd jobs or reprocess an installed cryptex.
+	// helpers, reprocess the cryptex or replace custom launchd jobs.
 	if *overlay16 || phone16Version(*root) {
 		dir := filepath.Join(*root, "private/preboot/Cryptexes/OS", iosCacheDir)
 		if err := validatePhone16(*root, dir); err != nil {
@@ -866,6 +866,11 @@ func jobCmd(args []string) error {
 			fmt.Printf("20G81 IDSNWFlowAgent unchanged (%v)\n", err)
 		} else {
 			fmt.Println("20G81 IDSNWFlowAgent", status)
+		}
+		if status, err := startup16Jobs(*root, phone16JobsSHA); err != nil {
+			fmt.Printf("20G81 startup jobs unchanged (%v)\n", err)
+		} else {
+			fmt.Println("20G81 startup jobs", status)
 		}
 		return nil
 	}

@@ -15,22 +15,33 @@ import java.io.File;
  */
 final class HomeReady {
     private static final String NAME = "home-ready";
+    private static final String NAME16 = "iwinter-home-ready";
+    private static final String LISTENING16 = "iwinter-home-listening";
+    private final String marker;
+    private final boolean phone16;
     private static final String REBOOT_REQUEST = "reboot-request";
 
     private static File dir(Context c) {
+        if (Device.current(c) == Device.PHONE16)
+            return new File(Kernel.home(c), "root/private/var/mobile/Library/Caches");
         // Not /var/run: the boot makes that anew, and a watch on the one before sees nothing.
         return new File(Kernel.home(c), "root/private/var/idroid");
     }
 
     /** A new system is about to boot: what the last one said goes. */
     static void forget(Context c) {
+        if (Device.current(c) == Device.PHONE16) {
+            new File(dir(c), NAME16).delete();
+            new File(dir(c), LISTENING16).delete();
+            return;
+        }
         new File(dir(c), NAME).delete();
         new File(dir(c), REBOOT_REQUEST).delete();
     }
 
     /** Has the Home Screen of the system that runs been up for `ms`? */
     static boolean isSince(Context c, long ms) {
-        long at = new File(dir(c), NAME).lastModified();  // 0: there is none
+        long at = new File(dir(c), Device.current(c) == Device.PHONE16 ? NAME16 : NAME).lastModified();  // 0: there is none
         long age = System.currentTimeMillis() - at;
         return at != 0 && (age >= ms || age < 0);  // (negative: the clock was set back)
     }
@@ -49,6 +60,8 @@ final class HomeReady {
 
     HomeReady(Context c, PanelView panel, GuestShare share, Runnable onHomeReady) {
         this.dir = dir(c);
+        this.phone16 = Device.current(c) == Device.PHONE16;
+        this.marker = phone16 ? NAME16 : NAME;
         this.panel = panel;
         this.share = share;
         this.onHomeReady = onHomeReady;
@@ -63,7 +76,8 @@ final class HomeReady {
         observer = new FileObserver(dir.getPath(), FileObserver.MOVED_TO | FileObserver.CLOSE_WRITE | FileObserver.CREATE) {
             @Override
             public void onEvent(int event, String path) {
-                if (NAME.equals(path)) check();
+                if (marker.equals(path)) check();
+                else if (phone16) return;
                 else if (REBOOT_REQUEST.equals(path) && (event & FileObserver.MOVED_TO) != 0)
                     checkRebootRequest();
                 else if (SafeModeNotice.NAME.equals(path)
@@ -72,12 +86,12 @@ final class HomeReady {
             }
         };
         observer.startWatching();
-        checkRebootRequest();
+        if (!phone16) checkRebootRequest();
         check();
     }
 
     synchronized void stop() {
-        share.stop();
+        if (share != null) share.stop();
         if (observer != null) observer.stopWatching();
         observer = null;
     }
@@ -99,10 +113,11 @@ final class HomeReady {
 
     private synchronized void check() {
         if (observer == null) return;
-        File f = new File(dir, NAME);
+        File f = new File(dir, marker);
         boolean ready = f.exists();
         long stamp = ready ? f.lastModified() : 0L;
         panel.onReady(ready, stamp);
+        if (phone16) return; // No share, installer, safe mode or package requests on 16.
         SafeModeNotice.checkAndShow(activity);
         if (ready) {
             share.start();

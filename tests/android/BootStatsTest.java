@@ -80,6 +80,36 @@ public class BootStatsTest {
         if (cpu.first != 243000 || cpu.ready >= 0) throw new AssertionError("CPU frame");
     }
 
+    private static void foldIdle() {
+        // SM-F976B on 0.10.15. Four GPU presents can all be launch frames.
+        BootStats b = new BootStats(0, 0);
+        b.watchFrames();
+        b.gpu = b.wide16 = true;
+        b.launched = 100;
+        b.connection(2447);
+        b.sample(5011, 1, 120);
+        b.sample(12018, 4, 120);
+        expect(b, 72017, null);
+        expect(b, 72018, BootStats.Waiting.FOLD_IDLE);
+        if (!b.beginRestart(73000)) throw new AssertionError("no one-boot comparison");
+        expect(b, 74000, null);
+        b.endRestart();
+        b.resume(90000, 4);
+        expect(b, 149999, null);
+        expect(b, 150000, BootStats.Waiting.FOLD_IDLE);
+        b.standardRetry = true;
+        expect(b, 150001, null);
+        b.standardRetry = false;
+        b.wide16 = false;
+        expect(b, 150002, null);
+        b.wide16 = true;
+        b.sample(151000, 5, 120);
+        expect(b, 151001, null);
+        b.home(152000);
+        expect(b, 270000, null);
+        if (b.beginRestart(270010)) throw new AssertionError("Home must cancel recovery");
+    }
+
     private static void mixedFrameOffer() {
         BootStats b = new BootStats(1000, 77);
         b.watchFrames();
@@ -152,6 +182,7 @@ public class BootStatsTest {
         slowBoot();
         firstPicture();
         mixedFrameOffer();
+        foldIdle();
         metalDiagnostics();
         java.util.List<String> filtered = BootStats.withoutPhonePackageFlags(java.util.Arrays.asList(
                 "--sileo", "--guest-env", "VALUE=--tweaks", "--tweaks", "--gpu", "@host",

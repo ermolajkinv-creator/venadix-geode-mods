@@ -11,18 +11,19 @@ final class BootStats {
     long observedFrames;
     int displayHz;
     boolean failed, gpu, serviceGpu, appsGpu, avoidInPlace;
+    boolean wide16, standardRetry;
+    String geometry;
     private boolean metalLoop;
     Process child;
 
     // A long boot is a reason to offer help, never to decide the guest has hung.
     // First boot builds the LaunchServices database and Home Screen layout.
-    enum Waiting { PREPARATION, PANEL, FRAME, MIXED_FIRST_ONLY, HOME }
+    enum Waiting { PREPARATION, PANEL, FRAME, MIXED_FIRST_ONLY, FOLD_IDLE, HOME }
     private long foregroundSince;
     private long offerAt = -1;
     private boolean restarting, frameDriven, panelConnected;
 
-    // 20G81 has no Home marker writer. Offer diagnostics while waiting for
-    // display output, without mistaking a timeout or a frame for Home readiness.
+    // 20G81 shows frames immediately. Only the guest notification marks Home.
     synchronized void watchFrames() {
         frameDriven = true;
         offerAt = start + 30_000;
@@ -86,6 +87,13 @@ final class BootStats {
         if (frameDriven && gpu && appsGpu && observedFrames == 1
                 && now - Math.max(first, foregroundSince) >= 45_000)
             return Waiting.MIXED_FIRST_ONLY;
+        // On 20G81 the GPU may deliver the logo and a few subsequent
+        // presents, then go idle during wide startup. This only offers a
+        // one-boot comparison. Never reboot on a timer or on a static Home.
+        if (frameDriven && wide16 && gpu && !appsGpu && !standardRetry
+                && observedFrames > 0 && observedFrames <= 8 && last >= 0
+                && now - Math.max(last, foregroundSince) >= 60_000)
+            return Waiting.FOLD_IDLE;
         return frameDriven ? null : Waiting.HOME;
     }
 

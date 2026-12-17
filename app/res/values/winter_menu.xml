@@ -30,7 +30,8 @@
     <string name="winter_guest_note">Each system needs its own firmware. Download it from Apple or select a local IPSW. Tap an installed system to return to it.</string>
     <string name="winter_launch16">Starting iOS 16.6.1</string>
     <string name="winter_boot16_body">Keep iWinter open and the screen on. The splash screen closes when iOS sends a frame. After 30 seconds, you can check progress on the startup screen or use ••• → Diagnostics. This experimental system may stop before the Home Screen appears.</string>
-    <string name="winter_no_home16">unavailable on iOS 16</string>
+    <string name="winter_boot16_standard">Try iPhone size</string>
+    <string name="winter_boot16_standard_hint">If the Apple logo is still on screen, restart iOS 16 once at iPhone 14 resolution (1170 × 2532). The GPU stays on. Your Fold size returns on the next normal boot. Save open documents before restarting.</string>
     <string name="winter_boot16_log_hint">If the wait continues, open Settings → Diagnostics → Logs as text. Check the last lines of ikernel.log before restarting.</string>
     <string name="winter_boot16_metal_loop">The iOS display service (backboardd) stopped several times during Metal setup. Save the logs and try ••• → Graphics → CPU interface, GPU apps.</string>
     <string name="winter_boot16_gpu_hint">If no frame arrives, save the logs in Settings → Diagnostics. Try CPU interface, GPU apps in ••• → Graphics. This requires an iOS restart.</string>

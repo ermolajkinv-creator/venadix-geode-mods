@@ -33,7 +33,8 @@ final class GuestFiles {
         Device device = Device.current(c);
         if (device == Device.PHONE16) {
             // The upstream audio driver and app helpers require iOS 27.
-            // Refresh checked 20G81 overlays and the virtual NIC's IDS compatibility setting.
+            // Only the small 16.0 listener. fwprep validates the launchd cache separately.
+            copyCached(c, "assets/daemons-ios16/", new File(root, "usr/libexec"));
             refreshGuest(c, root, false, true);
             timeZone(root, device);
             registry(c, root);

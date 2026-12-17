@@ -93,8 +93,7 @@ final class BootDiagnostics {
             boot = a.getString(R.string.diag_boot,
                     b.ended() ? a.getString(R.string.diag_ended) : seconds(now, b.start),
                     seconds(b.launched, b.start), seconds(b.connected, b.start),
-                    seconds(b.first, b.start), b.waitsForFrame() ? a.getString(R.string.winter_no_home16)
-                            : seconds(b.ready, b.start),
+                    seconds(b.first, b.start), seconds(b.ready, b.start),
                     b.last < 0 ? "—" : seconds(now, b.last),
                     b.fps < 0 ? "—" : Long.toString(b.fps),
                     b.sampled < 0 ? "—" : seconds(now, b.sampled),
@@ -103,6 +102,8 @@ final class BootDiagnostics {
                     b.displayHz > 0 ? Integer.toString(b.displayHz) : "—");
             if (b.metalFailed())
                 boot = a.getString(R.string.winter_boot16_metal_loop) + "\n\n" + boot;
+            else if (b.waiting(now) == BootStats.Waiting.FOLD_IDLE)
+                boot = a.getString(R.string.winter_boot16_standard_hint) + "\n\n" + boot;
             else if (b.waiting(now) == BootStats.Waiting.MIXED_FIRST_ONLY)
                 boot = a.getString(R.string.winter_boot16_mixed_hint) + "\n\n" + boot;
             else if (b.waitsForFrame() && !b.ended() && b.first < 0 && now - b.start >= 30_000)

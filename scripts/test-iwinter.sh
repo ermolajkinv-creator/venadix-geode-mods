@@ -25,6 +25,15 @@ python3 tests/android/test_translations.py
 if [[ -n "${IWINTER_QEMU_ARM64:-}" ]]; then
     cxx="${ANDROID_NDK:?Set ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android33-clang++"
     flags=(-std=gnu++20 -O2 -fno-exceptions -fno-rtti -ffunction-sections -fdata-sections -pthread -static -Wl,--gc-sections)
+    (
+        test_dir=$(mktemp -d)
+        trap 'rm -rf "$test_dir"' EXIT
+        cc="${cxx%++}"
+        "$cc" -std=c17 -O2 -Wall -Wextra -Werror -fblocks -static tests/host/home16test.c -o "$test_dir/listener"
+        runner=$(realpath "$IWINTER_QEMU_ARM64")
+        cd "$test_dir"
+        "$runner" -cpu cortex-a72 ./listener
+    )
     python3 tests/host/gpu16warmup.py "$cxx" "$IWINTER_QEMU_ARM64"
     "$cxx" "${flags[@]}" tests/host/threadinfotest.cpp kernel/{mig,signals}.cpp -o "$D/migtest"
     "$cxx" "${flags[@]}" tests/host/msgtest.cpp kernel/{ipc,shm,counter}.cpp -o "$D/ipctest"

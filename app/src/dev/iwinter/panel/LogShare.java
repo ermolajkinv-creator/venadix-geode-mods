@@ -87,7 +87,21 @@ final class LogShare {
                         .append(" first_frame=").append(elapsed(boot.first, boot.start))
                         .append(" observed_frames=").append(boot.observedFrames)
                         .append(" last_frame=").append(elapsed(boot.last, boot.start)).append('\n');
+                text.append("20G81 startup: geometry=").append(boot.geometry)
+                        .append(" standard_retry=").append(boot.standardRetry)
+                        .append(" home_signal=").append(elapsed(boot.ready, boot.start))
+                        .append(" sampled=").append(elapsed(boot.sampled, boot.start))
+                        .append('\n');
             }
+        }
+        if (launched) {
+            File mobile = new File(home, "root/private/var/mobile/Library");
+            File caches = new File(mobile, "Caches");
+            text.append("20G81 SpringBoard: listening=")
+                    .append(new File(caches, "iwinter-home-listening").isFile())
+                    .append(" finished=").append(new File(caches, "iwinter-home-ready").isFile())
+                    .append(" icon_state_present=").append(new File(mobile, "SpringBoard/IconState.plist").isFile())
+                    .append('\n');
         }
         if (!launched) text.append("20G81 boot request: unknown (saved logs below)\n");
         appendExcerpt(text, new File(home, "fwprep-job.log"), 1024);

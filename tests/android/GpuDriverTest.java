@@ -102,6 +102,8 @@ public class GpuDriverTest {
             b.connection(1300);
             StringBuilder cpu = new StringBuilder();
             LogShare.appendPhone16(cpu, home, b);
+            if (cpu.indexOf("home_signal=none") < 0 || cpu.indexOf("finished=false") < 0)
+                throw new AssertionError("a connected panel is not Home");
             String text = cpu.toString();
             if (text.contains("pipeline refused") || text.contains("old probe") || text.contains("kev B")
                     || !text.contains("panel=300ms first_frame=none") || !text.contains("ikernel: panel link")
