@@ -1,6 +1,6 @@
 # iWinter 0.10.16
 
-[Скачать APK для Android arm64](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/iwinter-v0.10.16/iWinter-0.10.16-arm64.apk) · [Релиз и контрольные суммы](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/iwinter-v0.10.16)
+[Скачать APK для Android arm64](https://github.com/ermolajkinv-creator/venadix-geode-mods/blob/9e6eb1be73b0a09e25b4c330616d59f1a134e7d9/iWinter-0.10.16-arm64.apk?raw=1) · [Релиз и контрольные суммы](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/iwinter-v0.10.16)
 
 **iOS 16.6.1 на Fold.** Установи APK поверх 0.10.15, оставь GPU включённым и открой прежнюю систему. iWinter восстановит параметры фоновых заданий из исходной копии на устройстве. После минуты без новых кадров на широком экране кнопка **Попробовать экран iPhone** позволяет один раз запустить систему в 1170 × 2532. Переустанавливать прошивку не нужно. [Что проверено и где искать сигнал Home](IWINTER.md#запуск-ios-1661).
 
