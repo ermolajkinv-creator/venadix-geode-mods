@@ -86,8 +86,34 @@ final class GuestQuickActions {
                 close();
                 show();
             });
+        else if (current == Device.PHONE16 && (Gpu.carries16(activity) || Gpu.gpu16Chosen(activity)))
+            picker.setNeutralButton(R.string.winter_gpu16_short, (d, which) -> {
+                close();
+                graphics16();
+            });
         else picker.setNegativeButton(android.R.string.cancel, null);
         track(picker.show());
+    }
+
+    private void graphics16() {
+        if (Device.current(activity) != Device.PHONE16 || restarting) return;
+        BootStats boot = Kernel.stats;
+        boolean runningGpu = Gpu.gpu16Chosen(activity);
+        if (boot != null) {
+            synchronized (boot) {
+                if (boot.launched >= 0 && !boot.failed) runningGpu = boot.gpu;
+            }
+        }
+        final boolean wasGpu = runningGpu;
+        track(Dialogs.builder(activity)
+                .setTitle(wasGpu ? R.string.winter_gpu16_to_cpu : R.string.winter_gpu16_to_gpu)
+                .setMessage(activity.getString(R.string.winter_gpu16_restart))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.winter_restart, (dlg, which) -> {
+                    if (Device.current(activity) != Device.PHONE16 || restarting) return;
+                    Gpu.chooseCpu(activity, wasGpu);
+                    restart();
+                }).show());
     }
 
     private void openSettings() {

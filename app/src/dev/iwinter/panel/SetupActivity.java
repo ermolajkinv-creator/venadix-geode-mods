@@ -449,7 +449,7 @@ public final class SetupActivity extends Activity {
 
     /** Whether iOS will draw on the CPU; null while the GPU has not answered for this device. */
     private Boolean cpuRendering() {
-        if (Device.current(this) == Device.PHONE16) return true;
+        if (Device.current(this) == Device.PHONE16) return !Gpu.gpu16Chosen(this);
         if (gpu == null || gpuFor != Device.current(this)) return null;
         return gpu.cpuRendering();
     }
@@ -572,17 +572,39 @@ public final class SetupActivity extends Activity {
         }, "gpu probe").start();
     }
 
+    private void gpu16() {
+        text(body, getString(R.string.winter_gpu16_detail), 15, WHITE);
+        askGpu();
+        boolean checked = gpuFor == Device.PHONE16 && gpu != null;
+        boolean capable = checked && (gpu == Gpu.Probe.YES || gpu == Gpu.Probe.EXPERIMENTAL);
+        boolean useGpu = capable && Gpu.gpu16Chosen(this) && !bootRefused();
+        boolean useCpu = cpuAllowed();
+        if (bootRefused()) text(body, getString(R.string.winter_gpu16_failed), 14, AMBER);
+        if (!checked) text(body, getString(R.string.gpu_checking), 15, GREY);
+        else if (!capable) text(body, getString(R.string.winter_gpu16_unavailable), 14, AMBER);
+        else if (useGpu) item(R.string.gpu_title, getString(R.string.winter_gpu16_active), GREEN);
+        else {
+            Button enable = button(body, getString(R.string.winter_gpu16_enable), v -> {
+                Gpu.chooseCpu(this, false);
+                if (bootRefused()) {
+                    startActivity(new Intent(this, MainActivity.class));
+                    finish();
+                } else render();
+            });
+            primary(enable);
+        }
+        if (useCpu) item(R.string.gpu_title, getString(R.string.winter_cpu16), GREEN);
+        else button(body, getString(R.string.gpu_cpu_anyway), v -> chooseCpu());
+        if (!useCpu && !useGpu) {
+            offerCancelDownload();
+            next.setEnabled(false);
+        }
+    }
+
     private void gpu() {
         title.setText(words(getText(R.string.gpu_title)));
         if (Device.current(this) == Device.PHONE16) {
-            text(body, getString(R.string.winter_ios16_exp), 16, AMBER);
-            if (!cpuAllowed()) {
-                button(body, getString(R.string.gpu_cpu_anyway), v -> chooseCpu());
-                offerCancelDownload();
-                next.setEnabled(false);
-            } else {
-                item(R.string.gpu_title, getString(R.string.winter_cpu16), GREEN);
-            }
+            gpu16();
             return;
         }
         text(body, getString(R.string.gpu_body), 16, WHITE);

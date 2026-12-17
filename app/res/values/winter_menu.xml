@@ -1,7 +1,17 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <string name="winter_experimental">Experimental</string>
-    <string name="winter_ios16_exp">iOS 16.6.1 uses separate storage. The Home Screen may fail to start. Only slow CPU rendering is available. Sileo, IPA installation and the iOS 27 import are unavailable here.</string>
+    <string name="winter_ios16_exp">iOS 16.6.1 uses separate storage. GPU rendering and Home Screen startup are experimental. Sileo, IPA installation and the iOS 27 import are unavailable here.</string>
+    <string name="winter_gpu16_title">GPU for iOS 16</string>
+    <string name="winter_gpu16_short">Graphics</string>
+    <string name="winter_gpu16_enable">Try GPU</string>
+    <string name="winter_gpu16_active">GPU selected for iOS 16</string>
+    <string name="winter_gpu16_detail">iWinter checks Vulkan on Android. The iOS 16 Metal driver is experimental. If the screen stays black, use ••• → Graphics to return to CPU rendering. CPU rendering can be slow.</string>
+    <string name="winter_gpu16_failed">The GPU could not start. Choose CPU rendering to continue or retry the GPU.</string>
+    <string name="winter_gpu16_unavailable">GPU acceleration is unavailable on this device or build. You can use CPU rendering.</string>
+    <string name="winter_gpu16_to_cpu">Switch to CPU?</string>
+    <string name="winter_gpu16_to_gpu">Try the GPU?</string>
+    <string name="winter_gpu16_restart">Save your work. iOS 16 will restart. The GPU driver is experimental. CPU rendering can be slow.</string>
     <string name="winter_cpu16">CPU rendering enabled for iOS 16</string>
     <string name="winter_system_menu">iWinter systems</string>
     <string name="winter_menu_toggle">Floating menu button</string>

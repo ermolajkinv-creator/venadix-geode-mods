@@ -1,7 +1,17 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <string name="winter_experimental">Тестовая</string>
-    <string name="winter_ios16_exp">iOS 16.6.1 установится отдельно. Домашний экран может не запуститься. Доступна только медленная отрисовка на процессоре. В этом профиле нет Sileo, установки IPA и импорта из iOS 27.</string>
+    <string name="winter_ios16_exp">iOS 16.6.1 установится отдельно. Ускорение GPU и запуск домашнего экрана пока тестируются. В этом профиле нет Sileo, установки IPA и импорта из iOS 27.</string>
+    <string name="winter_gpu16_title">GPU для iOS 16</string>
+    <string name="winter_gpu16_short">Графика</string>
+    <string name="winter_gpu16_enable">Попробовать GPU</string>
+    <string name="winter_gpu16_active">Для iOS 16 выбран GPU</string>
+    <string name="winter_gpu16_detail">iWinter проверяет Vulkan на Android. Драйвер Metal для iOS 16 пока тестируется. Если экран останется чёрным, нажми «••• → Графика» и вернись на CPU. На CPU интерфейс может тормозить.</string>
+    <string name="winter_gpu16_failed">GPU не запустился. Можно выбрать CPU или повторить попытку с GPU.</string>
+    <string name="winter_gpu16_unavailable">В этой сборке или на этом устройстве ускорение GPU недоступно. Можно выбрать CPU.</string>
+    <string name="winter_gpu16_to_cpu">Перейти на CPU?</string>
+    <string name="winter_gpu16_to_gpu">Попробовать GPU?</string>
+    <string name="winter_gpu16_restart">Сохрани открытые документы. iOS 16 перезапустится. Драйвер GPU пока тестируется, на CPU интерфейс может тормозить.</string>
     <string name="winter_cpu16">Отрисовка на процессоре включена для iOS 16</string>
     <string name="winter_system_menu">Системы iWinter</string>
     <string name="winter_menu_toggle">Плавающая кнопка меню</string>

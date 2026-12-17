@@ -34,6 +34,7 @@ final class Gpu {
     private static final String SOCKET = "@dev.iwinter.panel.gpu";
     /** The Metal bundle: the phone's, the watch's, and macOS's (Contents/MacOS layout). */
     private static final String BUNDLE = "assets/gpu/reims-graphics.bundle/";
+    private static final String BUNDLE16 = "assets/gpu-ios16/reims-graphics.bundle/";
     private static final String WATCH_BUNDLE = "assets/gpu-watch/reims-graphics.bundle/";
     private static final String MAC_BUNDLE = "assets/gpu-mac/reims-graphics.bundle/";
     /** The GPU's host, as the package carries it. */
@@ -133,7 +134,35 @@ final class Gpu {
     }
 
     static void chooseCpu(Context c, boolean on) {
-        c.getSharedPreferences("panel", Context.MODE_PRIVATE).edit().putBoolean(cpuPref(c), on).apply();
+        android.content.SharedPreferences.Editor prefs = c.getSharedPreferences("panel", Context.MODE_PRIVATE).edit();
+        if (Device.current(c) == Device.PHONE16) prefs.putBoolean("gpu_20G81", !on);
+        prefs.putBoolean(cpuPref(c), on).apply();
+    }
+
+    /** Existing 0.10.3 installations stay on CPU until explicitly switched. */
+    static boolean gpu16Chosen(Context c) {
+        return Device.current(c) == Device.PHONE16 && !cpuChosen(c)
+                && c.getSharedPreferences("panel", Context.MODE_PRIVATE).getBoolean("gpu_20G81", false);
+    }
+
+    static boolean carries16(Context c) {
+        if (!supportsHost()) return false;
+        // Use the same APK entries as BundleAssets.install, including the empty wire marker.
+        try (java.util.zip.ZipFile apk = new java.util.zip.ZipFile(c.getApplicationInfo().sourceDir)) {
+            java.util.zip.ZipEntry binary = apk.getEntry(BUNDLE16 + "reims-graphics");
+            return binary != null && binary.getSize() > 0 && apk.getEntry(BUNDLE16 + "wire-version-3") != null;
+        } catch (IOException missing) {
+            return false;
+        }
+    }
+
+    static String bundleFor(Device device) {
+        switch (device) {
+            case PHONE16: return BUNDLE16;
+            case MAC: return MAC_BUNDLE;
+            case WATCH: return WATCH_BUNDLE;
+            default: return BUNDLE;
+        }
     }
 
     /**
@@ -175,7 +204,8 @@ final class Gpu {
         try {
             Device device = Device.current(c);
             File bundleDst = new File(home, "root/System/Library/Extensions/reims-graphics.bundle");
-            String bundleAsset = device == Device.WATCH ? WATCH_BUNDLE : device == Device.MAC ? MAC_BUNDLE : BUNDLE;
+            if (device == Device.PHONE16 && (!gpu16Chosen(c) || !carries16(c))) return Collections.emptyList();
+            String bundleAsset = bundleFor(device);
             if (!installBundle(c, bundleAsset, bundleDst)) {
                 boolean hasMacBundle = device == Device.MAC
                         && new File(bundleDst, "Contents/MacOS/reims-graphics").exists();
@@ -298,7 +328,9 @@ final class Gpu {
      * package carries them. A few seconds; not on the main thread.
      */
     static Probe probe(Context c) {
-        if (Device.current(c) == Device.PHONE16 || !supportsHost()) return Probe.NO_HOST;
+        if (!supportsHost()) return Probe.NO_HOST;
+        if (Device.current(c) == Device.PHONE16 && (!carries16(c)
+                || new File(Kernel.home(c), "no-gpu").exists())) return Probe.NO_HOST;
         File host = new File(c.getApplicationInfo().nativeLibraryDir, HOST);
         if (!host.exists()) return Probe.NO_HOST;
         File home = Kernel.home(c);
@@ -370,7 +402,11 @@ final class Gpu {
     /** Without the attempts that leave iOS drawn on the CPU (a host for the wallpapers alone), unless allowed. */
     static List<Attempt> attempts(Device device, List<Driver> drivers, boolean shim, boolean appsOnly, boolean cpu) {
         List<Attempt> order = attempts(device, drivers, shim, appsOnly);
-        if (!cpu) order.removeIf(a -> a.probe.cpuRendering());
+        // The 24B156 software compositor hooks are absent on 20G81. A partial
+        // host result cannot qualify as an accelerated iOS 16 display.
+        if (device == Device.PHONE16)
+            order.removeIf(a -> a.probe != Probe.YES && a.probe != Probe.EXPERIMENTAL);
+        else if (!cpu) order.removeIf(a -> a.probe.cpuRendering());
         return order;
     }
 

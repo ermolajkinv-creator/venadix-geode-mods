@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # Builds the GPU path's three parts into build/gpu (the sources: scripts/gpu-sources.sh).
-#   scripts/build-gpu.sh [lib] [bundle] [host] [record] [driver | shim]     (default: lib bundle host)
+#   scripts/build-gpu.sh [lib] [bundle | bundle16] [host] [record] [driver | shim]     (default: lib bundle host)
 #
 #   lib     reims-vgpu's host library for Android arm64, laid out as `cargo xtask dist` lays
 #           one out on Linux: build/gpu/dist/lib/libreims_vgpu.so, bin/reims-vgpu-compile (the
@@ -13,6 +13,7 @@
 #   bundle  reims-vgpu's guest Metal bundle for iOS (arm64e), out of its tree:
 #           build/gpu/bundle/reims-graphics.bundle. Needs the iOS SDK; the private IOGPU
 #           framework, which the SDK lacks, is linked against gpu/bundle/compat's stub.
+#   bundle16  build only the iOS 16 arm64e guest driver in build/gpu/bundle-ios16.
 #   host    gpu-host (gpu/host), against the library: build/gpu/host/bin, with the library
 #           and its helper beside it as they go to the device (the library is looked for in
 #           ../lib, and beside the host, where an app's package has it).
@@ -60,7 +61,9 @@ build_lib() {
 
 build_bundle() {
     local SRC=$RVG/guest/bundle OUT=$GPU_OUT/bundle COMPAT=$REPO/gpu/bundle/compat
-    local SDK MIN=${IOS_MIN:-27.0} JOBS=${JOBS:-10} OBJ=$GPU_OUT/bundle/obj
+    local SDK MIN=${IOS_MIN:-27.0} JOBS=${JOBS:-10}
+    if [ "${1:-}" = ios16 ]; then OUT=$GPU_OUT/bundle-ios16; MIN=16.0; fi
+    local OBJ=$OUT/obj
     SDK=$(xcrun --sdk iphoneos --show-sdk-path)
     mkdir -p "$OBJ"
     local COMMON="-arch arm64e -isysroot $SDK -miphoneos-version-min=$MIN -std=c++17 -Os -Wall -Wextra -Werror \
@@ -110,6 +113,11 @@ build_bundle() {
     echo "compiled: $(grep -c '^ok' "$OBJ/status.txt") ok, $(grep -c '^FAIL' "$OBJ/status.txt" || true) failed (logs in $OBJ)"
     ! grep -q '^FAIL' "$OBJ/status.txt" || exit 1
 
+    if [ "${1:-}" = ios16 ]; then
+        xcrun clang -arch arm64e -isysroot "$SDK" -miphoneos-version-min="$MIN" -fobjc-arc -Os -Wall -Werror \
+            -c "$COMPAT/ios16/RgfxIOS16Compat.m" -o "$OBJ/ios16-compat.o"
+    fi
+
     # IOGPU, private (no SDK has it): the device class's superclass is a link-time
     # dependency, bound two-level so dyld loads IOGPU with the bundle; compat's stub names it.
     local B=$OUT/reims-graphics.bundle WIRE
@@ -125,6 +133,11 @@ build_bundle() {
     : > "$B/wire-version-$WIRE"
     codesign --force --sign - "$B"
     echo "built $B (wire $WIRE)"
+    if [ "${1:-}" = ios16 ]; then
+        codesign --verify --strict "$B"
+        xcrun vtool -show-build "$B/reims-graphics" | grep -Eq 'minos 16[.]0( |$)'
+        return
+    fi
     # The watch's: the same objects linked once more and marked as watchOS's. The watchOS SDK
     # has no Metal, IOKit or IOSurface to build against; the watch's firmware has all three
     # under the same names, less two constants of Metal that compat/watch defines.
@@ -345,11 +358,12 @@ for part in "$@"; do
     case "$part" in
         lib) build_lib ;;
         bundle) build_bundle ;;
+        bundle16) build_bundle ios16 ;;
         host) build_host ;;
         record) build_record ;;
         driver) build_driver ;;
         shim) build_shim ;;
-        *) echo "build-gpu.sh: no part '$part' (lib, bundle, host, record, driver, shim)" >&2; exit 2 ;;
+        *) echo "build-gpu.sh: no part '$part' (lib, bundle, bundle16, host, record, driver, shim)" >&2; exit 2 ;;
     esac
 done
 

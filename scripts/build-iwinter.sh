@@ -27,14 +27,32 @@ O=$(mktemp -d "$D/temp.XXXXXX")
 trap 'rm -rf "$O"' EXIT
 mkdir -p "$O"/{gen,stub,classes,dex}
 "$BT/aapt2" compile --dir app/res -o "$O/res.zip"
-"$BT/aapt2" link --debug-mode -o "$O/app.apk" -I "$JAR" --manifest app/AndroidManifest.xml --java "$O/gen" --version-code 10003 --version-name "0.10.3" "$O/res.zip"
+"$BT/aapt2" link --debug-mode -o "$O/app.apk" -I "$JAR" --manifest app/AndroidManifest.xml --java "$O/gen" --version-code 10004 --version-name "0.10.4" "$O/res.zip"
 javac --release 8 -Xlint:-options -cp "$JAR" -d "$O/stub" $(find app/hidden-api -name '*.java')
 javac --release 8 -Xlint:-options -cp "$JAR:$O/stub:app/libs/runtime/*" -d "$O/classes" $(find app/src "$O/gen" -name '*.java')
+# Test renderer choice against the Java sources compiled for this APK.
+javac --release 11 -cp "$JAR:$O/stub:$O/classes" -d "$O/test" tests/android/GpuDriverTest.java
+java -cp "$O/test:$O/classes:$O/stub:$JAR" dev.iwinter.panel.GpuDriverTest
 find "$O/classes" -name '*.class' > "$O/dexargs"
 printf '%s\n' app/libs/runtime/*.jar >> "$O/dexargs"
 "$BT/d8" --min-api 26 --lib "$JAR" --output "$O/dex" "@$O/dexargs"
 # Only unchanged guest assets and runtime components. Never reuse DEX, resources or signatures.
 unzip -qq "$APK" 'assets/*' 'lib/arm64-v8a/*' -d "$O"
+# Separate arm64e Metal driver. Never substitute the upstream iOS 27 binary.
+GPU16=build/gpu/bundle-ios16/reims-graphics.bundle
+if [ -n "${IWINTER_GPU16_ZIP:-}" ]; then
+    echo "14e283d0d24d1015b029bfcd2733e82d187768082d4efaad8f604ebd8cad5c62  $IWINTER_GPU16_ZIP" | sha256sum -c -
+    unzip -qq "$IWINTER_GPU16_ZIP" -d "$O/gpu16"
+    GPU16="$O/gpu16/reims-graphics.bundle"
+    test -d "$GPU16"
+fi
+if [ -d "$GPU16" ]; then
+    python3 scripts/check-gpu16.py "$GPU16"
+    mkdir -p "$O/assets/gpu-ios16"
+    cp -R "$GPU16" "$O/assets/gpu-ios16/"
+else
+    echo "No iOS 16 driver found. This build only offers CPU for 20G81." >&2
+fi
 LIB="$O/lib/arm64-v8a"
 "$BIN/llvm-strip" -o "$LIB/libikernel.so" build/android/ikernel
 cp build/android/fwprep "$LIB/libfwprep.so"

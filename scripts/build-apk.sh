@@ -78,7 +78,7 @@ CXX="$NDK/toolchains/llvm/prebuilt/$(ls "$NDK/toolchains/llvm/prebuilt" | head -
 # host, its library and the library's compile helper, programs named as libraries like
 # ikernel, without their debug information; and iOS's side, the Metal bundle, as assets
 # the app puts into the root (app/src/.../Gpu.java).
-if [ -f build/gpu/host/bin/gpu-host ] && { [ -d build/gpu/bundle/reims-graphics.bundle ] || [ -d build/gpu/bundle-mac/reims-graphics.bundle ]; }; then
+if [ -f build/gpu/host/bin/gpu-host ] && { [ -d build/gpu/bundle/reims-graphics.bundle ] || [ -d build/gpu/bundle-mac/reims-graphics.bundle ] || [ -d build/gpu/bundle-ios16/reims-graphics.bundle ]; }; then
   STRIP="$(dirname "$CC")/llvm-strip"
   "$STRIP" -o "$O/lib/arm64-v8a/libgpuhost.so" build/gpu/host/bin/gpu-host
   "$STRIP" -o "$O/lib/arm64-v8a/libreims_vgpu.so" build/gpu/host/lib/libreims_vgpu.so
@@ -88,6 +88,12 @@ if [ -f build/gpu/host/bin/gpu-host ] && { [ -d build/gpu/bundle/reims-graphics.
     mkdir -p "$O/assets/gpu"
     cp -R build/gpu/bundle/reims-graphics.bundle "$O/assets/gpu/"
     GPU_ASSETS="$GPU_ASSETS assets/gpu"
+  fi
+  if [ -d build/gpu/bundle-ios16/reims-graphics.bundle ]; then
+    python3 scripts/check-gpu16.py build/gpu/bundle-ios16/reims-graphics.bundle
+    mkdir -p "$O/assets/gpu-ios16"
+    cp -R build/gpu/bundle-ios16/reims-graphics.bundle "$O/assets/gpu-ios16/"
+    GPU_ASSETS="$GPU_ASSETS assets/gpu-ios16"
   fi
   # The watch's (build-gpu.sh bundle), where it is built.
   if [ -d build/gpu/bundle-watch/reims-graphics.bundle ]; then

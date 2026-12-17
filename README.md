@@ -1,8 +1,8 @@
-# iWinter 0.10.3
+# iWinter 0.10.4
 
-[Скачать APK для Android arm64](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/iwinter-v0.10.3/iWinter-0.10.3-arm64.apk) · [Релиз и контрольные суммы](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/iwinter-v0.10.3)
+[Скачать APK для Android arm64](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/iwinter-v0.10.4/iWinter-0.10.4-arm64.apk) · [Релиз и контрольные суммы](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/iwinter-v0.10.4)
 
-**Тестовый профиль iOS 16.6.1 (20G81) для iPhone 14** хранится отдельно от iOS 27.2.1. Проверены подготовка компонентов и переключение профилей. Загрузка до домашнего экрана на Android arm64 пока не подтверждена. [Установка и ограничения](IWINTER.md#ios-1661)
+**Тестовый профиль iOS 16.6.1 (20G81) для iPhone 14** хранится отдельно от iOS 27.2.1. Добавлен отдельный экспериментальный драйвер Metal для iOS 16. На экране проверки выбери **Попробовать GPU**. На установленной iOS 16 нажми **••• → Графика** для смены режима с перезапуском. Загрузка домашнего экрана и вывод кадров на телефоне arm64 пока не подтверждены. [Установка и ограничения](IWINTER.md#ios-1661)
 
 Нажми **•••** у края экрана, чтобы выбрать iOS, iPadOS, macOS или watchOS. Сохрани открытые документы перед переключением. Предыдущая система выключится.
 

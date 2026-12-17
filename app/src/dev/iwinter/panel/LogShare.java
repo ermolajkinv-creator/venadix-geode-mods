@@ -56,6 +56,12 @@ final class LogShare {
     static String excerpt(Context c) {
         File home = Kernel.home(c);
         StringBuilder text = new StringBuilder(SettingsActivity.device(c));
+        if (Device.current(c) == Device.PHONE16) {
+            text.append("\n20G81 rendering preference: ")
+                    .append(Gpu.gpu16Chosen(c) ? "GPU" : Gpu.cpuChosen(c) ? "CPU" : "unset")
+                    .append("\n");
+            appendExcerpt(text, new File(home, "gpu-host.log"), 8192);
+        }
         appendExcerpt(text, new File(home, "gpu-probe.log"), 8192);
         appendExcerpt(text, new File(home, "ikernel.log"), 24576);
         return text.toString();

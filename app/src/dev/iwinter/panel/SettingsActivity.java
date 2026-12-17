@@ -972,7 +972,10 @@ public final class SettingsActivity extends Activity {
                             + " " + searchTranslations(mode.detail),
                     R.drawable.ic_ui_home_display, indigo);
         }
-        if (Gpu.cpuChosen(this)) {
+        if (current == Device.PHONE16) {
+            indexSetting(R.string.winter_gpu16_title, "metal vulkan cpu gpu графика ускорение",
+                    Page.DISPLAY, R.drawable.ic_ui_home_display, indigo);
+        } else if (Gpu.cpuChosen(this)) {
             indexSetting(R.string.settings_cpu_rendering,
                     "cpu software rendering gpu 渲染 软件 显卡", Page.DISPLAY,
                     R.drawable.ic_ui_home_display, indigo);
@@ -1439,7 +1442,15 @@ public final class SettingsActivity extends Activity {
         ui.row(rate, getString(R.string.settings_refresh), getString(refresh.detail),
                 R.string.settings_refresh_help, v -> chooseRefreshMode(refresh));
         ui.footer(rate, Device.current(this).words(getString(R.string.display_next_boot)));
-        if (Gpu.cpuChosen(this)) {
+        if (current == Device.PHONE16) {
+            LinearLayout gpu16 = group(null);
+            if (Gpu.carries16(this)) {
+                ui.switchRow(gpu16, getString(R.string.winter_gpu16_title),
+                        getString(R.string.winter_gpu16_detail), Gpu.gpu16Chosen(this),
+                        (button, enabled) -> Gpu.chooseCpu(this, !enabled));
+                ui.footer(gpu16, getString(R.string.display_next_boot));
+            } else ui.footer(gpu16, getString(R.string.winter_gpu16_unavailable));
+        } else if (Gpu.cpuChosen(this)) {
             // Chosen in the guide, where the GPU could not draw for iOS: turned off from here.
             LinearLayout cpu = group(null);
             ui.switchRow(cpu, getString(R.string.settings_cpu_rendering),

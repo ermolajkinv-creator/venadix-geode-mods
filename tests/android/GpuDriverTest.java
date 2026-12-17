@@ -16,6 +16,21 @@ public class GpuDriverTest {
     private static void checkAttempts() {
         List<Gpu.Driver> system = Arrays.asList(Gpu.Driver.SYSTEM);
         List<Gpu.Driver> bundled = Arrays.asList(Gpu.Driver.TURNIP, Gpu.Driver.SYSTEM, Gpu.Driver.PANVK);
+        if (!Gpu.bundleFor(Device.PHONE16).equals("assets/gpu-ios16/reims-graphics.bundle/")
+                || !Gpu.bundleFor(Device.PHONE).equals("assets/gpu/reims-graphics.bundle/")
+                || !Gpu.bundleFor(Device.PAD).equals(Gpu.bundleFor(Device.PHONE))
+                || !Gpu.bundleFor(Device.WATCH).startsWith("assets/gpu-watch/")
+                || !Gpu.bundleFor(Device.MAC).startsWith("assets/gpu-mac/"))
+            throw new AssertionError("incorrect Metal driver for guest version");
+        for (boolean cpu : new boolean[]{true, false}) {
+            List<Gpu.Attempt> legacy = Gpu.attempts(Device.PHONE16, bundled, true, false, cpu);
+            if (legacy.isEmpty()) throw new AssertionError("missing iOS 16 GPU attempts");
+            for (Gpu.Attempt a : legacy)
+                if (a.probe != Gpu.Probe.YES && a.probe != Gpu.Probe.EXPERIMENTAL)
+                    throw new AssertionError("partial renderer for iOS 16");
+            if (!Gpu.attempts(Device.PHONE16, system, true, true, cpu).isEmpty())
+                throw new AssertionError("apps-only is not an accelerated display");
+        }
         // All normal drivers, in the requested order, before any small-floor attempt.
         List<Gpu.Attempt> phone = Gpu.attempts(Device.PHONE, bundled, true, false);
         checkAttempt(phone.get(0), Gpu.Driver.TURNIP, false, false, Gpu.Probe.YES);

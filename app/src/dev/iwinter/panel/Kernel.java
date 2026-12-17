@@ -190,7 +190,7 @@ final class Kernel {
             if (device.ios()) Locales.apply(c, root);  // Android's languages, region, clock format
         };
         java.util.List<String> gpu;
-        if (safe || device == Device.PHONE16) {
+        if (safe || (device == Device.PHONE16 && !Gpu.gpu16Chosen(c))) {
             guestPrep.run();
             gpu = java.util.Collections.emptyList();
         } else {
