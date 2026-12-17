@@ -1,4 +1,4 @@
-[Скачать iWinter 0.10.16 для Android arm64](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/iwinter-v0.10.16/iWinter-0.10.16-arm64.apk) · [Инструкция](https://github.com/ermolajkinv-creator/venadix-geode-mods/blob/3dd7576fe14e6feb3f6f435ac26b1a7f6a77cd25/IWINTER.md)
+[Скачать iWinter 0.10.16 для Android arm64](https://github.com/ermolajkinv-creator/venadix-geode-mods/blob/9e6eb1be73b0a09e25b4c330616d59f1a134e7d9/iWinter-0.10.16-arm64.apk?raw=1) · [Инструкция](https://github.com/ermolajkinv-creator/venadix-geode-mods/blob/d8627bf181810aba35a37eff38866921bdfbce6e/IWINTER.md) · [Все файлы и SHA-256](https://github.com/ermolajkinv-creator/venadix-geode-mods/tree/downloads/iwinter-0.10.16)
 
 ### Запуск iOS 16.6.1 на Fold
 
