@@ -27,12 +27,13 @@ O=$(mktemp -d "$D/temp.XXXXXX")
 trap 'rm -rf "$O"' EXIT
 mkdir -p "$O"/{gen,stub,classes,dex}
 "$BT/aapt2" compile --dir app/res -o "$O/res.zip"
-"$BT/aapt2" link --debug-mode -o "$O/app.apk" -I "$JAR" --manifest app/AndroidManifest.xml --java "$O/gen" --version-code 10004 --version-name "0.10.4" "$O/res.zip"
+"$BT/aapt2" link --debug-mode -o "$O/app.apk" -I "$JAR" --manifest app/AndroidManifest.xml --java "$O/gen" --version-code 10005 --version-name "0.10.5" "$O/res.zip"
 javac --release 8 -Xlint:-options -cp "$JAR" -d "$O/stub" $(find app/hidden-api -name '*.java')
 javac --release 8 -Xlint:-options -cp "$JAR:$O/stub:app/libs/runtime/*" -d "$O/classes" $(find app/src "$O/gen" -name '*.java')
-# Test renderer choice against the Java sources compiled for this APK.
-javac --release 11 -cp "$JAR:$O/stub:$O/classes" -d "$O/test" tests/android/GpuDriverTest.java
+# Test renderer choice and firmware metadata against the Java sources compiled for this APK.
+javac --release 11 -cp "$JAR:$O/stub:$O/classes" -d "$O/test" tests/android/{GpuDriverTest,FirmwareArchiveTest}.java
 java -cp "$O/test:$O/classes:$O/stub:$JAR" dev.iwinter.panel.GpuDriverTest
+java -cp "$O/test:$O/classes:$O/stub:$JAR" dev.iwinter.panel.FirmwareArchiveTest
 find "$O/classes" -name '*.class' > "$O/dexargs"
 printf '%s\n' app/libs/runtime/*.jar >> "$O/dexargs"
 "$BT/d8" --min-api 26 --lib "$JAR" --output "$O/dex" "@$O/dexargs"

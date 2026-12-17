@@ -22,15 +22,17 @@ enum Device {
             11435790353L,
             new String[] {"Firmware/all_flash/DeviceTree.d27ap.im4p", "141-09773-235.dmg.aea", "141-10327-223.dmg.aea"},
             new long[] {51588L, 2415919104L, 8388608000L},
+            new long[] {51568L, 2415919104L, 8388608000L},
             new long[] {14_487_942_246L, 6_388_701_698L, 10_000_000L, 10_000_000L, 300_000_000L},
             50_000_000_000L, 1170f / 2532f, 1170),
-    // Separate profile key for the same hardware. ZIP sizes here are compressed.
+    // Separate profile key for the same hardware. Both Cryptex images use DEFLATE.
     PHONE16("iPhone14,7-20G81", "iPhone 14", "iPhone", "iOS", "16.6.1", "20G81", "ios16",
             "https://updates.cdn-apple.com/2023SummerFCS/fullrestores/042-44329/17C4DE84-C4BB-492B-AE32-AA9D84354BB7/iPhone14,7_16.6.1_20G81_Restore.ipsw",
             6767482449L,
             new String[] {"Firmware/all_flash/DeviceTree.d27ap.im4p", "096-57613-084.dmg",
                     "096-57564-083.dmg", "096-57494-082.dmg"},
             new long[] {49789L, 2391009L, 1124023445L, 5228526978L},
+            new long[] {49769L, 10485760L, 2902458368L, 5228526978L},
             new long[] {12_000_000_000L, 3_100_000_000L, 10_000_000L, 10_000_000L, 300_000_000L},
             34_000_000_000L, 1170f / 2532f, 1170),
     /** Apple Watch Series 9, 41 mm. Its firmware has no OS cryptex: the shared cache is on the System volume. */
@@ -40,6 +42,7 @@ enum Device {
             5578255034L,
             new String[] {"Firmware/all_flash/DeviceTree.n207sap.im4p", "141-08453-168.dmg.aea"},
             new long[] {39628L, 5033164800L},
+            new long[] {39613L, 5033164800L},
             new long[] {11_201_016_522L, 0L, 10_000_000L, 10_000_000L, 300_000_000L},
             24_000_000_000L, 352f / 430f, 352),
     /**
@@ -53,6 +56,7 @@ enum Device {
             new String[] {"Firmware/all_flash/DeviceTree.j310ap.im4p", "141-09336-234.dmg.aea", "141-10472-224.dmg.aea"},
             // The ZIP stores 40094 bytes for the tree. fwprep checks its 40079 bytes after inflation.
             new long[] {40094L, 2415919104L, 8053063680L},
+            new long[] {40079L, 2415919104L, 8053063680L},
             new long[] {14_487_942_246L, 6_388_701_698L, 10_000_000L, 10_000_000L, 300_000_000L},
             50_000_000_000L, 1488f / 2266f, 1488),
     /** MacBook Air (M1, J313AP). Universal macOS 27.2.1 (26B131) IPSW with OS and App cryptexes. */
@@ -68,6 +72,7 @@ enum Device {
             },
             // The tree inflates to 43208 bytes and the App cryptex (141-12233-179.dmg) to 54525952 bytes.
             new long[] {43125L, 32865328L, 2415919104L, 11274289152L},
+            new long[] {43208L, 54525952L, 2415919104L, 11274289152L},
             new long[] {18_000_000_000L, 6_440_000_000L, 10_000_000L, 10_000_000L, 300_000_000L},
             65_000_000_000L, 16f / 9f, 1920);
 
@@ -79,6 +84,8 @@ enum Device {
     /** The IPSW's members the app downloads, the device tree first, with their sizes in the archive. */
     final String[] members;
     final long[] sizes;
+    /** Exact byte counts after extraction, in the same order, matching fwprep's firmwareSet. */
+    final long[] unpackedSizes;
     /**
      * FirmwareInstall's weights in step order (system, cryptex, cache, registry, data).
      * The cryptex estimate uses the phone's bytes written, excluding dyld symbols and atlas.
@@ -93,7 +100,8 @@ enum Device {
     final int panelWidth;
 
     Device(String model, String name, String kind, String system, String version, String build, String subdirectory, String ipswUrl,
-           long ipswSize, String[] members, long[] sizes, long[] installWeights, long storageNeeded, float aspect, int panelWidth) {
+           long ipswSize, String[] members, long[] sizes, long[] unpackedSizes, long[] installWeights,
+           long storageNeeded, float aspect, int panelWidth) {
         this.model = model;
         this.name = name;
         this.kind = kind;
@@ -105,6 +113,9 @@ enum Device {
         this.ipswSize = ipswSize;
         this.members = members;
         this.sizes = sizes;
+        this.unpackedSizes = unpackedSizes;
+        if (members.length != sizes.length || sizes.length != unpackedSizes.length)
+            throw new IllegalArgumentException("Incomplete firmware metadata for " + model);
         this.installWeights = installWeights;
         this.storageNeeded = storageNeeded;
         this.aspect = aspect;

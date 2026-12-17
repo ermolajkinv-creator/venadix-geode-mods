@@ -295,6 +295,18 @@ final class FirmwareDownload {
         int method;       // 0 stored, 8 deflated
         long crc, size, compressedSize, header;  // header: the local header's offset
         long data;        // the data's offset, from the local header
+
+        // The iOS 16 OS cryptex inflates past 2 GiB. Bound the stream by the known
+        // profile, never by an arbitrary size supplied by the ZIP directory.
+        boolean matches(Device d, int i) {
+            return d.members[i].equals(name) && compressedSize == d.sizes[i] && size == d.unpackedSizes[i]
+                    && method == (size == compressedSize ? 0 : 8);
+        }
+
+        long spaceNeeded(long have) {
+            // Keep the compressed part until the expanded output passes its CRC.
+            return compressedSize - have + (method == 8 ? size : 0) + (256L << 20);
+        }
     }
 
     /** The members to fetch, where they are in the archive, from its end (the central directory). */
@@ -325,6 +337,7 @@ final class FirmwareDownload {
         if (cdSize <= 0 || cdSize > (16 << 20)) throw new Failed("central directory of " + cdSize + " bytes", false);
         ByteBuffer cd = ByteBuffer.wrap(get(cdOffset, (int) cdSize)).order(ByteOrder.LITTLE_ENDIAN);
         List<Member> plan = new ArrayList<>();
+        boolean[] found = new boolean[device.members.length];
         for (int p = 0; p + 46 <= cd.limit() && cd.getInt(p) == 0x02014b50; ) {
             Member m = new Member();
             m.method = cd.getShort(p + 10) & 0xffff;
@@ -348,8 +361,9 @@ final class FirmwareDownload {
             }
             for (int i = 0; i < device.members.length; i++)
                 if (device.members[i].equals(m.name)) {
-                    if (m.compressedSize != device.sizes[i] || (m.method != 0 && m.method != 8))
+                    if (found[i] || !m.matches(device, i))
                         throw new Failed(m.name + " is not as expected", false);
+                    found[i] = true;
                     plan.add(m);
                 }
             p += 46 + nameLen + extraLen + commentLen;
@@ -368,8 +382,6 @@ final class FirmwareDownload {
     // ---- the members ----
 
     void fetch(Member m) throws IOException {
-        if (m.method == 8 && m.size > (256L << 20))
-            throw new Failed("deflated member of " + m.size + " bytes", false);
         File part = part(context, m.name), whole = file(context, m.name), list = chunks(context, m.name);
         long size = m.compressedSize;
         long[] got = chunksGot(context, m.name, size);
@@ -378,8 +390,12 @@ final class FirmwareDownload {
             part.delete();
             list.delete();
         }
+        File inflated = new File(part.getPath() + ".inflated");
+        // A killed process may leave a large, incomplete output. Only .part is resumable.
+        if (m.method == 8 && inflated.isFile() && !inflated.delete())
+            throw new Failed("cannot remove " + inflated, false);
         long free = Setup.freeStorage(context);
-        if (!new File(Kernel.home(context), "setup-ignore-space").exists() && free < size - have + (256L << 20))
+        if (!new File(Kernel.home(context), "setup-ignore-space").exists() && free < m.spaceNeeded(have))
             throw new Failed("not enough free storage", true);
         if (have < size) {
             List<Integer> todo = new ArrayList<>();
@@ -411,7 +427,6 @@ final class FirmwareDownload {
         }
         status.phase = Phase.VERIFYING;
         if (m.method == 8) {
-            File inflated = new File(part.getPath() + ".inflated");
             try {
                 if (inflateToFile(part, inflated, m.size) != m.crc)
                     throw new Failed(m.name + ": wrong checksum", false);
