@@ -920,7 +920,7 @@ func TestRefreshSoftPacga(t *testing.T) {
 
 // A synthetic mapping exercises both fresh installation and the upgrade
 // from an existing 20G81 guest. No firmware or guest code is needed.
-func TestPhone16PortraitOverlay(t *testing.T) {
+func TestPhone16PrivateOverlays(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "private/preboot/Cryptexes/OS", iosCacheDir)
 	version := filepath.Join(root, "System/Library/CoreServices/SystemVersion.plist")
@@ -946,8 +946,22 @@ func TestPhone16PortraitOverlay(t *testing.T) {
 		t.Fatal(err)
 	}
 	args := []string{"-root", root, "-phone16-overlay"}
-	old := phone16PortraitOverlay
-	defer func() { phone16PortraitOverlay = old }()
+	old, display := phone16PortraitOverlay, phone16CompositorOverlay
+	defer func() { phone16PortraitOverlay, phone16CompositorOverlay = old, display }()
+	if len(display) != 2 || overlayFile(display[0]) != cpuFile || overlayFile(display[1]) != cpuAppsFile ||
+		!slices.Equal(display[0].words, []uint32{branch(display[0].addr, 0x1887e43a8)}) ||
+		!slices.Equal(display[1].words, []uint32{0xd2800000, 0xd65f03c0}) {
+		t.Fatal("bad compositor overlay definition")
+	}
+	for _, p := range display {
+		if p.cpuSubcache != ".03" || len(p.sum) != 64 {
+			t.Fatal("unexpected QuartzCore target")
+		}
+	}
+	quartz := main + ".03"
+	if err := os.WriteFile(quartz, data, 0644); err != nil {
+		t.Fatal(err)
+	}
 	if len(old) != 3 {
 		t.Fatalf("expected three optional Portrait calls, got %d", len(old))
 	}
@@ -961,6 +975,11 @@ func TestPhone16PortraitOverlay(t *testing.T) {
 		t.Fatal("accepted unrelated cache contents")
 	}
 	sum := sha256.Sum256(data[0x1040:0x1044])
+	wide := sha256.Sum256(data[0x1030:0x1038])
+	phone16CompositorOverlay = []codePatch{
+		{addr: 0x10040, cpuSubcache: ".03", sum: hex.EncodeToString(sum[:]), words: []uint32{0x14000004}},
+		{addr: 0x10030, cpuSubcache: ".03", cpuApp: true, sum: hex.EncodeToString(wide[:]), words: display[1].words},
+	}
 	phone16PortraitOverlay = []codePatch{{addr: 0x10040, cpuSubcache: ".11", always: true, sum: hex.EncodeToString(sum[:]), words: []uint32{0xd503201f}}}
 	for _, refresh := range []func() error{func() error { return saveCPUOverlay(dir) }, func() error { return jobCmd(args) }, func() error { return jobCmd(args) }} {
 		if err := refresh(); err != nil {
@@ -972,11 +991,38 @@ func TestPhone16PortraitOverlay(t *testing.T) {
 		if b, err := os.ReadFile(sub); err != nil || !bytes.Equal(b, data) {
 			t.Fatal("modified shared cache")
 		}
-		for _, name := range []string{cpuFile, cpuAppsFile, restoreFile} {
-			if _, err := os.Stat(filepath.Join(dir, name)); !os.IsNotExist(err) {
-				t.Fatalf("unexpected overlay %s", name)
+		for name, body := range map[string]string{
+			cpuFile:     "10040 14000004\n",
+			cpuAppsFile: "10030 d2800000\n10034 d65f03c0\n",
+		} {
+			got, err := os.ReadFile(filepath.Join(dir, name))
+			if err != nil || string(got) != "uuid "+phone16CacheUUID+"\n"+body+"end\n" {
+				t.Fatalf("%s overlay %q: %v", name, got, err)
 			}
 		}
+		if _, err := os.Stat(filepath.Join(dir, restoreFile)); !os.IsNotExist(err) {
+			t.Fatal("unexpected restore overlay")
+		}
+		if b, err := os.ReadFile(quartz); err != nil || !bytes.Equal(b, data) {
+			t.Fatal("modified QuartzCore")
+		}
+	}
+	bad := bytes.Clone(data)
+	bad[0x1040] ^= 1
+	bad[0x1034] ^= 1
+	if err := os.WriteFile(quartz, bad, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := jobCmd(args); err == nil {
+		t.Fatal("accepted changed QuartzCore code")
+	}
+	for _, name := range []string{cpuFile, cpuAppsFile} {
+		if _, err := os.Stat(filepath.Join(dir, name)); !os.IsNotExist(err) {
+			t.Fatalf("stale %s after mismatch", name)
+		}
+	}
+	if err := os.WriteFile(quartz, data, 0644); err != nil {
+		t.Fatal(err)
 	}
 	data[0x1040] ^= 1
 	if err := os.WriteFile(sub, data, 0644); err != nil {

@@ -28,7 +28,8 @@ public class GpuDriverTest {
             if (!cmd.equals(expected)) throw new AssertionError("unexpected CA parameters " + cmd);
         }
         for (String[] extra : new String[][] {
-                {"--gpu", ""}, {"--system-env", "CA_DISABLE_INPLACE_SHADERS=0"},
+                {"--gpu", ""}, {"--gpu-not", "backboardd"},
+                {"--system-env", "CA_DISABLE_INPLACE_SHADERS=0"},
                 {"--no-qos-nice", "--guest-env", "CA_DISABLE_INPLACE_SHADERS=0"}
         }) {
             List<String> cmd = new java.util.ArrayList<>(base);
@@ -36,6 +37,11 @@ public class GpuDriverTest {
             if (Gpu.configureCompositor(Device.PHONE16, cmd, base.size()) || cmd.contains(flag))
                 throw new AssertionError("overrode explicit developer configuration " + cmd);
         }
+        if (BootStats.cpuCompositor(Arrays.asList("ikernel", "--gpu-not", "cameracaptured",
+                "/sbin/launchd", "--gpu-not", "backboardd"))
+                || !BootStats.cpuCompositor(Arrays.asList("ikernel", "--gpu", "@test", "--gpu-not",
+                        "cameracaptured", "--gpu-not", "backboardd", "--system-env", "X=1")))
+            throw new AssertionError("incorrect compositor command parsing");
         List<String> cmd = new java.util.ArrayList<>(Arrays.asList("ikernel", "--system-env",
                 "CA_DISABLE_ASYNCHRONOUS=1"));
         if (Gpu.configureCompositor(Device.PHONE16, cmd, cmd.size()) || cmd.size() != 3)
@@ -58,9 +64,14 @@ public class GpuDriverTest {
                         .append("Metal failed to build render pipeline\n")
                         .append("  frame  0 0x100\n".repeat(10));
             }
+            output.append("  kq 52 wl 0x50088b780 servicing 1 servicer 0x4a03\n".repeat(900))
+                    .append("    knote ident 0x9103 filter -8 flags 0x385\n".repeat(850))
+                    .append("ikernel: guest breakpoint (brk) (identityservicesd pid 93)\n");
             Files.writeString(log.toPath(), output);
             StringBuilder tail = new StringBuilder();
-            LogShare.appendExcerpt(tail, log, 16384);
+            LogShare.appendExcerpt(tail, log, 16384, true);
+            if (tail.indexOf("knote") >= 0 || tail.indexOf("  kq") >= 0 || tail.indexOf("identityservicesd") < 0)
+                throw new AssertionError("queue noise hid the useful tail");
             BootStats stats = new BootStats(0, 0);
             stats.watchFrames();
             stats.launched = 100;
@@ -95,7 +106,14 @@ public class GpuDriverTest {
                     || !text.contains("mediaserverd") || !text.contains("computeFunction must not be nil.")
                     || !text.contains("Portrait prewarm overlay verified"))
                 throw new AssertionError("incorrect CPU boot excerpt " + text);
-            b.gpu = b.avoidInPlace = true;
+            b.gpu = b.appsGpu = true;
+            StringBuilder apps = new StringBuilder();
+            LogShare.appendPhone16(apps, home, b);
+            if (apps.indexOf("GPU (apps only, backboardd=CPU)") < 0 || apps.indexOf("pipeline refused") < 0
+                    || apps.indexOf("CA_DISABLE_INPLACE_SHADERS") >= 0 || b.checkMetal())
+                throw new AssertionError("incorrect mixed boot excerpt " + apps);
+            b.appsGpu = false;
+            b.avoidInPlace = true;
             b.picture(1750);
             StringBuilder gpu = new StringBuilder();
             LogShare.appendPhone16(gpu, home, b);
@@ -138,8 +156,10 @@ public class GpuDriverTest {
             for (Gpu.Attempt a : legacy)
                 if (a.probe != Gpu.Probe.YES && a.probe != Gpu.Probe.EXPERIMENTAL)
                     throw new AssertionError("partial renderer for iOS 16");
-            if (!Gpu.attempts(Device.PHONE16, system, true, true, cpu).isEmpty())
-                throw new AssertionError("apps-only is not an accelerated display");
+            List<Gpu.Attempt> mixed = Gpu.attempts(Device.PHONE16, bundled, true, true, cpu);
+            if (mixed.size() < bundled.size()) throw new AssertionError("missing apps-only attempts");
+            for (Gpu.Attempt a : mixed)
+                if (a.probe != Gpu.Probe.APPS) throw new AssertionError("mixed boot promoted to full GPU");
         }
         // All normal drivers, in the requested order, before any small-floor attempt.
         List<Gpu.Attempt> phone = Gpu.attempts(Device.PHONE, bundled, true, false);

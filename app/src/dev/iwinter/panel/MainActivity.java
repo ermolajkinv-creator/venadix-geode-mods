@@ -1102,7 +1102,7 @@ public final class MainActivity extends Activity {
                 if (!Kernel.ended()) {
                     if (i % 2 == 1 && observed != null && observed == Kernel.stats && observed.checkMetal()) {
                         StringBuilder tail = new StringBuilder();
-                        LogShare.appendExcerpt(tail, log, 16384);
+                        LogShare.appendExcerpt(tail, log, 16384, true);
                         if (boot == Kernel.generation() && observed == Kernel.stats)
                             observed.inspectMetal(tail, android.os.SystemClock.elapsedRealtime());
                     }

@@ -99,12 +99,12 @@ final class BootDiagnostics {
                     b.fps < 0 ? "—" : Long.toString(b.fps),
                     b.sampled < 0 ? "—" : seconds(now, b.sampled),
                     b.launched < 0 ? "—" : b.serviceGpu ? a.getString(R.string.diag_service_gpu)
-                            : b.gpu ? "GPU" : "CPU",
+                            : b.appsGpu ? a.getString(R.string.winter_gpu16_apps) : b.gpu ? "GPU" : "CPU",
                     b.displayHz > 0 ? Integer.toString(b.displayHz) : "—");
             if (b.metalFailed())
                 boot = a.getString(R.string.winter_boot16_metal_loop) + "\n\n" + boot;
             else if (b.waitsForFrame() && !b.ended() && b.first < 0 && now - b.start >= 30_000)
-                boot += "\n\n" + a.getString(b.gpu && b.connected >= 0
+                boot += "\n\n" + a.getString(b.gpu && !b.appsGpu && b.connected >= 0
                         ? R.string.winter_boot16_gpu_hint : R.string.winter_boot16_log_hint);
         }
         return boot + "\n\n" + host;

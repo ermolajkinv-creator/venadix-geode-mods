@@ -1445,9 +1445,13 @@ public final class SettingsActivity extends Activity {
         if (current == Device.PHONE16) {
             LinearLayout gpu16 = group(null);
             if (Gpu.carries16(this)) {
-                ui.switchRow(gpu16, getString(R.string.winter_gpu16_title),
-                        getString(R.string.winter_gpu16_detail), Gpu.gpu16Chosen(this),
-                        (button, enabled) -> Gpu.chooseCpu(this, !enabled));
+                Gpu.Mode16 mode = Gpu.Mode16.current(this);
+                String title = getString(R.string.winter_gpu16_title);
+                row(gpu16, title, getString(mode.label), v ->
+                        ui.choose(title, Gpu.Mode16.labels(this), mode.ordinal(), which -> {
+                            Gpu.Mode16.values()[which].save(this);
+                            render();
+                        }));
                 ui.footer(gpu16, getString(R.string.display_next_boot));
             } else ui.footer(gpu16, getString(R.string.winter_gpu16_unavailable));
         } else if (Gpu.cpuChosen(this)) {

@@ -2,15 +2,16 @@
 <resources>
     <string name="winter_experimental">Тестовая</string>
     <string name="winter_ios16_exp">iOS 16.6.1 установится отдельно. Ускорение GPU и запуск домашнего экрана пока тестируются. В этом профиле нет Sileo, установки IPA и импорта из iOS 27.</string>
-    <string name="winter_gpu16_title">GPU для iOS 16</string>
+    <string name="winter_gpu16_title">Графика iOS 16</string>
     <string name="winter_gpu16_short">Графика</string>
     <string name="winter_gpu16_enable">Попробовать GPU</string>
     <string name="winter_gpu16_active">Для iOS 16 выбран GPU</string>
-    <string name="winter_gpu16_detail">iWinter проверяет Vulkan на Android. Драйвер Metal для iOS 16 пока тестируется. Если экран останется чёрным, нажми «••• → Графика» и вернись на CPU. На CPU интерфейс может тормозить.</string>
+    <string name="winter_gpu16_detail">iWinter проверяет Vulkan на Android. Если у iOS 16 чёрный экран, открой «••• → Графика» и выбери «Интерфейс на CPU, приложения на GPU». Интерфейс может работать медленнее.</string>
     <string name="winter_gpu16_failed">GPU не запустился. Можно выбрать CPU или повторить попытку с GPU.</string>
     <string name="winter_gpu16_unavailable">В этой сборке или на этом устройстве ускорение GPU недоступно. Можно выбрать CPU.</string>
-    <string name="winter_gpu16_to_cpu">Перейти на CPU?</string>
-    <string name="winter_gpu16_to_gpu">Попробовать GPU?</string>
+    <string name="winter_gpu16_apps">Интерфейс на CPU, приложения на GPU</string>
+    <string name="winter_gpu16_full">Всё на GPU</string>
+    <string name="winter_gpu16_cpu">Только CPU</string>
     <string name="winter_gpu16_restart">Сохрани открытые документы. iOS 16 перезапустится. Драйвер GPU пока тестируется, на CPU интерфейс может тормозить.</string>
     <string name="winter_cpu16">Отрисовка на процессоре включена для iOS 16</string>
     <string name="winter_system_menu">Системы iWinter</string>
@@ -31,7 +32,7 @@
     <string name="winter_boot16_body">Оставь iWinter открытым и не выключай экран. Заставка исчезнет, когда iOS передаст первый кадр. Через 30 секунд на экране появится кнопка диагностики. Её также можно открыть через «••• → Диагностика». В тестовом профиле загрузка может остановиться до появления домашнего экрана.</string>
     <string name="winter_no_home16">не используется в iOS 16</string>
     <string name="winter_boot16_log_hint">Если ожидание затянулось, открой «Настройки → Диагностика → Журналы как текст». Перед перезапуском сохрани последние строки ikernel.log.</string>
-    <string name="winter_boot16_metal_loop">Служба экрана iOS (backboardd) несколько раз завершилась при настройке Metal. Перед перезапуском сохрани ikernel.log и gpu-host.log. Чтобы попробовать CPU, открой «••• → Графика».</string>
-    <string name="winter_boot16_gpu_hint">Если кадра по-прежнему нет, сохрани конец ikernel.log в «Настройки → Диагностика → Журналы как текст». Чтобы попробовать CPU, выбери «••• → Графика». Это перезапустит iOS.</string>
+    <string name="winter_boot16_metal_loop">Служба экрана iOS (backboardd) несколько раз завершилась при настройке Metal. Сохрани журналы и выбери «••• → Графика → Интерфейс на CPU, приложения на GPU».</string>
+    <string name="winter_boot16_gpu_hint">Если кадра по-прежнему нет, сохрани журналы в разделе «Настройки → Диагностика». В меню «••• → Графика» можно перенести интерфейс на CPU и оставить приложениям GPU. Потребуется перезапуск iOS.</string>
     <string name="winter_boot16_diag">Диагностика</string>
 </resources>

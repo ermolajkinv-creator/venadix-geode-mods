@@ -844,7 +844,7 @@ func jobCmd(args []string) error {
 	fl := flag.NewFlagSet("job", flag.ExitOnError)
 	root := fl.String("root", "", "the root")
 	packages := fl.Bool("packages", false, "register the launch daemons of the rootless bootstrap's packages")
-	overlay16 := fl.Bool("phone16-overlay", false, "only verify and refresh the 20G81 Portrait overlay")
+	overlay16 := fl.Bool("phone16-overlay", false, "only verify and refresh the 20G81 private overlays")
 	fl.Parse(args)
 	if *root == "" || fl.NArg() != 0 || (*packages && *overlay16) {
 		usage()
@@ -860,6 +860,7 @@ func jobCmd(args []string) error {
 			return err
 		}
 		fmt.Println("20G81 Portrait prewarm overlay verified")
+		fmt.Println("20G81 software compositor overlays verified")
 		return nil
 	}
 	// macOS has its own offline launchd pruning (pruneMacLaunchd) and no iOS guest daemons,

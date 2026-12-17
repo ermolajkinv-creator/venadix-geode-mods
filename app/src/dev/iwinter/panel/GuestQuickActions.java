@@ -109,20 +109,30 @@ final class GuestQuickActions {
     private void graphics16() {
         if (Device.current(activity) != Device.PHONE16 || restarting) return;
         BootStats boot = Kernel.stats;
-        boolean runningGpu = Gpu.gpu16Chosen(activity);
+        Gpu.Mode16 running = Gpu.Mode16.current(activity);
         if (boot != null) {
             synchronized (boot) {
-                if (boot.launched >= 0 && !boot.failed) runningGpu = boot.gpu;
+                if (boot.launched >= 0 && !boot.failed)
+                    running = boot.appsGpu ? Gpu.Mode16.APPS : boot.gpu ? Gpu.Mode16.GPU : Gpu.Mode16.CPU;
             }
         }
-        final boolean wasGpu = runningGpu;
+        if (!Gpu.carries16(activity)) {
+            confirmGraphics16(Gpu.Mode16.CPU);
+            return;
+        }
+        track(ui.choose(activity.getString(R.string.winter_gpu16_title), Gpu.Mode16.labels(activity),
+                running.ordinal(), which -> confirmGraphics16(Gpu.Mode16.values()[which])));
+    }
+
+    private void confirmGraphics16(Gpu.Mode16 mode) {
+        if (Device.current(activity) != Device.PHONE16 || restarting || !active) return;
         track(Dialogs.builder(activity)
-                .setTitle(wasGpu ? R.string.winter_gpu16_to_cpu : R.string.winter_gpu16_to_gpu)
+                .setTitle(mode.label)
                 .setMessage(activity.getString(R.string.winter_gpu16_restart))
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.winter_restart, (dlg, which) -> {
                     if (Device.current(activity) != Device.PHONE16 || restarting) return;
-                    Gpu.chooseCpu(activity, wasGpu);
+                    mode.save(activity);
                     restart();
                 }).show());
     }

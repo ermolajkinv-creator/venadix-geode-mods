@@ -576,13 +576,15 @@ public final class SetupActivity extends Activity {
         text(body, getString(R.string.winter_gpu16_detail), 15, WHITE);
         askGpu();
         boolean checked = gpuFor == Device.PHONE16 && gpu != null;
-        boolean capable = checked && (gpu == Gpu.Probe.YES || gpu == Gpu.Probe.EXPERIMENTAL);
+        boolean capable = checked && (gpu == Gpu.Probe.YES || gpu == Gpu.Probe.EXPERIMENTAL
+                || gpu == Gpu.Probe.APPS);
         boolean useGpu = capable && Gpu.gpu16Chosen(this) && !bootRefused();
         boolean useCpu = cpuAllowed();
         if (bootRefused()) text(body, getString(R.string.winter_gpu16_failed), 14, AMBER);
         if (!checked) text(body, getString(R.string.gpu_checking), 15, GREY);
         else if (!capable) text(body, getString(R.string.winter_gpu16_unavailable), 14, AMBER);
-        else if (useGpu) item(R.string.gpu_title, getString(R.string.winter_gpu16_active), GREEN);
+        else if (useGpu) item(R.string.gpu_title, getString(gpu == Gpu.Probe.APPS
+                ? R.string.winter_gpu16_apps : R.string.winter_gpu16_active), GREEN);
         else {
             Button enable = button(body, getString(R.string.winter_gpu16_enable), v -> {
                 Gpu.chooseCpu(this, false);

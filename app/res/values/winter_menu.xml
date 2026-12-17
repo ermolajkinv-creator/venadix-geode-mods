@@ -2,15 +2,16 @@
 <resources>
     <string name="winter_experimental">Experimental</string>
     <string name="winter_ios16_exp">iOS 16.6.1 uses separate storage. GPU rendering and Home Screen startup are experimental. Sileo, IPA installation and the iOS 27 import are unavailable here.</string>
-    <string name="winter_gpu16_title">GPU for iOS 16</string>
+    <string name="winter_gpu16_title">iOS 16 graphics</string>
     <string name="winter_gpu16_short">Graphics</string>
     <string name="winter_gpu16_enable">Try GPU</string>
     <string name="winter_gpu16_active">GPU selected for iOS 16</string>
-    <string name="winter_gpu16_detail">iWinter checks Vulkan on Android. The iOS 16 Metal driver is experimental. If the screen stays black, use ••• → Graphics to return to CPU rendering. CPU rendering can be slow.</string>
+    <string name="winter_gpu16_detail">iWinter checks Vulkan on Android. If iOS 16 shows a black screen, try ••• → Graphics → CPU interface, GPU apps. The interface may be slower.</string>
     <string name="winter_gpu16_failed">The GPU could not start. Choose CPU rendering to continue or retry the GPU.</string>
     <string name="winter_gpu16_unavailable">GPU acceleration is unavailable on this device or build. You can use CPU rendering.</string>
-    <string name="winter_gpu16_to_cpu">Switch to CPU?</string>
-    <string name="winter_gpu16_to_gpu">Try the GPU?</string>
+    <string name="winter_gpu16_apps">CPU interface, GPU apps</string>
+    <string name="winter_gpu16_full">Full GPU</string>
+    <string name="winter_gpu16_cpu">CPU only</string>
     <string name="winter_gpu16_restart">Save your work. iOS 16 will restart. The GPU driver is experimental. CPU rendering can be slow.</string>
     <string name="winter_cpu16">CPU rendering enabled for iOS 16</string>
     <string name="winter_system_menu">iWinter systems</string>
@@ -31,7 +32,7 @@
     <string name="winter_boot16_body">Keep iWinter open and the screen on. The splash screen closes when iOS sends a frame. After 30 seconds, you can check progress on the startup screen or use ••• → Diagnostics. This experimental system may stop before the Home Screen appears.</string>
     <string name="winter_no_home16">unavailable on iOS 16</string>
     <string name="winter_boot16_log_hint">If the wait continues, open Settings → Diagnostics → Logs as text. Check the last lines of ikernel.log before restarting.</string>
-    <string name="winter_boot16_metal_loop">The iOS display service (backboardd) failed repeatedly while setting up Metal. Save ikernel.log and gpu-host.log before restarting. To try CPU rendering, open ••• → Graphics.</string>
-    <string name="winter_boot16_gpu_hint">If no frame arrives, save the end of ikernel.log in Settings → Diagnostics → Logs as text. To try CPU rendering, use ••• → Graphics. This restarts iOS.</string>
+    <string name="winter_boot16_metal_loop">The iOS display service (backboardd) stopped several times during Metal setup. Save the logs and try ••• → Graphics → CPU interface, GPU apps.</string>
+    <string name="winter_boot16_gpu_hint">If no frame arrives, save the logs in Settings → Diagnostics. Try CPU interface, GPU apps in ••• → Graphics. This requires an iOS restart.</string>
     <string name="winter_boot16_diag">Diagnostics</string>
 </resources>

@@ -741,6 +741,20 @@ var macCodePatches = []codePatch{
 	{addr: 0x181E8C00C, expect: []uint32{0x39556108}, words: []uint32{0x52800008}},
 }
 
+// Only for the iPhone14,7 20G81 QuartzCore in .03. As on 24B156,
+// AccelServer::renderer (slot 0x1a0) can return the same software
+// renderer that render_update and render_surface use on a missing
+// context. Select it before the eager Metal setup builds inplace_copy_lph.
+// The server choice applies across the guest. The missing-device return
+// from CAMetalContextCreate (no IOAcceleratorES wait) is per process:
+// apps with Metal still create real contexts in an apps-only boot.
+var phone16CompositorOverlay = []codePatch{
+	{addr: 0x1885baba0, cpuSubcache: ".03", sum: "b5b2271f7ac63bb3e8bda7bd86321f8f47e1f11565615786cc0eff39933d40fb",
+		words: []uint32{branch(0x1885baba0, 0x1887e43a8)}},
+	{addr: 0x18865c6f8, cpuSubcache: ".03", cpuApp: true, sum: "fa69285c8fe99ce3eacb700ad30f117f2df9484ea328726d30ec1d955dd76bb4",
+		words: []uint32{0xd2800000, 0xd65f03c0}},
+}
+
 // iPhone14,7 20G81. In the background block of FigPreloadShadersInternal,
 // CMCapture asks three Portrait classes to prewarmForMediaserverd. The
 // guest has no Apple ISP. PTDisparityPostProcessing builds a descriptor
@@ -955,13 +969,10 @@ func saveCPUOverlay(dir string) error {
 	_, err = f.ReadAt(uuid[:], 0x58)
 	f.Close()
 	id := hex.EncodeToString(uuid[:])
-	if err == nil && id == phone16CacheUUID {
-		return saveCPUFile(main, dir, id, alwaysFile)
-	}
-	if err != nil || (id != phoneCacheUUID && id != padCacheUUID) {
+	if err != nil || (id != phoneCacheUUID && id != phone16CacheUUID && id != padCacheUUID) {
 		return nil
 	}
-	if id == phoneCacheUUID {
+	if id == phoneCacheUUID || id == phone16CacheUUID {
 		return errors.Join(saveCPUFile(main, dir, id, cpuFile), saveCPUFile(main, dir, id, cpuAppsFile),
 			saveCPUFile(main, dir, id, alwaysFile))
 	}
@@ -985,7 +996,10 @@ func saveCPUFile(main, dir, id, name string) error {
 	fmt.Fprintf(&out, "uuid %s\n", id)
 	patches := codePatches
 	if id == phone16CacheUUID {
-		patches = phone16PortraitOverlay
+		patches = phone16CompositorOverlay
+		if name == alwaysFile {
+			patches = phone16PortraitOverlay
+		}
 	}
 	for _, p := range patches {
 		if p.cpuSubcache == "" || (id == padCacheUUID && !p.padCPU) || overlayFile(p) != name {

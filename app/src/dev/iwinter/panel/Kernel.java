@@ -302,6 +302,7 @@ final class Kernel {
                 boot.gpu = requestsGpu;
                 boot.avoidInPlace = avoidInPlace;
                 boot.serviceGpu = gpu.contains("--gpu-only");
+                boot.appsGpu = device == Device.PHONE16 && requestsGpu && BootStats.cpuCompositor(cmd);
             }
             ExitReport.watch(c, process);
             activeMacPanelSpec = macPanelSpec;

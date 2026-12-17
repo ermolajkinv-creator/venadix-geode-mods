@@ -8,7 +8,7 @@ final class BootStats {
     long launched = -1, connected = -1, ready = -1, first = -1, last = -1;
     long sampled = -1, fps = -1;
     int displayHz;
-    boolean failed, gpu, serviceGpu, avoidInPlace;
+    boolean failed, gpu, serviceGpu, appsGpu, avoidInPlace;
     private boolean metalLoop;
     Process child;
 
@@ -34,7 +34,7 @@ final class BootStats {
             + " namespace \\d+ code 0x[0-9a-fA-F]+: Metal failed to build render pipeline\\r?$");
 
     synchronized boolean checkMetal() {
-        return frameDriven && gpu && launched >= 0 && first < 0 && ready < 0 && !metalLoop && !ended();
+        return frameDriven && gpu && !appsGpu && launched >= 0 && first < 0 && ready < 0 && !metalLoop && !ended();
     }
 
     synchronized boolean metalFailed() { return metalLoop && first < 0 && ready < 0 && !ended(); }
@@ -130,6 +130,17 @@ final class BootStats {
             if ("--gpu".equals(option)) gpu = !value.isEmpty();
         }
         return gpu;
+    }
+
+    static boolean cpuCompositor(java.util.List<String> command) {
+        for (int i = 1; i + 1 < command.size(); ) {
+            String option = command.get(i++);
+            if (!option.startsWith("-")) break;
+            if (optionWidth(option) == 1) continue;
+            String value = command.get(i++);
+            if ("--gpu-not".equals(option) && "backboardd".equals(value)) return true;
+        }
+        return false;
     }
 
     synchronized boolean ended() {

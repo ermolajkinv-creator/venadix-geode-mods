@@ -135,7 +135,8 @@ final class Gpu {
 
     static void chooseCpu(Context c, boolean on) {
         android.content.SharedPreferences.Editor prefs = c.getSharedPreferences("panel", Context.MODE_PRIVATE).edit();
-        if (Device.current(c) == Device.PHONE16) prefs.putBoolean("gpu_20G81", !on);
+        if (Device.current(c) == Device.PHONE16)
+            prefs.putBoolean("gpu_20G81", !on).remove("apps_gpu_20G81");
         prefs.putBoolean(cpuPref(c), on).apply();
     }
 
@@ -143,6 +144,38 @@ final class Gpu {
     static boolean gpu16Chosen(Context c) {
         return Device.current(c) == Device.PHONE16 && !cpuChosen(c)
                 && c.getSharedPreferences("panel", Context.MODE_PRIVATE).getBoolean("gpu_20G81", false);
+    }
+
+    // Keep an existing full GPU or CPU choice. An apps-only host must be
+    // requested explicitly, even after an unsuccessful full GPU boot.
+    enum Mode16 {
+        APPS(R.string.winter_gpu16_apps),
+        GPU(R.string.winter_gpu16_full),
+        CPU(R.string.winter_gpu16_cpu);
+
+        final int label;
+        Mode16(int label) { this.label = label; }
+
+        static Mode16 current(Context c) {
+            if (!gpu16Chosen(c)) return CPU;
+            return c.getSharedPreferences("panel", Context.MODE_PRIVATE)
+                    .getBoolean("apps_gpu_20G81", false) ? APPS : GPU;
+        }
+
+        static String[] labels(Context c) {
+            Mode16[] modes = values();
+            String[] labels = new String[modes.length];
+            for (int i = 0; i < modes.length; i++) labels[i] = c.getString(modes[i].label);
+            return labels;
+        }
+
+        void save(Context c) {
+            if (Device.current(c) != Device.PHONE16) return;
+            c.getSharedPreferences("panel", Context.MODE_PRIVATE).edit()
+                    .putBoolean(cpuPref(c), this == CPU)
+                    .putBoolean("gpu_20G81", this != CPU)
+                    .putBoolean("apps_gpu_20G81", this == APPS).apply();
+        }
     }
 
     static boolean carries16(Context c) {
@@ -392,7 +425,8 @@ final class Gpu {
 
     private static List<Attempt> attempts(Context c, File home, Device device) {
         boolean shim = new File(c.getApplicationInfo().nativeLibraryDir, SHIM).isFile();
-        boolean appsOnly = device != Device.MAC && new File(home, "gpu-apps-only").exists();
+        boolean appsOnly = device == Device.PHONE16 ? Mode16.current(c) == Mode16.APPS
+                : device != Device.MAC && new File(home, "gpu-apps-only").exists();
         List<Attempt> order = attempts(device, drivers(c, home), shim, appsOnly, cpuAllowed(c, home));
         if (home != null)
             promoteRemembered(order, Kernel.lines(new File(home, DRIVER)), stamp(c));
@@ -402,10 +436,11 @@ final class Gpu {
     /** Without the attempts that leave iOS drawn on the CPU (a host for the wallpapers alone), unless allowed. */
     static List<Attempt> attempts(Device device, List<Driver> drivers, boolean shim, boolean appsOnly, boolean cpu) {
         List<Attempt> order = attempts(device, drivers, shim, appsOnly);
-        // The 24B156 software compositor hooks are absent on 20G81. A partial
-        // host result cannot qualify as an accelerated iOS 16 display.
+        // On 20G81 never downgrade a full GPU request to an apps-only
+        // adapter, or promote an apps-only request to GPU compositing.
         if (device == Device.PHONE16)
-            order.removeIf(a -> a.probe != Probe.YES && a.probe != Probe.EXPERIMENTAL);
+            order.removeIf(a -> appsOnly ? a.probe != Probe.APPS
+                    : a.probe != Probe.YES && a.probe != Probe.EXPERIMENTAL);
         else if (!cpu) order.removeIf(a -> a.probe.cpuRendering());
         return order;
     }
@@ -662,7 +697,8 @@ final class Gpu {
     // without fragmentShaderPixelInterlock. Ask CA to use its alternative path.
     // Keep the Metal host and normal device capabilities, including for apps.
     static boolean configureCompositor(Device device, List<String> command, int beforeExtra) {
-        if (device != Device.PHONE16 || !BootStats.requestsGpu(command)) return false;
+        if (device != Device.PHONE16 || !BootStats.requestsGpu(command)
+                || BootStats.cpuCompositor(command)) return false;
         // An explicit developer setting wins. Do not copy any of its value to logs.
         for (int i = beforeExtra; i < command.size(); ) {
             String key = command.get(i++);

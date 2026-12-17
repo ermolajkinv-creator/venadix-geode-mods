@@ -58,7 +58,7 @@ final class LogShare {
         StringBuilder text = new StringBuilder(SettingsActivity.device(c));
         if (Device.current(c) == Device.PHONE16) {
             text.append("\n20G81 rendering preference: ")
-                    .append(Gpu.gpu16Chosen(c) ? "GPU" : Gpu.cpuChosen(c) ? "CPU" : "unset")
+                    .append(Gpu.gpu16Chosen(c) ? Gpu.Mode16.current(c).name() : Gpu.cpuChosen(c) ? "CPU" : "unset")
                     .append("\n");
             appendPhone16(text, home, Kernel.stats);
         } else {
@@ -81,7 +81,8 @@ final class LogShare {
             if (launched) {
                 gpu = boot.gpu;
                 text.append("20G81 boot request: ").append(gpu ? "GPU" : "CPU");
-                if (boot.avoidInPlace) text.append(" (CA_DISABLE_INPLACE_SHADERS=1)");
+                if (boot.appsGpu) text.append(" (apps only, backboardd=CPU)");
+                else if (boot.avoidInPlace) text.append(" (CA_DISABLE_INPLACE_SHADERS=1)");
                 text.append("\n20G81 display: panel=").append(elapsed(boot.connected, boot.start))
                         .append(" first_frame=").append(elapsed(boot.first, boot.start)).append('\n');
             }
@@ -99,17 +100,24 @@ final class LogShare {
     }
 
     // A kqueue dump can use the entire 100-line budget and hide the preceding crash.
-    private static void appendExcerpt(StringBuilder text, File file, int limit, boolean omitEvents) {
+    static void appendExcerpt(StringBuilder text, File file, int limit, boolean omitEvents) {
         if (!file.isFile()) return;
         try (RandomAccessFile r = new RandomAccessFile(file, "r")) {
-            long end = r.length(), start = Math.max(0, end - limit - 1);
+            int scan = omitEvents ? 128 * 1024 : limit;
+            long end = r.length(), start = Math.max(0, end - scan - 1);
             byte[] buf = new byte[(int) (end - start)];
             r.seek(start);
             r.readFully(buf);
             int begin = 0;
-            if (buf.length > limit) while (begin < buf.length && buf[begin++] != '\n') {}
+            if (buf.length > scan) while (begin < buf.length && buf[begin++] != '\n') {}
+            if (omitEvents) {
+                String filtered = new String(buf, begin, buf.length - begin, java.nio.charset.StandardCharsets.UTF_8)
+                        .replaceAll("(?m)^ +(?:kev|kq|knote) [^\\n]*\\n?", "");
+                buf = filtered.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                begin = Math.max(0, buf.length - limit);
+                while (begin > 0 && begin < buf.length && buf[begin - 1] != '\n') begin++;
+            }
             String raw = new String(buf, begin, buf.length - begin, java.nio.charset.StandardCharsets.UTF_8);
-            if (omitEvents) raw = raw.replaceAll("(?m)^  kev [^\\n]*\\n?", "");
             if (raw.isEmpty()) return;
             int first = raw.length();
             for (int lines = 0; lines < 100 && first > 0; lines++) {
