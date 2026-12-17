@@ -60,6 +60,14 @@ final class LogShare {
             text.append("\n20G81 rendering preference: ")
                     .append(Gpu.gpu16Chosen(c) ? "GPU" : Gpu.cpuChosen(c) ? "CPU" : "unset")
                     .append("\n");
+            BootStats boot = Kernel.stats;
+            if (boot != null) synchronized (boot) {
+                if (boot.waitsForFrame() && boot.launched >= 0) {
+                    text.append("20G81 boot request: ").append(boot.gpu ? "GPU" : "CPU");
+                    if (boot.avoidInPlace) text.append(" (CA_DISABLE_INPLACE_SHADERS=1)");
+                    text.append("\n");
+                }
+            }
             appendExcerpt(text, new File(home, "gpu-host.log"), 8192);
         }
         appendExcerpt(text, new File(home, "gpu-probe.log"), 8192);

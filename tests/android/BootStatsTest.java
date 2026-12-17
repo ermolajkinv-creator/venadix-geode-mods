@@ -80,9 +80,51 @@ public class BootStatsTest {
         if (cpu.first != 243000 || cpu.ready >= 0) throw new AssertionError("CPU frame");
     }
 
+    private static void metalDiagnostics() {
+        String abort = "ikernel: abort_with_payload (pid 32 /usr/libexec/backboardd) namespace 13 code 0x4: "
+                + "Metal failed to build render pipeline\n  frame  0 0x100\n";
+        String next = abort.replace("pid 32", "pid 97");
+        String loop = "\n--- ikernel.log ---\n" + abort + "ikernel: panel link on /test\n" + next;
+        BootStats b = new BootStats(100, 0);
+        b.watchFrames();
+        b.launched = 200;
+        b.inspectMetal(loop, 300);
+        if (b.metalFailed()) throw new AssertionError("CPU boot");
+        b.gpu = true;
+        b.connection(400);
+        for (String other : new String[]{"", abort, next.replace("backboardd", "mediaserverd"),
+                next.replace("Metal failed", "Something else failed"),
+                "gpu-host: pipeline refused: client 16043 backboardd, render pipeline inplace_copy_lph: status 1\n"}) {
+            b.inspectMetal(abort + other, 1000);
+            if (b.metalFailed() || !b.checkMetal()) throw new AssertionError("false positive");
+            expect(b, 1000, null);
+        }
+        b.disconnect();
+        b.inspectMetal(loop, 2000);
+        if (!b.metalFailed() || b.checkMetal()) throw new AssertionError("missed repeated abort");
+        expect(b, 2000, BootStats.Waiting.PANEL);
+        b.connection(2200);
+        expect(b, 2200, BootStats.Waiting.FRAME);
+        b.picture(2400);
+        if (b.metalFailed() || b.checkMetal()) throw new AssertionError("stale warning");
+        expect(b, 40000, null);
+
+        BootStats other = new BootStats(0, 0);
+        other.launched = 1;
+        other.gpu = true;
+        other.watchPhone(false);
+        other.inspectMetal(loop, 2000);
+        if (other.metalFailed()) throw new AssertionError("unrelated guest");
+        other.watchFrames();
+        other.dismissHelp();
+        other.inspectMetal(loop, 2100);
+        expect(other, 40000, null);
+    }
+
     public static void main(String[] args) {
         slowBoot();
         firstPicture();
+        metalDiagnostics();
         java.util.List<String> filtered = BootStats.withoutPhonePackageFlags(java.util.Arrays.asList(
                 "--sileo", "--guest-env", "VALUE=--tweaks", "--tweaks", "--gpu", "@host",
                 "/bin/example", "--sileo"));

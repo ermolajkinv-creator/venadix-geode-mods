@@ -278,6 +278,7 @@ final class Kernel {
         int beforeExtra = cmd.size();
         cmd.addAll(extra);
         boolean requestsGpu = BootStats.requestsGpu(cmd);
+        boolean avoidInPlace = Gpu.configureCompositor(device, cmd, beforeExtra);
         if (device.ios()) Locales.reduceTransparency(c, root, cpuDisplay);
         if (program.isEmpty()) cmd.add("/sbin/launchd"); else cmd.addAll(program);
         File ended = new File(home, "ikernel.reboot");
@@ -299,6 +300,7 @@ final class Kernel {
                 boot.launched = android.os.SystemClock.elapsedRealtime();
                 boot.child = process;
                 boot.gpu = requestsGpu;
+                boot.avoidInPlace = avoidInPlace;
                 boot.serviceGpu = gpu.contains("--gpu-only");
             }
             ExitReport.watch(c, process);

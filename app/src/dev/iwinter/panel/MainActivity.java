@@ -1090,6 +1090,8 @@ public final class MainActivity extends Activity {
         // that is not a reason to leave this boot unwatched.
         if (bootWatch != null && bootWatch.isAlive() && bootWatched == boot) return;
         bootWatched = boot;
+        final BootStats observed = Kernel.stats;
+        final java.io.File log = new java.io.File(Kernel.home(app), "ikernel.log");
         // A recreated activity may watch the same boot. Keep watching for the service,
         // but do not hold this activity and its panel for the full five minutes.
         final java.lang.ref.WeakReference<MainActivity> owner = self;
@@ -1097,7 +1099,15 @@ public final class MainActivity extends Activity {
             for (int i = 0; i < 150; i++) {
                 android.os.SystemClock.sleep(2000);
                 if (boot != Kernel.generation()) return;
-                if (!Kernel.ended()) continue;
+                if (!Kernel.ended()) {
+                    if (i % 2 == 1 && observed != null && observed == Kernel.stats && observed.checkMetal()) {
+                        StringBuilder tail = new StringBuilder();
+                        LogShare.appendExcerpt(tail, log, 16384);
+                        if (boot == Kernel.generation() && observed == Kernel.stats)
+                            observed.inspectMetal(tail, android.os.SystemClock.elapsedRealtime());
+                    }
+                    continue;
+                }
                 Kernel.report(boot, () -> {  // this boot's system is gone
                     BackgroundService.stop();
                     WifiLink.stop();

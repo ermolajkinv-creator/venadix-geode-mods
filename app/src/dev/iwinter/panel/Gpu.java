@@ -657,6 +657,26 @@ final class Gpu {
                 ? c.getString(R.string.gpu_detail_missing) : detail.toString());
     }
 
+    // QuartzCore in 20G81 exposes CA_DISABLE_INPLACE_SHADERS. Its inplace_copy_lph
+    // needs RasterOrderGroups, which the translator rejects on Vulkan devices
+    // without fragmentShaderPixelInterlock. Ask CA to use its alternative path.
+    // Keep the Metal host and normal device capabilities, including for apps.
+    static boolean configureCompositor(Device device, List<String> command, int beforeExtra) {
+        if (device != Device.PHONE16 || !BootStats.requestsGpu(command)) return false;
+        // An explicit developer setting wins. Do not copy any of its value to logs.
+        for (int i = beforeExtra; i < command.size(); ) {
+            String key = command.get(i++);
+            if (!key.startsWith("-") || i == command.size()) break;
+            if (BootStats.optionWidth(key) == 1) continue;
+            String value = command.get(i++);
+            if (("--system-env".equals(key) || "--guest-env".equals(key))
+                    && value.startsWith("CA_DISABLE_INPLACE_SHADERS=")) return false;
+        }
+        command.add(beforeExtra, "--system-env");
+        command.add(beforeExtra + 1, "CA_DISABLE_INPLACE_SHADERS=1");
+        return true;
+    }
+
     /** What scripts/boot-gpu.sh gives ikernel, and why, is said there. */
     private static List<String> options(Context c, File home, boolean small, boolean enableCamera) {
         List<String> o = serviceOptions(home, false, enableCamera);

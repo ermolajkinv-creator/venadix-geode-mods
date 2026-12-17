@@ -31,6 +31,7 @@
     <string name="winter_boot16_body">Keep iWinter open and the screen on. The splash screen closes when iOS sends a frame. After 30 seconds, you can check progress on the startup screen or use ••• → Diagnostics. This experimental system may stop before the Home Screen appears.</string>
     <string name="winter_no_home16">unavailable on iOS 16</string>
     <string name="winter_boot16_log_hint">If the wait continues, open Settings → Diagnostics → Logs as text. Check the last lines of ikernel.log before restarting.</string>
+    <string name="winter_boot16_metal_loop">The iOS display service (backboardd) failed repeatedly while setting up Metal. Save ikernel.log and gpu-host.log before restarting. To try CPU rendering, open ••• → Graphics.</string>
     <string name="winter_boot16_gpu_hint">If no frame arrives, save the end of ikernel.log in Settings → Diagnostics → Logs as text. To try CPU rendering, use ••• → Graphics. This restarts iOS.</string>
     <string name="winter_boot16_diag">Diagnostics</string>
 </resources>

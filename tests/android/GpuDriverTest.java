@@ -13,6 +13,66 @@ public class GpuDriverTest {
             throw new AssertionError(a.name() + " / small=" + a.small + " / " + a.probe);
     }
 
+    private static void checkCompositor() {
+        List<String> base = Arrays.asList("ikernel", "--gpu", "@host", "--gpu-not", "cameracaptured");
+        String flag = "CA_DISABLE_INPLACE_SHADERS=1";
+        for (Device device : Device.values()) {
+            List<String> cmd = new java.util.ArrayList<>(base);
+            cmd.addAll(Arrays.asList("--refresh", "120"));
+            boolean configured = Gpu.configureCompositor(device, cmd, base.size());
+            if (configured != (device == Device.PHONE16) || !BootStats.requestsGpu(cmd))
+                throw new AssertionError("renderer changed for " + device);
+            List<String> expected = new java.util.ArrayList<>(base);
+            if (device == Device.PHONE16) expected.addAll(Arrays.asList("--system-env", flag));
+            expected.addAll(Arrays.asList("--refresh", "120"));
+            if (!cmd.equals(expected)) throw new AssertionError("unexpected CA parameters " + cmd);
+        }
+        for (String[] extra : new String[][] {
+                {"--gpu", ""}, {"--system-env", "CA_DISABLE_INPLACE_SHADERS=0"},
+                {"--no-qos-nice", "--guest-env", "CA_DISABLE_INPLACE_SHADERS=0"}
+        }) {
+            List<String> cmd = new java.util.ArrayList<>(base);
+            cmd.addAll(Arrays.asList(extra));
+            if (Gpu.configureCompositor(Device.PHONE16, cmd, base.size()) || cmd.contains(flag))
+                throw new AssertionError("overrode explicit developer configuration " + cmd);
+        }
+        List<String> cmd = new java.util.ArrayList<>(Arrays.asList("ikernel", "--system-env",
+                "CA_DISABLE_ASYNCHRONOUS=1"));
+        if (Gpu.configureCompositor(Device.PHONE16, cmd, cmd.size()) || cmd.size() != 3)
+            throw new AssertionError("CPU rendering changed");
+        cmd.addAll(Arrays.asList("--gpu", "@test"));
+        if (!Gpu.configureCompositor(Device.PHONE16, cmd, 3) || !cmd.get(4).equals(flag))
+            throw new AssertionError("GPU enabled from ikernel.args");
+    }
+
+    // Exercise the same bounded tail read as the startup watcher. The probe
+    // and gpu-host logs can contain refusals without a single guest crash.
+    private static void checkBootLog(File home) throws Exception {
+        File log = new File(home, "ikernel.log");
+        try {
+            StringBuilder output = new StringBuilder("preparation\n".repeat(2000));
+            for (int pid : new int[]{32, 97, 102, 107, 116, 120}) {
+                output.append("ikernel: panel link on /test/panel.sock\n")
+                        .append("ikernel: abort_with_payload (pid ").append(pid)
+                        .append(" /usr/libexec/backboardd) namespace 13 code 0x4: ")
+                        .append("Metal failed to build render pipeline\n")
+                        .append("  frame  0 0x100\n".repeat(10));
+            }
+            Files.writeString(log.toPath(), output);
+            StringBuilder tail = new StringBuilder();
+            LogShare.appendExcerpt(tail, log, 16384);
+            BootStats stats = new BootStats(0, 0);
+            stats.watchFrames();
+            stats.launched = 100;
+            stats.gpu = true;
+            stats.inspectMetal(tail, 15000);
+            if (!stats.metalFailed() || stats.help(15000) == null)
+                throw new AssertionError("no diagnostic for a 20G81 backboardd crash loop");
+        } finally {
+            Files.deleteIfExists(log.toPath());
+        }
+    }
+
     private static void checkAttempts() {
         List<Gpu.Driver> system = Arrays.asList(Gpu.Driver.SYSTEM);
         List<Gpu.Driver> bundled = Arrays.asList(Gpu.Driver.TURNIP, Gpu.Driver.SYSTEM, Gpu.Driver.PANVK);
@@ -105,6 +165,7 @@ public class GpuDriverTest {
 
     public static void main(String[] args) throws Exception {
         checkAttempts();
+        checkCompositor();
         // At 8 GB there is no memory warning. The CPU result alone keeps the notice.
         if (!Gpu.Probe.SERVICES.cpuRendering() || !Gpu.Probe.NO_HOST.cpuRendering()
                 || !Gpu.Probe.REFUSED.cpuRendering() || Gpu.Probe.YES.cpuRendering()
@@ -114,6 +175,7 @@ public class GpuDriverTest {
         File driver = new File(home, "gpu-driver"), log = new File(home, "gpu-host.log");
         File isp = new File(home, "root/System/Library/MediaCapture/ISP.mediacapture");
         try {
+            checkBootLog(home);
             List<String> expected = new java.util.ArrayList<>(Arrays.asList(
                     "--gpu", "@dev.iwinter.panel.gpu", "--gpu-only", "MercuryPosterExtension",
                     "--gpu-only", "CollectionsPoster"));

@@ -8,7 +8,8 @@ final class BootStats {
     long launched = -1, connected = -1, ready = -1, first = -1, last = -1;
     long sampled = -1, fps = -1;
     int displayHz;
-    boolean failed, gpu, serviceGpu;
+    boolean failed, gpu, serviceGpu, avoidInPlace;
+    private boolean metalLoop;
     Process child;
 
     // A long boot is a reason to offer help, never to decide the guest has hung.
@@ -25,6 +26,33 @@ final class BootStats {
     }
 
     synchronized boolean waitsForFrame() { return frameDriven; }
+
+    // A warning from gpu-host or a single service restart is not a crash loop.
+    // Only the current boot's ikernel.log is considered, before the first frame.
+    private static final java.util.regex.Pattern METAL_ABORT = java.util.regex.Pattern.compile(
+            "(?m)^ikernel: abort_with_payload \\(pid (\\d+) /usr/libexec/backboardd\\)"
+            + " namespace \\d+ code 0x[0-9a-fA-F]+: Metal failed to build render pipeline\\r?$");
+
+    synchronized boolean checkMetal() {
+        return frameDriven && gpu && launched >= 0 && first < 0 && ready < 0 && !metalLoop && !ended();
+    }
+
+    synchronized boolean metalFailed() { return metalLoop && first < 0 && ready < 0 && !ended(); }
+
+    void inspectMetal(CharSequence tail, long now) {
+        java.util.regex.Matcher m = METAL_ABORT.matcher(tail);
+        if (!m.find()) return;
+        String pid = m.group(1);
+        while (m.find()) {
+            if (pid.equals(m.group(1))) continue;
+            synchronized (this) {
+                if (!checkMetal()) return;
+                metalLoop = true;
+                if (offerAt > now) offerAt = now;
+            }
+            return;
+        }
+    }
 
     synchronized boolean preparing() { return launched < 0 && !failed; }
 
