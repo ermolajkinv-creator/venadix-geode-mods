@@ -4,7 +4,7 @@ on:
   push:
     branches: [build/iwinter-gpu16]
 permissions:
-  contents: read
+  contents: write
 jobs:
   driver:
     if: github.event.repository.private && github.repository == 'ermolajkinv-creator/venadix-geode-mods'
@@ -34,9 +34,17 @@ jobs:
           test -f reims-graphics.bundle/wire-version-3
           zip -qr "$RUNNER_TEMP/iwinter-gpu16.zip" reims-graphics.bundle
           shasum -a 256 "$RUNNER_TEMP/iwinter-gpu16.zip"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: iwinter-gpu16
-          path: ${{ runner.temp }}/iwinter-gpu16.zip
-          retention-days: 3
-          if-no-files-found: error
+      - name: Save signed bundle for the private Android build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/driver-output"
+          cd "$RUNNER_TEMP/driver-output"
+          cp "$RUNNER_TEMP/iwinter-gpu16.zip" .
+          shasum -a 256 iwinter-gpu16.zip > SHA256SUMS
+          printf 'iWinter GPU 16 • 20G81 • source %s • see gpu/sources.lock and scripts/build-gpu.sh\n' "$GITHUB_SHA" > README.md
+          git init -q -b binaries/iwinter-ios16-0.10.4
+          git add iwinter-gpu16.zip SHA256SUMS README.md
+          git -c user.name='Codex' -c user.email='codex@openai.com' commit -qs -m 'Stage iOS 16 guest driver for private iWinter 0.10.4 build'
+          git -c credential.helper= -c credential.helper='!gh auth git-credential' push "https://github.com/$GITHUB_REPOSITORY.git" HEAD:refs/heads/binaries/iwinter-ios16-0.10.4
