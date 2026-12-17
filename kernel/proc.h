@@ -128,6 +128,9 @@ ShedLevels shed_levels(long total_kb);
 // The tier a guest process at path is shed in with pct% of host memory available (0 first,
 // then 1), or -1 when it is not shed at that level.
 int shed_tier(const char* path, long pct, const ShedLevels& levels);
+// During 20G81 startup keep the built-in wallpaper providers out of the
+// speculative ZRAM pass only. Low-memory and severe tiers take precedence.
+bool startup_poster16(const char* path, long pct, const ShedLevels& levels, int64_t since_launch_ns);
 // Whether tier-0 early-shed .appex extensions should be shed given /proc/meminfo counters
 // and the current live early-shed .appex count (accounts for Android ZRAM swap pressure).
 bool should_shed_tier0(long total_kb, long avail_kb, long swap_total_kb, long swap_free_kb,

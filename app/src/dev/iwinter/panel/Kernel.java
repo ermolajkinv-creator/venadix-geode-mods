@@ -290,6 +290,8 @@ final class Kernel {
         cmd.addAll(extra);
         boolean requestsGpu = BootStats.requestsGpu(cmd);
         boolean avoidInPlace = Gpu.configureCompositor(device, cmd, beforeExtra);
+        boolean redraw16 = device == Device.PHONE16 &&
+                Gpu.configureRedraw(device, Gpu.Mode16.current(c), cmd, beforeExtra);
         if (device.ios()) Locales.reduceTransparency(c, root, cpuDisplay);
         if (program.isEmpty()) cmd.add("/sbin/launchd"); else cmd.addAll(program);
         File ended = new File(home, "ikernel.reboot");
@@ -312,6 +314,7 @@ final class Kernel {
                 boot.child = process;
                 boot.gpu = requestsGpu;
                 boot.avoidInPlace = avoidInPlace;
+                boot.redraw16 = redraw16;
                 boot.serviceGpu = gpu.contains("--gpu-only");
                 boot.appsGpu = device == Device.PHONE16 && requestsGpu && BootStats.cpuCompositor(cmd);
             }
@@ -581,7 +584,7 @@ final class Kernel {
                 || expected.waitsForFrame() != (phone == Device.PHONE16)) return false;
         boolean tryGpu = action == BootStats.Waiting.MIXED_FIRST_ONLY;
         boolean standard = action != null && action.fold();
-        if (standard && (phone != Device.PHONE16 || Gpu.Mode16.current(c) != Gpu.Mode16.GPU
+        if (standard && (phone != Device.PHONE16 || !Gpu.Mode16.current(c).gpuCompositor()
                 || !Gpu.gpu16Chosen(c) || shuttingDown)) return false;
         if (tryGpu && (phone != Device.PHONE16 || Gpu.Mode16.current(c) != Gpu.Mode16.APPS
                 || !Gpu.carries16(c))) return false;
@@ -608,7 +611,7 @@ final class Kernel {
     static synchronized boolean restartStandard16(Context c, BootStats expected, BootStats.Waiting offer) {
         if (shuttingDown || expected == null || expected != stats || process == null
                 || process != expected.child || Device.current(c) != Device.PHONE16 || !hasFirmware(c)
-                || !expected.canTryStandard() || Gpu.Mode16.current(c) != Gpu.Mode16.GPU
+                || !expected.canTryStandard() || !Gpu.Mode16.current(c).gpuCompositor()
                 || !Gpu.gpu16Chosen(c)) return false;
         java.util.List<String> extra = lines(new File(home(c), "ikernel.args"));
         if (extra.contains("--phone-display") || extra.contains("--panel")) return false;

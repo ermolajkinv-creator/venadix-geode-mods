@@ -64,7 +64,7 @@ final class GuestQuickActions {
             floating = new QuickButton(activity, prefs, background(24,
                     activity.getColor(R.color.quick_handle_top),
                     activity.getColor(R.color.quick_handle_bottom)), this::systems,
-                    Device.current(activity) == Device.PHONE ? panel::home : null);
+                    Device.current(activity).phone() ? panel::home : null);
             floating.attach(activity.findViewById(android.R.id.content));
         }
         if (floating != null) floating.setVisibility(show ? View.VISIBLE : View.GONE);
@@ -113,7 +113,8 @@ final class GuestQuickActions {
         if (boot != null) {
             synchronized (boot) {
                 if (boot.launched >= 0 && !boot.failed)
-                    running = boot.appsGpu ? Gpu.Mode16.APPS : boot.gpu ? Gpu.Mode16.GPU : Gpu.Mode16.CPU;
+                    running = boot.appsGpu ? Gpu.Mode16.APPS : boot.redraw16 ? Gpu.Mode16.REDRAW
+                            : boot.gpu ? Gpu.Mode16.GPU : Gpu.Mode16.CPU;
             }
         }
         if (!Gpu.carries16(activity)) {
@@ -122,7 +123,7 @@ final class GuestQuickActions {
         }
         String[] labels = Gpu.Mode16.labels(activity);
         int standard = labels.length;
-        if (boot != null && boot.canTryStandard() && Gpu.Mode16.current(activity) == Gpu.Mode16.GPU) {
+        if (boot != null && boot.canTryStandard() && Gpu.Mode16.current(activity).gpuCompositor()) {
             labels = java.util.Arrays.copyOf(labels, standard + 1);
             labels[standard] = activity.getString(R.string.winter_boot16_standard);
         }
@@ -147,7 +148,8 @@ final class GuestQuickActions {
         if (Device.current(activity) != Device.PHONE16 || restarting || !active) return;
         track(Dialogs.builder(activity)
                 .setTitle(mode.label)
-                .setMessage(activity.getString(R.string.winter_gpu16_restart))
+                .setMessage(activity.getString(mode == Gpu.Mode16.REDRAW
+                        ? R.string.winter_gpu16_redraw_hint : R.string.winter_gpu16_restart))
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.winter_restart, (dlg, which) -> {
                     if (Device.current(activity) != Device.PHONE16 || restarting) return;

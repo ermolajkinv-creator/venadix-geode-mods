@@ -83,6 +83,7 @@ final class LogShare {
                 text.append("20G81 boot request: ").append(gpu ? "GPU" : "CPU");
                 if (boot.appsGpu) text.append(" (apps only, backboardd=CPU)");
                 else if (boot.avoidInPlace) text.append(" (CA_DISABLE_INPLACE_SHADERS=1)");
+                if (boot.redraw16) text.append(" full_redraw=requested");
                 text.append("\n20G81 display: panel=").append(elapsed(boot.connected, boot.start))
                         .append(" first_frame=").append(elapsed(boot.first, boot.start))
                         .append(" observed_frames=").append(boot.observedFrames)
@@ -103,6 +104,7 @@ final class LogShare {
                     .append(new File(caches, "iwinter-home-listening").isFile())
                     .append(" finished=").append(new File(caches, "iwinter-home-ready").isFile())
                     .append(" icon_state_present=").append(new File(mobile, "SpringBoard/IconState.plist").isFile())
+                    .append(" home_visible_event=").append(new File(caches, "iwinter-home-visible").isFile())
                     .append('\n');
         }
         if (!launched) text.append("20G81 boot request: unknown (saved logs below)\n");

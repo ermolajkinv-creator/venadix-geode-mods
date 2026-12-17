@@ -11,7 +11,9 @@ import java.io.File;
  * When iOS's Home Screen is up: the app installer's daemon in iOS (guest/installer) writes
  * /private/var/idroid/home-ready once SpringBoard has finished starting, and its Apple
  * logo boot screen is gone. A file, not a message: it says so as well to an app process that
- * comes later, or was not looking then. Kernel.boot removes it before it boots iOS.
+ * comes later, or was not looking then. On 20G81, finishedstartup is only
+ * a milestone. The first affirmative Home event is tracked separately.
+ * Kernel.boot removes the markers before it boots iOS.
  */
 final class HomeReady {
     private static final String NAME = "home-ready";
@@ -33,6 +35,7 @@ final class HomeReady {
         if (Device.current(c) == Device.PHONE16) {
             new File(dir(c), NAME16).delete();
             new File(dir(c), LISTENING16).delete();
+            new File(dir(c), "iwinter-home-visible").delete();
             return;
         }
         new File(dir(c), NAME).delete();

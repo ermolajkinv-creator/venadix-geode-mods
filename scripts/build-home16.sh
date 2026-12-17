@@ -16,7 +16,7 @@ install-name: '/usr/lib/libSystem.B.dylib'
 exports:
   - targets: [ arm64-ios ]
     symbols: [ _close, _mkstemp, _rename, _unlink, __NSConcreteGlobalBlock,
-               _dispatch_main, _dispatch_get_global_queue, _notify_register_dispatch,
+               _dispatch_main, _dispatch_get_global_queue, _notify_register_dispatch, _notify_get_state,
                ___stack_chk_guard, ___stack_chk_fail, dyld_stub_binder ]
 ...
 STUB

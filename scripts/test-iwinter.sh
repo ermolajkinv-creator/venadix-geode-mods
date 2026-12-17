@@ -35,6 +35,8 @@ if [[ -n "${IWINTER_QEMU_ARM64:-}" ]]; then
         "$runner" -cpu cortex-a72 ./listener
     )
     python3 tests/host/gpu16warmup.py "$cxx" "$IWINTER_QEMU_ARM64"
+    "$cxx" "${flags[@]}" tests/host/locktest.cpp kernel/{commpage,shm,counter,bsd_lock,proc,darwin}.cpp -o "$D/locktest"
+    "${IWINTER_QEMU_ARM64}" -cpu cortex-a72 "$D/locktest" --startup-posters
     "$cxx" "${flags[@]}" tests/host/threadinfotest.cpp kernel/{mig,signals}.cpp -o "$D/migtest"
     "$cxx" "${flags[@]}" tests/host/msgtest.cpp kernel/{ipc,shm,counter}.cpp -o "$D/ipctest"
     "$cxx" "${flags[@]}" tests/host/iokittest.cpp kernel/{iokit,path,darwin,shm,counter,log}.cpp -o "$D/iokittest"

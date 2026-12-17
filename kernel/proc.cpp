@@ -164,6 +164,7 @@ struct Table {
                                    // so forks and other processes read pid 1's live value)
   std::atomic<uint32_t> sb_tweak_crashes;  // consecutive startup crashes of tweak-injected SpringBoard
   std::atomic<int64_t> sb_last_exec_ns;    // steady_clock ns of last SpringBoard exec
+  std::atomic<int64_t> first_board16_ns;   // initial exec only, independent of tweaks and resprings
   bool sb_culprit_exact;                   // true if sb_culprit came directly from a crash backtrace
   char sb_culprit[256];                    // culprit tweak .dylib name(s) recorded before safe mode
   // The daemons tweaks ask to be loaded into (load_tweak_daemons), each with the times it
@@ -761,6 +762,9 @@ void exec_image(const char* path_in, const char* const* argv_in, const char* con
   }
   if (identity::phone() && strcmp(identity::get().os_build, "20G81") == 0 &&
       strcmp(resolved, "/System/Library/CoreServices/SpringBoard.app/SpringBoard") == 0) {
+    int64_t initial = 0;
+    g->first_board16_ns.compare_exchange_strong(initial, std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count());
     // Mapping the guest executable proves a launch attempt, not Home readiness.
     logf("20G81 display: SpringBoard mapped pid=%d", self().pid);
   }
@@ -1063,6 +1067,15 @@ int shed_tier(const char* path, long pct, const ShedLevels& levels) {
   return -1;
 }
 
+bool startup_poster16(const char* path, long pct, const ShedLevels& levels, int64_t since_launch_ns) {
+  if (!path || pct < levels.ondemand_pct || since_launch_ns < 0 || since_launch_ns >= 45000000000LL)
+    return false;
+  const std::string_view p(path);
+  return p == "/System/Library/PrivateFrameworks/WallpaperKit.framework/PlugIns/CollectionsPoster.appex/CollectionsPoster" ||
+         p == "/System/Library/PrivateFrameworks/GradientPoster.framework/PlugIns/GradientPosterExtension.appex/GradientPosterExtension" ||
+         p == "/Applications/PaperBoard.app/PlugIns/LegacyPoster.appex/LegacyPoster";
+}
+
 bool should_shed_tier0(long total_kb, long avail_kb, long swap_total_kb, long swap_free_kb,
                        int tier0_appex_count) {
   if (total_kb <= 0) return false;
@@ -1115,12 +1128,19 @@ void shed_under_pressure() {
   // strictly gated on severe (pct < 6). With less host memory shed_levels() sheds the
   // on-demand ones whatever their number from 1.2 GB, and WebKit/daemons from 600 MB.
   const ShedLevels levels = shed_levels(total_kb);
+  // 20G81 starts these extensions together with WidgetKit, before it
+  // finishes the first transition. On a ZRAM host the early pass otherwise
+  // kills even the providers actively making the initial Home background.
+  const int64_t first_board = g->first_board16_ns.load(std::memory_order_relaxed);
+  const auto launching = [&](const char* path) {
+    return first_board > 0 && startup_poster16(path, pct, levels, now - first_board);
+  };
   int early_appex = 0;
   if (pct >= levels.ondemand_pct && pct < 35) {
     shm::Hold h(g->lock);
     for (const auto& p : g->procs) {
       if (!p.used || p.exited || p.host_pid <= 0 || p.pid == 1) continue;
-      if (is_early_shed_appex(p.path)) ++early_appex;
+      if (is_early_shed_appex(p.path) && !launching(p.path)) ++early_appex;
     }
   }
   const bool shed_tier0 = should_shed_tier0(total_kb, avail_kb, swap_total_kb, swap_free_kb, early_appex);
@@ -1141,7 +1161,7 @@ void shed_under_pressure() {
     for (auto& p : g->procs) {
       if (!p.used || p.exited || p.host_pid <= 0 || p.pid == 1) continue;
       const int tier = shed_tier(p.path, pct, levels);
-      if (tier < 0) continue;
+      if (tier < 0 || launching(p.path)) continue;
       victims[n].pid = p.pid;
       victims[n].host = p.host_pid;
       victims[n].tier = tier;

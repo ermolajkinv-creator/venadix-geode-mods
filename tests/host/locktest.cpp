@@ -15,6 +15,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <initializer_list>
 #include <cstring>
 #include <ctime>
 
@@ -337,7 +338,30 @@ static void test_kernel_lock_errno(int& failures) {
   if (!ok) failures++;
 }
 
-int main() {
+static bool startup_posters() {
+  const auto levels = proc::shed_levels(11351444);
+  for (const char* p : {
+      "/System/Library/PrivateFrameworks/WallpaperKit.framework/PlugIns/CollectionsPoster.appex/CollectionsPoster",
+      "/System/Library/PrivateFrameworks/GradientPoster.framework/PlugIns/GradientPosterExtension.appex/GradientPosterExtension",
+      "/Applications/PaperBoard.app/PlugIns/LegacyPoster.appex/LegacyPoster"}) {
+    if (!proc::startup_poster16(p, 20, levels, 18893000000LL) ||
+        proc::startup_poster16(p, 20, levels, 45000000000LL) ||
+        proc::startup_poster16(p, 11, levels, 5000000) ||
+        proc::startup_poster16(p, 5, levels, 5000000) ||
+        proc::startup_poster16(p, 20, levels, -1)) return false;
+  }
+  return !proc::startup_poster16("/Applications/Other.app/PlugIns/CollectionsPoster.appex/CollectionsPoster", 20, levels, 1)
+      && !proc::startup_poster16("/Applications/Weather.app/PlugIns/WeatherWidget.appex/WeatherWidget", 20, levels, 1)
+      && !proc::startup_poster16("/Applications/PaperBoard.app/PlugIns/LegacyPoster.appex/LegacyPoster", 15,
+                                proc::shed_levels(7594836), 1);
+}
+
+int main(int argc, char** argv) {
+  if (!startup_posters()) return 1;
+  if (argc == 2 && !strcmp(argv[1], "--startup-posters")) {
+    puts("20G81 wallpaper startup and pressure limits OK");
+    return 0;
+  }
   shm::init();
   Shared* s = shm::make<Shared>();
   int failures = 0;

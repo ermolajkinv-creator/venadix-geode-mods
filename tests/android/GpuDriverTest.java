@@ -16,6 +16,42 @@ public class GpuDriverTest {
     private static void checkCompositor() {
         List<String> base = Arrays.asList("ikernel", "--gpu", "@host", "--gpu-not", "cameracaptured");
         String flag = "CA_DISABLE_INPLACE_SHADERS=1";
+        for (Gpu.Mode16 mode : Gpu.Mode16.values()) {
+            for (Device device : Device.values()) {
+                List<String> trial = new java.util.ArrayList<>(base);
+                trial.addAll(Arrays.asList("--refresh", "120"));
+                Gpu.configureCompositor(device, trial, base.size());
+                List<String> expected = new java.util.ArrayList<>(trial);
+                boolean enabled = device == Device.PHONE16 && mode == Gpu.Mode16.REDRAW;
+                if (enabled) expected.addAll(base.size(), Arrays.asList(
+                        "--system-env", "CA_DISABLE_DIRTY_REGIONS=1",
+                        "--system-env", "CA_DISABLE_ASYNCHRONOUS=1",
+                        "--system-env", "CA_DISABLE_TILE_SHADERS=1"));
+                if (Gpu.configureRedraw(device, mode, trial, base.size()) != enabled
+                        || !expected.equals(trial) || !BootStats.requestsGpu(trial)
+                        || BootStats.cpuCompositor(trial))
+                    throw new AssertionError("incorrect redraw setup " + device + mode + trial);
+            }
+        }
+        for (String[] extra : new String[][] {
+                {"--gpu", ""}, {"--gpu-not", "backboardd"}, {"--gpu-only", "OtherApp"},
+                {"--system-env", "CA_DISABLE_TILE_SHADERS=0"},
+                {"--no-qos-nice", "--guest-env", "CA_DISABLE_DIRTY_REGIONS=0"}
+        }) {
+            List<String> trial = new java.util.ArrayList<>(base);
+            trial.addAll(Arrays.asList(extra));
+            List<String> copy = new java.util.ArrayList<>(trial);
+            if (Gpu.configureRedraw(Device.PHONE16, Gpu.Mode16.REDRAW, trial, base.size())
+                    || !trial.equals(copy)) throw new AssertionError("overrode custom GPU setup");
+        }
+        for (int used : new int[]{13, 14, 16}) {
+            List<String> trial = new java.util.ArrayList<>(base);
+            for (int i = 0; i < used; i++) trial.addAll(Arrays.asList("--system-env", "X" + i + "=1"));
+            int before = trial.size();
+            if (Gpu.configureRedraw(Device.PHONE16, Gpu.Mode16.REDRAW, trial, base.size()) != (used == 13)
+                    || trial.size() != before + (used == 13 ? 6 : 0))
+                throw new AssertionError("partial group or guest environment overflow");
+        }
         for (Device device : Device.values()) {
             List<String> cmd = new java.util.ArrayList<>(base);
             cmd.addAll(Arrays.asList("--refresh", "120"));
@@ -88,6 +124,7 @@ public class GpuDriverTest {
         File host = new File(home, "gpu-host.log"), probe = new File(home, "gpu-probe.log");
         File job = new File(home, "fwprep-job.log"), kernel = new File(home, "ikernel.log");
         File registry = new File(home, "fwprep-registry.log");
+        File marker = new File(home, "root/private/var/mobile/Library/Caches/iwinter-home-visible");
         try {
             Files.writeString(host.toPath(), "pipeline refused\n");
             Files.writeString(probe.toPath(), "old probe\n");
@@ -102,7 +139,8 @@ public class GpuDriverTest {
             b.connection(1300);
             StringBuilder cpu = new StringBuilder();
             LogShare.appendPhone16(cpu, home, b);
-            if (cpu.indexOf("home_signal=none") < 0 || cpu.indexOf("finished=false") < 0)
+            if (cpu.indexOf("home_signal=none") < 0 || cpu.indexOf("finished=false") < 0
+                    || cpu.indexOf("home_visible_event=false") < 0)
                 throw new AssertionError("a connected panel is not Home");
             String text = cpu.toString();
             if (text.contains("pipeline refused") || text.contains("old probe") || text.contains("kev B")
@@ -136,6 +174,7 @@ public class GpuDriverTest {
                     || busy.indexOf("first_frame=none") < 0 || busy.indexOf("jetsam") < 0)
                 throw new AssertionError("startup milestones lost");
             b.appsGpu = false;
+            b.redraw16 = true;
             b.avoidInPlace = true;
             b.picture(1750);
             b.sample(1800, 3, 120);
@@ -143,11 +182,15 @@ public class GpuDriverTest {
             b.resume(2200, 25);
             b.sample(2300, 26, 120);
             b.sample(2400, 26, 120);
+            Files.createDirectories(marker.getParentFile().toPath());
+            Files.createFile(marker.toPath());
             StringBuilder gpu = new StringBuilder();
             LogShare.appendPhone16(gpu, home, b);
             if (gpu.indexOf("first_frame=750ms") < 0 || gpu.indexOf("CA_DISABLE_INPLACE_SHADERS=1") < 0
                     || gpu.indexOf("observed_frames=4 last_frame=1300ms") < 0
                     || gpu.indexOf("frames_after_home=1") < 0
+                    || gpu.indexOf("home_visible_event=true") < 0
+                    || gpu.indexOf("full_redraw=requested") < 0
                     || gpu.indexOf("pipeline refused") < 0 || gpu.indexOf("old probe") >= 0)
                 throw new AssertionError("incorrect GPU boot excerpt " + gpu);
             StringBuilder saved = new StringBuilder();
@@ -168,6 +211,10 @@ public class GpuDriverTest {
             }
         } finally {
             for (File f : new File[]{host, probe, job, registry, kernel}) Files.deleteIfExists(f.toPath());
+            for (File f = marker; !f.equals(home); f = f.getParentFile()) {
+                if (f.isDirectory() && f.list().length != 0) break;
+                Files.deleteIfExists(f.toPath());
+            }
         }
     }
 

@@ -24,7 +24,11 @@ func TestStartup16(t *testing.T) {
 			}
 			jobs["/System/Library/LaunchDaemons/"+l+".plist"] = j
 		}
-		raw, err := plist.Marshal(map[string]any{"LaunchDaemons": jobs}, plist.BinaryFormat)
+		extensions := map[string]any{
+			aegir16Key: map[string]any{"_executablePath": aegir16Key + "/AegirPoster"},
+			"other":    map[string]any{"_executablePath": "/OtherPoster"},
+		}
+		raw, err := plist.Marshal(map[string]any{"LaunchDaemons": jobs, "AppExtensions": extensions}, plist.BinaryFormat)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -88,7 +92,7 @@ func checkStartup16(t *testing.T, raw []byte, sha string) {
 		t.Fatal("modified file overwritten")
 	}
 	write(path, old)
-	if s, e := startup16Jobs(root, sha); e != nil || !strings.Contains(s, "home_monitor=false") {
+	if s, e := startup16Jobs(root, sha); e != nil || !strings.Contains(s, "home_monitor=false aegir=omitted") {
 		t.Fatal(s, e)
 	}
 	if parse(read(path))[home16Key] != nil {
@@ -99,6 +103,38 @@ func checkStartup16(t *testing.T, raw []byte, sha string) {
 		t.Fatal(s, e)
 	}
 	after := read(path)
+	// Simulate upgrading a root which already has all the 0.10.17
+	// startup jobs, but still lists the crashing provider.
+	var origDoc, doc map[string]any
+	if _, err := plist.Unmarshal(raw, &origDoc); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := plist.Unmarshal(after, &doc); err != nil {
+		t.Fatal(err)
+	}
+	extensions := doc["AppExtensions"].(map[string]any)
+	original := origDoc["AppExtensions"].(map[string]any)
+	aegir, ok := original[aegir16Key]
+	if !ok {
+		t.Fatal("missing factory Aegir entry")
+	}
+	delete(original, aegir16Key)
+	if !reflect.DeepEqual(original, extensions) {
+		t.Fatal("other extensions changed or Aegir still registered")
+	}
+	extensions[aegir16Key] = aegir
+	previous, err := plist.Marshal(doc, plist.BinaryFormat)
+	if err != nil || writeLaunchdCache(path, previous) != nil {
+		t.Fatal("could not stage old startup cache")
+	}
+	if s, e := startup16Jobs(root, sha); e != nil || !strings.Contains(s, "home_monitor=true aegir=omitted") {
+		t.Fatal(s, e)
+	}
+	after = read(path)
+	var updated map[string]any
+	if _, err := plist.Unmarshal(after, &updated); err != nil || !reflect.DeepEqual(updated["AppExtensions"], original) {
+		t.Fatal("extension-only upgrade failed", err)
+	}
 	fixed, stock := parse(after), parse(raw)
 	if !reflect.DeepEqual(fixed[home16Key], home16Job()) || len(fixed) != len(before)+1 {
 		t.Fatal("unexpected job list")
@@ -125,4 +161,12 @@ func checkStartup16(t *testing.T, raw []byte, sha string) {
 		t.Fatal("repeated refresh", err)
 	}
 	t.Logf("%d jobs, original preserved, second refresh unchanged", len(fixed))
+	extensions[aegir16Key] = map[string]any{"_executablePath": aegir16Key + "/AegirPoster", "user": true}
+	custom, err := plist.Marshal(doc, plist.BinaryFormat)
+	if err != nil || writeLaunchdCache(path, custom) != nil {
+		t.Fatal("could not stage custom extension")
+	}
+	if s, e := startup16Jobs(root, sha); e != nil || !strings.Contains(s, "aegir=custom") || !bytes.Equal(custom, read(path)) {
+		t.Fatal("overwrote a custom entry", s, e)
+	}
 }

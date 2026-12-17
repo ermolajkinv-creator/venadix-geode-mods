@@ -136,7 +136,7 @@ final class Gpu {
     static void chooseCpu(Context c, boolean on) {
         android.content.SharedPreferences.Editor prefs = c.getSharedPreferences("panel", Context.MODE_PRIVATE).edit();
         if (Device.current(c) == Device.PHONE16)
-            prefs.putBoolean("gpu_20G81", !on).remove("apps_gpu_20G81");
+            prefs.putBoolean("gpu_20G81", !on).remove("apps_gpu_20G81").remove("redraw_gpu_20G81");
         prefs.putBoolean(cpuPref(c), on).apply();
     }
 
@@ -151,15 +151,19 @@ final class Gpu {
     enum Mode16 {
         APPS(R.string.winter_gpu16_apps),
         GPU(R.string.winter_gpu16_full),
-        CPU(R.string.winter_gpu16_cpu);
+        CPU(R.string.winter_gpu16_cpu),
+        REDRAW(R.string.winter_gpu16_redraw);
 
         final int label;
         Mode16(int label) { this.label = label; }
 
+        boolean gpuCompositor() { return this == GPU || this == REDRAW; }
+
         static Mode16 current(Context c) {
             if (!gpu16Chosen(c)) return CPU;
-            return c.getSharedPreferences("panel", Context.MODE_PRIVATE)
-                    .getBoolean("apps_gpu_20G81", false) ? APPS : GPU;
+            android.content.SharedPreferences prefs = c.getSharedPreferences("panel", Context.MODE_PRIVATE);
+            if (prefs.getBoolean("apps_gpu_20G81", false)) return APPS;
+            return prefs.getBoolean("redraw_gpu_20G81", false) ? REDRAW : GPU;
         }
 
         static String[] labels(Context c) {
@@ -174,7 +178,8 @@ final class Gpu {
             c.getSharedPreferences("panel", Context.MODE_PRIVATE).edit()
                     .putBoolean(cpuPref(c), this == CPU)
                     .putBoolean("gpu_20G81", this != CPU)
-                    .putBoolean("apps_gpu_20G81", this == APPS).apply();
+                    .putBoolean("apps_gpu_20G81", this == APPS)
+                    .putBoolean("redraw_gpu_20G81", this == REDRAW).apply();
         }
     }
 
@@ -711,17 +716,38 @@ final class Gpu {
     static boolean configureCompositor(Device device, List<String> command, int beforeExtra) {
         if (device != Device.PHONE16 || !BootStats.requestsGpu(command)
                 || BootStats.cpuCompositor(command)) return false;
-        // An explicit developer setting wins. Do not copy any of its value to logs.
-        for (int i = beforeExtra; i < command.size(); ) {
+        return addDisplaySettings(command, beforeExtra, "CA_DISABLE_INPLACE_SHADERS");
+    }
+
+    // Alternative for a stale logo even at the stock geometry. Ask 20G81
+    // QuartzCore to redraw the whole target on each update without relying
+    // on preserved tiles or asynchronous layers. This does not force ticks.
+    static boolean configureRedraw(Device device, Mode16 mode, List<String> command, int beforeExtra) {
+        if (device != Device.PHONE16 || mode != Mode16.REDRAW || !BootStats.requestsGpu(command)
+                || BootStats.cpuCompositor(command) || command.contains("--gpu-only")) return false;
+        return addDisplaySettings(command, beforeExtra, "CA_DISABLE_DIRTY_REGIONS",
+                "CA_DISABLE_ASYNCHRONOUS", "CA_DISABLE_TILE_SHADERS");
+    }
+
+    // Preserve user overrides and ikernel's 16-entry guest environment.
+    // Install each group in full or omit it, never log developer values.
+    private static boolean addDisplaySettings(List<String> command, int beforeExtra, String... names) {
+        int used = 0;
+        for (int i = 1; i < command.size(); ) {
             String key = command.get(i++);
             if (!key.startsWith("-") || i == command.size()) break;
             if (BootStats.optionWidth(key) == 1) continue;
             String value = command.get(i++);
-            if (("--system-env".equals(key) || "--guest-env".equals(key))
-                    && value.startsWith("CA_DISABLE_INPLACE_SHADERS=")) return false;
+            if (!"--system-env".equals(key) && !"--guest-env".equals(key)) continue;
+            used++;
+            for (String name : names)
+                if (value.startsWith(name + "=")) return false;
         }
-        command.add(beforeExtra, "--system-env");
-        command.add(beforeExtra + 1, "CA_DISABLE_INPLACE_SHADERS=1");
+        if (used + names.length > 16) return false;
+        for (String name : names) {
+            command.add(beforeExtra++, "--system-env");
+            command.add(beforeExtra++, name + "=1");
+        }
         return true;
     }
 

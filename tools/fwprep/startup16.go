@@ -15,6 +15,32 @@ const phone16JobsSHA = "4c09a730c076e3bab1200cab8b1848fc8782fed5a64ba2507abaca34
 const home16Path = "/usr/libexec/iwinter-home16"
 const home16Key = "/System/Library/LaunchDaemons/dev.iwinter.home16.plist"
 
+// Unlike the staged poster apps in data.go, this 20G81 provider is
+// registered directly by launchd from CoreServices. Aegir needs an XR
+// render target the guest driver cannot provide. With software rendering
+// the extension repeatedly aborts during startup (nil array element).
+// Leave the bundle and saved poster data intact. Only omit this one
+// registration when it is identical to the validated factory entry.
+const aegir16Key = "/System/Library/CoreServices/AegirProxyApp.app/PlugIns/AegirPoster.appex"
+
+func omitAegir16(live, stock map[string]any) (string, bool) {
+	extensions, _ := live["AppExtensions"].(map[string]any)
+	original, _ := stock["AppExtensions"].(map[string]any)
+	known, _ := original[aegir16Key].(map[string]any)
+	if known["_executablePath"] != aegir16Key+"/AegirPoster" || extensions == nil {
+		return "unavailable", false
+	}
+	entry, found := extensions[aegir16Key]
+	if !found {
+		return "omitted", false
+	}
+	if !reflect.DeepEqual(entry, known) {
+		return "custom", false
+	}
+	delete(extensions, aegir16Key)
+	return "omitted", true
+}
+
 func home16Job() map[string]any {
 	return map[string]any{"Label": "dev.iwinter.home16", "ProgramArguments": []any{home16Path},
 		"RunAtLoad": true, "ProcessType": "Background", "UserName": "mobile"}
@@ -59,7 +85,7 @@ func startup16Jobs(root, originalSHA string) (string, error) {
 	}
 	// Limit the migration to exact, known old definitions. Leave every
 	// unrelated entry alone, including jobs local to an existing installation.
-	changed := false
+	aegir, changed := omitAegir16(live, stock)
 	for _, label := range startup16Labels {
 		key := "/System/Library/LaunchDaemons/" + label + ".plist"
 		orig, ok := source[key].(map[string]any)
@@ -119,5 +145,5 @@ func startup16Jobs(root, originalSHA string) (string, error) {
 			return "", err
 		}
 	}
-	return fmt.Sprintf("XPC activities restored, chronod eager, home_monitor=%t", haveHome), nil
+	return fmt.Sprintf("XPC activities restored, chronod eager, home_monitor=%t aegir=%s", haveHome, aegir), nil
 }

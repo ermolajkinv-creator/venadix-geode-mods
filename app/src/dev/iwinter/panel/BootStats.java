@@ -13,7 +13,7 @@ final class BootStats {
     private boolean changedSignal;
     int displayHz;
     boolean failed, gpu, serviceGpu, appsGpu, avoidInPlace;
-    boolean wide16, standardRetry;
+    boolean wide16, standardRetry, redraw16;
     String geometry;
     private boolean metalLoop;
     Process child;
