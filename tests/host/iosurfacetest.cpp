@@ -27,6 +27,7 @@
 #include <vector>
 
 #include "../../kernel/gpu.h"
+#include "../../kernel/identity.h"
 #include "../../kernel/iosurface.h"
 #include "../../kernel/ipc.h"
 #include "../../kernel/path.h"
@@ -34,6 +35,10 @@
 #include "../../kernel/vm.h"
 
 namespace idroid {
+namespace identity {
+static Identity guest;
+const Identity& get() { return guest; }
+}  // namespace identity
 char g_exe_path[1024] = "iosurfacetest";
 uint32_t g_log_mask = 0;
 void logf(const char* fmt, ...) {
@@ -97,7 +102,12 @@ void release(uint64_t addr, uint64_t len) {
 }  // namespace vm
 namespace ipc {
 uint32_t g_next_port = 0;
-mig::Kobj kobject_of(uint32_t, uint64_t*) { return mig::Kobj::kNone; }
+uint32_t surface_target = 0;
+mig::Kobj kobject_of(uint32_t name, uint64_t* id) {
+  if (name != 0x1357 || !surface_target) return mig::Kobj::kNone;
+  *id = surface_target;
+  return mig::Kobj::kIoSurface;
+}
 uint32_t kobject_port(mig::Kobj, uint64_t) { return g_next_port; }
 }  // namespace ipc
 namespace gpu {
@@ -128,6 +138,99 @@ static void check(bool ok, const char* what) {
   } else {
     printf("ok %s\n", what);
   }
+}
+
+// Check the public geometry as read by each generation of IOSurface.framework,
+// independently of the reply encoder. Exercise the same mapping used by scanout.
+static void test_surface_clients() {
+  std::vector<uint64_t> out;
+  std::vector<uint8_t> result;
+  auto read = [&](size_t at, size_t n = 4) {
+    uint64_t value = 0;
+    if (at + n <= result.size()) memcpy(&value, result.data() + at, n);
+    return value;
+  };
+  auto limits = [&] { return iosurface::method(13, {}, "", nullptr, out, result) == 0; };
+  strcpy(identity::guest.os_build, "20G81");
+  check(limits() && result.size() == 24 && read(0) == 63 && read(4) == 63 &&
+            read(8) == 262144 && read(12) == 16384 && read(16) == 16384 && read(22, 2) == 1,
+        "20G81 limits fit the 24-byte client buffer");
+  iosurface::Props p{};
+  p.width = 1440;
+  p.height = 1600;
+  p.pixel_format = 0x42475241;
+  p.cache_mode = 1;
+  auto create = [&] { return iosurface::method(0, {}, "", &p, out, result) == 0; };
+  check(create(), "20G81 create Fold surface");
+  const uint32_t id = read(0x18);
+  uint64_t args[6] = {id};
+  const bool valid = result.size() == 0xe8 && id && read(0x1c) == vm::round_up(5760 * 1600) &&
+                     read(0x20) == 1440 && read(0x24) == 1600 && read(0x28) == 5760 &&
+                     read(0x2c) == 0 && read(0x30) == p.pixel_format && read(0x38) == 0 &&
+                     read(0x40, 2) == 4 && read(0x42, 2) == 0x101 && read(0x44) == 1 &&
+                     read(0x58, 8) == 0x100001000ull + id;
+  check(valid, "20G81 nonplanar 1440x1600 32-bit geometry");
+  if (id) {
+    iosurface::Props scan{};
+    void* base = nullptr;
+    if (iosurface::hold(id, &scan, &base)) {
+      auto* pixels = reinterpret_cast<uint8_t*>(read(0, 8));
+      const bool same = valid && pixels && pixels == base && scan.bytes_per_row == 5760 &&
+                        scan.height == 1600 && scan.alloc_size >= 5760 * 1600;
+      if (same) pixels[(read(0x24) - 1) * read(0x28) + (read(0x20) - 1) * 4] = 0x5a;
+      check(same && static_cast<uint8_t*>(base)[scan.bytes_per_row * scan.height - 4] == 0x5a,
+            "20G81 last pixel visible to scanout");
+      iosurface::unhold(id);
+    } else check(false, "20G81 scanout hold");
+    ipc::surface_target = id;
+    for (uint32_t selector : {4u, 34u}) {
+      std::vector<uint8_t> found;
+      const uint32_t key = selector == 4 ? id : 0x1357;
+      bool ok = iosurface::method(selector, {key}, "", nullptr, out, found) == 0;
+      check(ok && found == result && valid, "20G81 lookup by ID or port returns the same layout");
+      if (ok) iosurface::trap(5, args);
+    }
+    ipc::surface_target = 0;
+    std::string arg(0x88, '\0');
+    uint64_t have = 0x70, changed = 0xc001;
+    memset(arg.data(), 0x55, have);
+    memcpy(arg.data() + 0x70, &have, 8);
+    memcpy(arg.data() + 0x78, &changed, 8);
+    memcpy(arg.data() + 0x80, &id, 4);
+    auto* bulk = reinterpret_cast<uint8_t*>(read(8, 8) + 0x30);
+    std::vector<uint8_t> none;
+    auto set = [&] { return iosurface::method(27, {}, arg, nullptr, out, none); };
+    check(!set() && bulk[0] == 0x55 && bulk[32] == 0 && bulk[100] == 0x55 && bulk[104] == 0,
+          "20G81 bulk attachment offset and mask");
+    args[1] = 1;
+    check(!iosurface::trap(9, args) && bulk[0] == 0 && bulk[100] == 0x55, "20G81 clear one field");
+    arg[0x70] = 0x71;
+    check(set() != 0, "20G81 rejects oversized bulk attachment");
+    arg.resize(0x87);
+    check(set() != 0, "20G81 rejects short bulk request");
+    iosurface::trap(5, args);
+  }
+  p = {};
+  p.width = 100;
+  p.height = 3;
+  p.pixel_format = 0x34323076;
+  check(create() && result.size() == 0x168 && read(0x38) == 2 &&
+            read(0x68) == 100 && read(0x6c) == 3 && read(0x78) == 128 &&
+            read(0xe8) == 50 && read(0xec) == 2 && read(0xf0) == 384 && read(0xf4) == 384 &&
+            read(0xf8) == 128 && read(0xfc) == 256 && read(0x100, 2) == 2,
+        "20G81 planar chroma record at 0x80 stride");
+  args[0] = read(0x18);
+  if (args[0]) iosurface::trap(5, args);
+  p.bytes_per_row = 1ull << 32;
+  check(!create(), "20G81 refuses a top-level planar stride that would truncate");
+  p.bytes_per_row = 0;
+  identity::guest = {};
+  check(limits() && result.size() == 40 && read(8, 8) == 262144 && read(16, 8) == 16384 &&
+            read(24, 8) == 16384 && read(34, 2) == 1, "modern limits keep 64-bit maxima");
+  check(create() && result.size() == 0x1b8 && read(0x28, 8) == 100 && read(0x58) == 2 &&
+            read(0x120, 8) == 50 && read(0x138, 8) == 384, "modern planar record at 0x98 stride");
+  args[0] = read(0x18);
+  if (args[0]) iosurface::trap(5, args);
 }
 
 int main() {
@@ -1048,6 +1151,7 @@ int main() {
     if (!base) base = access("/data/local/tmp", W_OK) == 0 ? "/data/local/tmp" : "/tmp";
     snprintf(path::g_shm_dir, sizeof path::g_shm_dir, "%s/iosurfacetest.%d", base, getpid());
     iosurface::init();
+    test_surface_clients();
     iosurface::Props p{};
     p.width = p.height = 16;
     p.pixel_format = 0x42475241;  // 'BGRA'

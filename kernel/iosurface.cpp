@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "gpu.h"
+#include "identity.h"
 #include "ipc.h"
 #include "log.h"
 #include "memobj.h"
@@ -765,11 +766,31 @@ void drop_global(uint32_t id) {
     if (s.used && s.dying && s.id == id) s.used = false;
 }
 
-// The create/lookup reply ("lock result"): 0x88 bytes, then one 0x98-byte record per
-// plane (at least one).
+// IOSurface.framework's IOSurfaceClient accessors and RootUserClient arguments
+// on iPhone14,7 build 20G81 use 32-bit sizes and offsets, even on arm64.
+// Keep the backing, addresses and internal geometry full width for every guest.
+bool client16() { return !strcmp(identity::get().os_build, "20G81"); }
+
+constexpr size_t kBulk16 = 0x70;
+constexpr size_t kStBulk16 = 0x30;
+
+bool fits_client16(const Props& p) {
+  if ((p.alloc_size | p.width | p.height | p.bytes_per_row | p.offset) > UINT32_MAX) return false;
+  for (uint32_t i = 0; i < p.plane_count; ++i) {
+    const Plane& pl = p.planes[i];
+    if ((pl.width | pl.height | pl.base | pl.offset | pl.bytes_per_row | pl.size) > UINT32_MAX)
+      return false;
+  }
+  return true;
+}
+
+// The create/lookup reply ("lock result"): a header and at least one plane record.
+// The per-plane geometry starts at the record's front and the four edges end it.
 void reply(const Props& p, uint32_t id, const Local& l, std::vector<uint8_t>& out) {
   uint32_t n = p.plane_count ? p.plane_count : 1;
-  out.assign(0x88 + n * 0x98ull, 0);
+  const bool legacy = client16();
+  const size_t header = legacy ? 0x68 : 0x88, stride = legacy ? 0x80 : 0x98;
+  out.assign(header + n * stride, 0);
   uint8_t* b = out.data();
   auto u64 = [&](size_t off, uint64_t v) { memcpy(b + off, &v, 8); };
   auto u32 = [&](size_t off, uint32_t v) { memcpy(b + off, &v, 4); };
@@ -778,36 +799,43 @@ void reply(const Props& p, uint32_t id, const Local& l, std::vector<uint8_t>& ou
   u64(0x08, l.addr);
   u64(0x10, l.addr + kState2);
   u32(0x18, id);
-  u64(0x20, p.alloc_size);
-  u64(0x28, p.width);
-  u64(0x30, p.height);
-  u64(0x38, p.bytes_per_row);
-  u64(0x40, p.offset);
-  u32(0x48, p.pixel_format);
-  u32(0x58, p.plane_count);
-  u16(0x60, p.bytes_per_element);
-  b[0x62] = p.element_width;
-  b[0x63] = p.element_height;
-  u32(0x64, p.cache_mode);
-  u64(0x78, 0x100001000ull + id);  // trace id
+  const size_t field = legacy ? 4 : 8;
+  auto geometry = [&](size_t at, uint64_t value) {
+    if (legacy) u32(at, static_cast<uint32_t>(value));
+    else u64(at, value);
+  };
+  const size_t size = legacy ? 0x1c : 0x20;
+  geometry(size, p.alloc_size);
+  geometry(size + field, p.width);
+  geometry(size + 2 * field, p.height);
+  geometry(size + 3 * field, p.bytes_per_row);
+  geometry(size + 4 * field, p.offset);
+  u32(legacy ? 0x30 : 0x48, p.pixel_format);
+  u32(legacy ? 0x38 : 0x58, p.plane_count);
+  const size_t element = legacy ? 0x40 : 0x60;
+  u16(element, p.bytes_per_element);
+  b[element + 2] = p.element_width;
+  b[element + 3] = p.element_height;
+  u32(element + 4, p.cache_mode);
+  u64(legacy ? 0x58 : 0x78, 0x100001000ull + id);  // trace id
   for (uint32_t i = 0; i < n; ++i) {
-    size_t o = 0x88 + i * 0x98ull;
+    const size_t o = header + i * stride;
     const Plane& pl = p.planes[i];
-    // IOSurfaceRoot on macOS 27 returns top-level edges in record zero even with no planes.
-    u32(o + 0x88, pl.ext_right);
-    u32(o + 0x8c, pl.ext_bottom);
-    u32(o + 0x90, pl.ext_left);
-    u32(o + 0x94, pl.ext_top);
+    // Record zero also holds the top-level edges when there are no planes.
+    u32(o + stride - 16, pl.ext_right);
+    u32(o + stride - 12, pl.ext_bottom);
+    u32(o + stride - 8, pl.ext_left);
+    u32(o + stride - 4, pl.ext_top);
     if (!p.plane_count) break;
-    u64(o + 0x00, pl.width);
-    u64(o + 0x08, pl.height);
-    u64(o + 0x10, pl.base);
-    u64(o + 0x18, pl.offset);
-    u64(o + 0x20, pl.bytes_per_row);
-    u64(o + 0x28, pl.size);
-    u16(o + 0x30, pl.bytes_per_element);
-    b[o + 0x32] = pl.element_width;
-    b[o + 0x33] = pl.element_height;
+    geometry(o, pl.width);
+    geometry(o + field, pl.height);
+    geometry(o + 2 * field, pl.base);
+    geometry(o + 3 * field, pl.offset);
+    geometry(o + 4 * field, pl.bytes_per_row);
+    geometry(o + 5 * field, pl.size);
+    u16(o + 6 * field, pl.bytes_per_element);
+    b[o + 6 * field + 2] = pl.element_width;
+    b[o + 6 * field + 3] = pl.element_height;
   }
 }
 
@@ -1202,11 +1230,13 @@ void set_bulk_attachments(uint8_t* at, const uint8_t* from, uint64_t have, uint6
 
 // The same in the state page of surface id, where every client reads them.
 static int32_t change_bulk_attachments(uint32_t id, const uint8_t* from, uint64_t have, uint64_t changed) {
-  if (have > kBulkAttachments) return kIOReturnBadArgument;
+  const bool legacy = client16();
+  if (have > (legacy ? kBulk16 : kBulkAttachments)) return kIOReturnBadArgument;
+  if (legacy) changed &= 0x7fff;  // 20G81 compares fields through the alpha flag
   Local l;
   if (!local(id, &l)) return kIOReturnNotFound;
   shm::Hold h(g->lock);  // two processes changing different ones
-  set_bulk_attachments(reinterpret_cast<uint8_t*>(l.addr + kStBulk), from, have, changed);
+  set_bulk_attachments(reinterpret_cast<uint8_t*>(l.addr + (legacy ? kStBulk16 : kStBulk)), from, have, changed);
   return 0;
 }
 
@@ -1228,7 +1258,7 @@ int32_t method(uint32_t selector, const std::vector<uint64_t>& in, const std::st
         create_failed("compressed format, retried linear", *props, kIOReturnUnsupported, true);
         return kIOReturnUnsupported;
       }
-      if (!layout(p)) {
+      if (!layout(p) || (client16() && !fits_client16(p))) {
         create_failed("no layout", p, kIOReturnBadArgument);
         return kIOReturnBadArgument;
       }
@@ -1272,18 +1302,24 @@ int32_t method(uint32_t selector, const std::vector<uint64_t>& in, const std::st
     case 4:  // lookup(id) -> lock result
       if (in.empty()) return kIOReturnBadArgument;
       return lookup(static_cast<uint32_t>(in[0]), struct_out);
-    case 13: {  // limits: offset/row alignment masks, max bytes per row, width, height; version 1 at 0x22
-      struct_out.assign(40, 0);
+    case 13: {  // limits: offset/row alignment masks, max bytes per row, width, height
+      const bool legacy = client16();
+      struct_out.assign(legacy ? 24 : 40, 0);
       // The alignment masks of plane offsets and row strides, as layout() works them out: 64 bytes,
       // or the GPU host's linear images' alignment where it is more (gpu::surface_row_alignment),
       // as reims-vgpu's guest kext updates IOSurfaceRoot's limits with it.
       const uint32_t mask = gpu::surface_row_alignment() - 1;
       uint32_t align_masks[2] = {mask, mask};
       memcpy(struct_out.data(), align_masks, sizeof align_masks);
-      uint64_t v[3] = {16384ull * 16, 16384, 16384};
-      memcpy(struct_out.data() + 8, v, sizeof v);
+      const uint32_t v[3] = {16384 * 16, 16384, 16384};
+      if (legacy) {
+        memcpy(struct_out.data() + 8, v, sizeof v);
+      } else {
+        const uint64_t wide[3] = {v[0], v[1], v[2]};
+        memcpy(struct_out.data() + 8, wide, sizeof wide);
+      }
       uint16_t one = 1;
-      memcpy(struct_out.data() + 0x22, &one, 2);
+      memcpy(struct_out.data() + (legacy ? 0x16 : 0x22), &one, 2);
       return 0;
     }
     case 34: {  // lookup from a mach port(name) -> lock result
@@ -1412,15 +1448,15 @@ int32_t method(uint32_t selector, const std::vector<uint64_t>& in, const std::st
       return 0;
     }
     case 27: {  // set bulk attachments
-      // IOSurface.framework's argument (IOSurfaceClientSetBulkAttachments): the attachments, how
-      // many of their bytes the caller has at 0x88, which of them changed at 0x90, the surface at
-      // 0x98. There is no call to read them: every client does so in the state page.
-      if (struct_in.size() < 0xa0) return kIOReturnBadArgument;
+      // IOSurfaceClientSetBulkAttachments: aligned data followed by byte count,
+      // change mask and surface ID. Clients read the fields from the state page.
+      const size_t tail = client16() ? kBulk16 : 0x88;
+      if (struct_in.size() < tail + 24) return kIOReturnBadArgument;
       uint64_t have, changed;
       uint32_t id;
-      memcpy(&have, struct_in.data() + 0x88, 8);
-      memcpy(&changed, struct_in.data() + 0x90, 8);
-      memcpy(&id, struct_in.data() + 0x98, 4);
+      memcpy(&have, struct_in.data() + tail, 8);
+      memcpy(&changed, struct_in.data() + tail + 8, 8);
+      memcpy(&id, struct_in.data() + tail + 16, 4);
       return change_bulk_attachments(id, reinterpret_cast<const uint8_t*>(struct_in.data()), have, changed);
     }
     // Properties and bookkeeping the kernel only stores: purgeable state, ownership,
@@ -1479,7 +1515,7 @@ uint64_t trap(uint32_t index, const uint64_t* p) {
     case 8:  // remove bridged values
       return 0;
     case 9:  // remove bulk attachments (id, which: the mask of method 27)
-      return static_cast<uint32_t>(change_bulk_attachments(id, nullptr, kBulkAttachments, p[1]));
+      return static_cast<uint32_t>(change_bulk_attachments(id, nullptr, client16() ? kBulk16 : kBulkAttachments, p[1]));
     default:
       ILOG(kMissing, "IOSurface trap %u", index);
       return static_cast<uint32_t>(kIOReturnUnsupported);

@@ -29,6 +29,8 @@ if [[ -n "${IWINTER_QEMU_ARM64:-}" ]]; then
     "$cxx" "${flags[@]}" tests/host/msgtest.cpp kernel/{ipc,shm,counter}.cpp -o "$D/ipctest"
     "$cxx" "${flags[@]}" tests/host/iokittest.cpp kernel/{iokit,path,darwin,shm,counter,log}.cpp -o "$D/iokittest"
     "${IWINTER_QEMU_ARM64}" -cpu cortex-a72 "$D/iokittest" --framebuffer
+    "$cxx" "${flags[@]}" tests/host/iosurfacetest.cpp kernel/iosurface.cpp -o "$D/iosurfacetest"
+    "${IWINTER_QEMU_ARM64}" -cpu cortex-a72 "$D/iosurfacetest"
     "$cxx" "${flags[@]}" tests/host/panelframetest.cpp kernel/{hostlink,shm,counter,log}.cpp -o "$D/panelframetest"
     (
         socket_dir=$(mktemp -d)

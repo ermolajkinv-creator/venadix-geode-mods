@@ -3969,6 +3969,15 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
         if (selector == 0 && !have) { out.ret = kIOReturnBadArgument; return true; }
         std::vector<uint8_t> so;
         int32_t r = iosurface::method(selector, scalars, inband, have ? &props : nullptr, oscal, so);
+        // Keep one full-size allocation per outcome in the boot report. A
+        // successful allocation alone does not count as a submitted frame.
+        if (have && props.width == kPanelWidth && props.height == kPanelHeight &&
+            !strcmp(identity::get().os_build, "20G81") && !strcmp(g_exe_path, "/usr/libexec/backboardd") &&
+            !said_before(r ? 0x20fb0051 : 0x20fb0061))
+          logf("20G81 display: backboardd surface=%ux%u reply=%zu capacity=%llu status=%#x",
+               kPanelWidth, kPanelHeight, so.size(),
+               static_cast<unsigned long long>(ool_addr && ool_out ? ool_out : inband_out),
+               static_cast<uint32_t>(r));
         if (r) {
           if (!frame_call) ILOG(kMissing, "IOSurface method %u -> %#x", selector, r);
           out.ret = r;
