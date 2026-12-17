@@ -1,12 +1,12 @@
-# iWinter 0.10.1
+# iWinter 0.10.2
 
-[Скачать APK для Android arm64](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/iwinter-v0.10.1/iWinter-0.10.1-arm64.apk) · [Релиз и контрольные суммы](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/iwinter-v0.10.1)
+[Скачать APK для Android arm64](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/iwinter-v0.10.2/iWinter-0.10.2-arm64.apk) · [Релиз и контрольные суммы](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/iwinter-v0.10.2)
 
-Экспериментальная сборка для Android. На первом экране выбери **Импорт из iDroid**, чтобы скопировать установленную iOS 27.2.1 без повторной загрузки. Сохрани данные и оставь iDroid на телефоне до проверки переноса. При смене экрана Fold для новой раскладки нужно перезапустить гостевую iOS.
+Нажми **•••** у края экрана, чтобы выбрать iOS, iPadOS, macOS или watchOS. Сохрани открытые документы перед переключением. Предыдущая система выключится.
+
+[Меню систем, перенос iOS из iDroid, складные экраны, Sileo и сборка](IWINTER.md)
 
 В этой ветке сценарии GitHub Actions исходного проекта хранятся в `.github/upstream-workflows`, чтобы не запускать сборки других проектов. В архиве исходников релиза сохранена исходная структура.
-
-[Установка, перенос iOS из iDroid, складные экраны, Sileo и сборка](IWINTER.md)
 
 This independent Android fork is based on tiann/iDroid v0.10. Use `scripts/build-iwinter.sh` for the iWinter APK and `scripts/test-iwinter.sh` for host checks. The upstream project information below describes iDroid. Its release links lead to the original app.
 

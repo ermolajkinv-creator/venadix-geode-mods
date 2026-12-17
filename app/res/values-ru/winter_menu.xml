@@ -1,0 +1,17 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="winter_system_menu">Системы iWinter</string>
+    <string name="winter_menu_toggle">Плавающая кнопка меню</string>
+    <string name="winter_menu_help">Нажми ••• для выбора системы. Перетащи кнопку к удобному краю. В iOS удерживай её для перехода на экран «Домой».</string>
+    <string name="winter_selected">Текущая система</string>
+    <string name="winter_ios_actions">Команды iOS</string>
+    <string name="winter_setup_size">Установить · %1$s</string>
+    <string name="winter_switch_detail">%1$s выключится. Сохрани открытые документы перед переходом. Приложения и файлы останутся на месте.</string>
+    <string name="winter_first_install">Откроется мастер установки %1$s. Размер загрузки — %2$s. Можно выбрать локальный IPSW.</string>
+    <string name="winter_system_busy">Дождись завершения переноса, установки или удаления и попробуй снова.</string>
+    <string name="winter_switch_go">Перейти</string>
+    <string name="winter_configure">Настроить</string>
+    <string name="winter_switching">Переход в %1$s…</string>
+    <string name="winter_switch_error">Не удалось выбрать систему. Проверь свободное место.</string>
+    <string name="winter_guest_note">Для каждой системы нужна своя прошивка. Можно скачать её с серверов Apple или выбрать локальный IPSW. Для возврата нажми на уже установленную систему.</string>
+</resources>

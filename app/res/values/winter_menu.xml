@@ -1,0 +1,17 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="winter_system_menu">iWinter systems</string>
+    <string name="winter_menu_toggle">Floating menu button</string>
+    <string name="winter_menu_help">Tap ••• to choose a system. Drag the button to either edge. On iOS, hold it to go Home.</string>
+    <string name="winter_selected">Current system</string>
+    <string name="winter_ios_actions">iOS controls</string>
+    <string name="winter_setup_size">Install · %1$s</string>
+    <string name="winter_switch_detail">%1$s will shut down. Save your work before switching. Installed apps and files will stay on this device.</string>
+    <string name="winter_first_install">The %1$s setup guide will open. Download size is %2$s. You can also choose a local IPSW.</string>
+    <string name="winter_system_busy">Wait for the transfer, installation or removal to finish and try again.</string>
+    <string name="winter_switch_go">Switch</string>
+    <string name="winter_configure">Set up</string>
+    <string name="winter_switching">Switching to %1$s…</string>
+    <string name="winter_switch_error">Could not save your system selection. Check available storage.</string>
+    <string name="winter_guest_note">Each system needs its own firmware. Download it from Apple or select a local IPSW. Tap an installed system to return to it.</string>
+</resources>

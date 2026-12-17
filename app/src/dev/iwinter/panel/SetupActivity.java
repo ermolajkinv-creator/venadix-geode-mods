@@ -272,7 +272,8 @@ public final class SetupActivity extends Activity {
         Device current = Device.current(this);
         for (Device d : Device.listed()) deviceRow(d, d == current);
         // What Start leads to and under whose license (each row says how much it downloads).
-        text(body, getText(R.string.welcome_note), 13, GREY);
+        text(body, getText(current == Device.PHONE ? R.string.welcome_note
+                : R.string.winter_guest_note), 13, GREY);
         // Until the switch is made the app is still the device before: Start waits for it, or
         // the steps that follow would be that one's.
         next.setEnabled(!switching);

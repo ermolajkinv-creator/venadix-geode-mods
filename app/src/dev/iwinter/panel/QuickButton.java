@@ -16,6 +16,7 @@ import android.widget.ImageButton;
 
 /** Only the button takes touches. The rest of this layer lets them reach the panel. */
 final class QuickButton extends FrameLayout {
+    static final boolean DEFAULT_VISIBLE = true;
     static final String ENABLED = "quick-actions-button";
     private static final String RIGHT = "quick-actions-right", HEIGHT = "quick-actions-height";
     private final SharedPreferences prefs;
@@ -34,13 +35,14 @@ final class QuickButton extends FrameLayout {
         margin = Math.round(12 * density);
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
         button = new ImageButton(context);
-        button.setBackground(background);
-        button.setImageResource(R.drawable.nav_assist);
+        // A 36 dp handle inside a 48 dp touch target, including on the cover screen.
+        button.setBackground(new android.graphics.drawable.InsetDrawable(background, Math.round(6 * density)));
+        button.setImageResource(R.drawable.winter_menu);
         button.setColorFilter(context.getColor(R.color.text_primary));
         button.setScaleType(ImageButton.ScaleType.CENTER);
-        button.setContentDescription(context.getString(R.string.nav_title));
+        button.setContentDescription(context.getString(R.string.winter_system_menu));
         button.setOnClickListener(v -> show.run());
-        button.setOnLongClickListener(v -> { home.run(); return true; });
+        if (home != null) button.setOnLongClickListener(v -> { home.run(); return true; });
         button.setOnTouchListener(this::touch);
         int size = Math.round(48 * density);
         addView(button, size, size);
@@ -108,7 +110,7 @@ final class QuickButton extends FrameLayout {
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
             v.removeCallbacks(hold);
-            v.postDelayed(hold, ViewConfiguration.getLongPressTimeout());
+            if (v.isLongClickable()) v.postDelayed(hold, ViewConfiguration.getLongPressTimeout());
             tracking = true;
             dragging = false;
             downX = event.getRawX();

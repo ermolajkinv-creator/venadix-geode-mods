@@ -59,14 +59,104 @@ final class GuestQuickActions {
     }
 
     private void updateButton() {
-        boolean show = active && !restarting && dialog == null && prefs.getBoolean(QuickButton.ENABLED, false);
+        boolean show = active && !restarting && dialog == null && prefs.getBoolean(QuickButton.ENABLED, QuickButton.DEFAULT_VISIBLE);
         if (show && floating == null) {
             floating = new QuickButton(activity, prefs, background(24,
                     activity.getColor(R.color.quick_handle_top),
-                    activity.getColor(R.color.quick_handle_bottom)), this::show, panel::home);
+                    activity.getColor(R.color.quick_handle_bottom)), this::systems,
+                    Device.current(activity) == Device.PHONE ? panel::home : null);
             floating.attach(activity.findViewById(android.R.id.content));
         }
         if (floating != null) floating.setVisibility(show ? View.VISIBLE : View.GONE);
+    }
+
+    /** The system picker is available on every device. iOS-only actions stay in their own sheet. */
+    private void systems() {
+        if (!active || restarting || dialog != null || activity.isFinishing() || activity.isDestroyed()) return;
+        LinearLayout list = new LinearLayout(activity);
+        list.setOrientation(LinearLayout.VERTICAL);
+        Device current = Device.current(activity);
+        for (Device device : Device.listed()) systemRow(list, device, device == current);
+        Dialogs.Builder picker = Dialogs.builder(activity)
+                .setTitle(R.string.winter_system_menu)
+                .setView(list)
+                .setPositiveButton(R.string.settings_title, (d, which) -> openSettings());
+        if (current == Device.PHONE)
+            picker.setNeutralButton(R.string.winter_ios_actions, (d, which) -> {
+                close();
+                show();
+            });
+        else picker.setNegativeButton(android.R.string.cancel, null);
+        track(picker.show());
+    }
+
+    private void openSettings() {
+        activity.startActivity(new Intent(activity, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    private void track(Dialog next) {
+        dialog = next;
+        if (next != null) next.setOnDismissListener(d -> {
+            if (dialog == d) dialog = null;
+            updateButton();
+        });
+        updateButton();
+    }
+
+    private void systemRow(LinearLayout list, Device device, boolean current) {
+        int symbol;
+        switch (device) {
+            case PAD: symbol = R.drawable.winter_pad; break;
+            case MAC: symbol = R.drawable.winter_mac; break;
+            case WATCH: symbol = R.drawable.winter_watch; break;
+            default: symbol = R.drawable.winter_phone;
+        }
+        LinearLayout row = new LinearLayout(activity);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(60));
+        row.setPadding(dp(12), dp(9), dp(10), dp(9));
+        int tint = current ? ui.accent : ui.textPrimary;
+        GradientDrawable tile = new GradientDrawable();
+        tile.setCornerRadius(dp(15));
+        tile.setColor(current ? (ui.accent & 0x00ffffff) | 0x1c000000 : activity.getColor(R.color.dialog_input_fill));
+        if (current) tile.setStroke(dp(1), ui.accent);
+        row.setBackground(new RippleDrawable(ColorStateList.valueOf(activity.getColor(R.color.quick_ripple)),
+                tile, null));
+        ImageView icon = new ImageView(activity);
+        icon.setImageResource(symbol);
+        icon.setColorFilter(tint);
+        row.addView(icon, dp(26), dp(26));
+        LinearLayout words = new LinearLayout(activity);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.setPadding(dp(12), 0, dp(4), 0);
+        TextView name = new TextView(activity);
+        name.setText(device.system + " " + device.version);
+        name.setTextSize(16);
+        name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        name.setTextColor(tint);
+        words.addView(name);
+        TextView status = new TextView(activity);
+        status.setTextColor(ui.textSecondary);
+        status.setTextSize(13);
+        status.setText(current ? activity.getString(R.string.winter_selected)
+                : device.installed(activity) ? activity.getString(R.string.winter_open)
+                : activity.getString(R.string.winter_setup_size, Setup.bytes(device.downloadTotal())));
+        words.addView(status);
+        row.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        ImageView mark = new ImageView(activity);
+        mark.setImageResource(current ? R.drawable.ic_ui_check_circle : R.drawable.ic_ui_chevron);
+        mark.setColorFilter(current ? ui.accent : ui.textSecondary);
+        row.addView(mark, dp(20), dp(20));
+        row.setSelected(current);
+        row.setContentDescription(name.getText() + ", " + status.getText());
+        row.setOnClickListener(v -> {
+            close();
+            if (!current) track(SystemSwitch.confirm(activity, device));
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        if (list.getChildCount() != 0) lp.topMargin = dp(7);
+        list.addView(row, lp);
     }
 
     private void close() {
@@ -199,8 +289,7 @@ final class GuestQuickActions {
         if (Build.VERSION.SDK_INT >= 34)
             button(row(box), R.drawable.nav_output, R.string.nav_output, this::mediaOutput);
         LinearLayout bottom = row(box);
-        button(bottom, R.drawable.nav_switch, R.string.nav_switch,
-                () -> activity.startActivity(new Intent(activity, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+        button(bottom, R.drawable.nav_switch, R.string.nav_switch, this::openSettings);
         bottom.addView(new HoldPower(), cell());
         android.widget.ScrollView scroll = new android.widget.ScrollView(activity);
         scroll.addView(box);

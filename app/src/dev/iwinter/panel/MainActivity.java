@@ -354,10 +354,8 @@ public final class MainActivity extends Activity {
         else if (Build.VERSION.SDK_INT >= 33) takeBack();
         if (!watch) Installer.recover(this);
         if (savedInstanceState == null) Installer.handle(this, getIntent());  // IPA files (InstallActivity)
-        if (device == Device.PHONE) {
-            quickActions = new GuestQuickActions(this, panel);
-            bootHelp = new BootHelp(this);
-        }
+        quickActions = new GuestQuickActions(this, panel);
+        if (device == Device.PHONE) bootHelp = new BootHelp(this);
         if (savedInstanceState == null) handleQuickActions(getIntent());
         else pendingQuickActions = savedInstanceState.getBoolean("pending_quick_actions", false);
     }
@@ -375,7 +373,8 @@ public final class MainActivity extends Activity {
     }
 
     private void handleQuickActions(android.content.Intent intent) {
-        if (quickActions == null || !GuestQuickActions.ACTION.equals(intent.getAction())) return;
+        if (quickActions == null || Device.current(this) != Device.PHONE
+                || !GuestQuickActions.ACTION.equals(intent.getAction())) return;
         if (hasWindowFocus()) quickActions.show();
         else pendingQuickActions = true;
     }

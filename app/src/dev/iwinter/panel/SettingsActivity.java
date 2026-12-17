@@ -64,6 +64,7 @@ public final class SettingsActivity extends Activity {
     private String hint;       // a choice just made, said under the card it belongs to
     private boolean showDesktopSetup;
     private boolean resumedOnce;
+    private Device settingsDevice;
     private boolean micEnabled;
     private boolean restartingMac;
     private boolean animateNextRender = true;
@@ -139,7 +140,7 @@ public final class SettingsActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (!isFinishing() && (AppLanguage.needsRefresh(this)
+        if (!isFinishing() && (settingsDevice != Device.current(this) || AppLanguage.needsRefresh(this)
                 || appliedThemeMode != ThemePrefs.mode(this))) {
             recreate();
             return;
@@ -191,6 +192,7 @@ public final class SettingsActivity extends Activity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        settingsDevice = Device.current(this);
         WindowBrightness.apply(this);
         ui = new Ui(this);
         WHITE = ui.textPrimary;
@@ -755,7 +757,7 @@ public final class SettingsActivity extends Activity {
                     ? R.string.share_detail_pad : R.string.share_detail;
         else if (titleRes == R.string.ipa_history) summaryRes = R.string.ipa_history_detail;
         else if (titleRes == R.string.nav_title) summaryRes = R.string.nav_detail;
-        else if (titleRes == R.string.nav_button) summaryRes = R.string.nav_button_detail;
+        else if (titleRes == R.string.winter_menu_toggle) summaryRes = R.string.winter_menu_help;
         else if (titleRes == R.string.clip_title) summaryRes = R.string.clip_detail;
         else if (titleRes == R.string.net_check) summaryRes = R.string.net_check_detail;
         else if (titleRes == R.string.settings_camera) summaryRes = R.string.settings_camera_detail;
@@ -1007,14 +1009,15 @@ public final class SettingsActivity extends Activity {
                     R.drawable.ic_ui_home_display, indigo);
         }
 
+        indexSetting(R.string.winter_menu_toggle,
+                "quick button floating переключение систем меню кнопка", Page.DEVICE,
+                R.drawable.ic_ui_home_device, purple);
+
         // CONTROLS
         if (available(Page.CONTROLS)) {
             if (phone) {
                 indexSetting(R.string.nav_title,
                         "quick actions floating navigation 快捷操作 悬浮导航", Page.CONTROLS,
-                        R.drawable.ic_ui_home_controls, purple);
-                indexSetting(R.string.nav_button,
-                        "quick button floating ball 快捷按钮 悬浮球", Page.CONTROLS,
                         R.drawable.ic_ui_home_controls, purple);
                 if (MainActivity.hasPip(this)) {
                     indexSetting(R.string.settings_pip,
@@ -1232,8 +1235,12 @@ public final class SettingsActivity extends Activity {
         for (Device d : Device.listed()) {
             boolean now = d == current;
             String detail = d.system + " " + d.version + (now ? " · " + getString(R.string.settings_device_current) : "");
-            row(g, d.name, detail, v -> { if (!now) switchTo(d); });
+            row(g, d.name, detail, v -> { if (!now) SystemSwitch.confirm(this, d); });
         }
+        android.content.SharedPreferences menu = getSharedPreferences("panel", MODE_PRIVATE);
+        ui.switchRow(g, getString(R.string.winter_menu_toggle), getString(R.string.winter_menu_help),
+                menu.getBoolean(QuickButton.ENABLED, QuickButton.DEFAULT_VISIBLE),
+                (button, checked) -> menu.edit().putBoolean(QuickButton.ENABLED, checked).apply());
         if ((current == Device.PHONE && current.installed(this)) || current == Device.WATCH) g = group(null);
         if (current == Device.PHONE && current.installed(this))
             row(g, getString(R.string.safe_start), getString(R.string.safe_detail), v -> safeStart());
@@ -1472,10 +1479,6 @@ public final class SettingsActivity extends Activity {
                                 | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
                                 | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP));
             });
-            android.content.SharedPreferences prefs = getSharedPreferences("panel", MODE_PRIVATE);
-            ui.switchRow(g, getString(R.string.nav_button), getString(R.string.nav_button_detail),
-                    prefs.getBoolean(QuickButton.ENABLED, false),
-                    (button, checked) -> prefs.edit().putBoolean(QuickButton.ENABLED, checked).apply());
         }
         if (current == Device.PHONE && MainActivity.hasPip(this)) {
             android.content.SharedPreferences prefs = getSharedPreferences("panel", MODE_PRIVATE);
@@ -2023,34 +2026,7 @@ public final class SettingsActivity extends Activity {
         }, "shutdown-all").start();
     }
 
-    /**
-     * Makes the app the other device: the one that runs is powered off, and the app opens
-     * again as the other, at the guide's firmware step if that one has none yet. Not while a
-     * firmware is downloaded or installed: that is the current device's.
-     */
-    private void switchTo(Device d) {
-        if (DownloadService.running()) {
-            android.widget.Toast.makeText(this, R.string.settings_device_busy, android.widget.Toast.LENGTH_LONG).show();
-            return;
-        }
-        Dialogs.builder(this)
-                .setTitle(getString(R.string.settings_device_switch, d.name))
-                .setMessage(getString(R.string.settings_device_switch_detail, Device.current(this).name))
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
-                    final android.content.Context app = getApplicationContext();
-                    new Thread(() -> {
-                        Kernel.switchTo(app, d);
-                        runOnUiThread(() -> {
-                            startActivity(new android.content.Intent(app, MainActivity.class)
-                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK
-                                            | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK));
-                            finish();
-                        });
-                    }, "switch device").start();
-                })
-                .show();
-    }
+    static boolean deletingSystem() { return deleting; }
 
     /** Whether a system is being deleted (deleteSystem), on the main thread. */
     private static boolean deleting;
