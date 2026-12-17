@@ -1,0 +1,29 @@
+name: Publish verified iWinter 0.10.14 for Android
+on:
+  push:
+    branches: [downloads/iwinter-0.10.14]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.created && github.event.repository.private && github.repository == 'ermolajkinv-creator/venadix-geode-mods'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check distribution and APK signature
+        run: |
+          echo '1dee4fc80501a81feb9c2c8822b6f460abc32616f1792b7eb3c318d0eede26b1  SHA256SUMS' | sha256sum --check
+          sha256sum --check SHA256SUMS
+          signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          "$signer" verify iWinter-0.10.14-arm64.apk
+          unzip -tq iWinter-0.10.14-source.zip
+      - name: Create a prerelease for the iWinter source commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          src=acdfb76c7f4012795736c148c2734a5017b9324f
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/android/iwinter" --jq .object.sha)" = "$src"
+          gh release create iwinter-v0.10.14 --repo "$GITHUB_REPOSITORY" --target "$src" --prerelease --latest=false --title 'iWinter 0.10.14 · GPU и запуск iOS 16.6.1' --notes-file README.md iWinter-0.10.14-arm64.apk iWinter-0.10.14-source.zip iwinter-import.sh iWinter-0.10.14-guide.md iWinter-0.10.14-gpu16.zip SHA256SUMS
