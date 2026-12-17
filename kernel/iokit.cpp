@@ -99,6 +99,8 @@ constexpr int32_t kIOReturnIPCError = static_cast<int32_t>(0xe00002bf);
 constexpr int32_t kIOReturnNoDevice = static_cast<int32_t>(0xe00002c0);
 constexpr int32_t kIOReturnNoMemory = static_cast<int32_t>(0xe00002bd);
 constexpr int32_t kIOReturnNoSpace = static_cast<int32_t>(0xe00002db);
+constexpr int32_t kIOReturnBusy = static_cast<int32_t>(0xe00002d5);
+constexpr int32_t kIOReturnTimeout = static_cast<int32_t>(0xe00002d6);
 constexpr uint32_t kWrappedKeyMagic = 0x574b4449;  // 'IDKW': AppleKeyStore wrapped keys
 
 // The built-in panel the framebuffer service reports: CLI --panel override or the root's device (identity.h).
@@ -1719,6 +1721,7 @@ struct SwapLayer {
 struct Swap {
   uint32_t id = 0;
   uint32_t surface = 0;
+  uint64_t ticket16 = 0;  // worker queue order, independent of wrapping guest ids
   std::vector<SwapLayer> layers;  // bottom first
   std::vector<SwapEvent> waits, signals;
   uint64_t queued_ns = 0;  // when SwapEnd gave it, CLOCK_MONOTONIC: the host times the frame from it
@@ -1962,6 +1965,54 @@ std::condition_variable g_swaps_changed;
 std::deque<Swap> g_swaps;
 int g_swaps_pid = 0;  // the process whose thread shows them
 
+// 20G81 does not carry the modern wait and signal pairs. QuartzCore
+// separately asks IOMobileFramebufferSwapWait about a SwapBegin id, or
+// about all outstanding submissions (id 0). Protected by g_swaps_lock.
+struct SwapProgress16 {
+  uint64_t submitted = 0, active = 0;
+  uint32_t active_id = 0;
+  bool restore = false;
+} g_progress16;
+
+// iPhone14,7 / 20G81 IOMobileFramebufferSwapWait[WithTimeout]: method 6,
+// three scalar inputs (id, flags, timeout in ms). QuartzCore tests for
+// kIOReturnBusy on a high-bit poll. Approximate the hardware milestones
+// with completion of the display worker's handoff, the last point known
+// here. Never wait for a later frame, or for an already displaced swap.
+int32_t wait_swap16(uint32_t id, uint32_t flags, uint64_t timeout_ms) {
+  std::unique_lock<std::mutex> hold(g_swaps_lock);
+  if (g_swaps_pid != getpid()) return 0;  // synchronous CPU path
+  const uint64_t through = g_progress16.submitted;
+  auto pending = [=](uint64_t ticket, uint32_t guest_id) {
+    return ticket && ticket <= through && (!id || id == guest_id);
+  };
+  auto done = [&] {
+    if (pending(g_progress16.active, g_progress16.active_id)) return false;
+    for (const Swap& s : g_swaps)
+      if (pending(s.ticket16, s.id)) return false;
+    return true;
+  };
+  if (done()) return 0;
+  const bool poll = flags & 0x80000000u;
+  if (!said_before(poll ? 0x20fb00c1 : 0x20fb00c3))
+    logf("20G81 display: SwapWait pending id=%u flags=%#x", id, flags);
+  if (poll) return kIOReturnBusy;
+  // Bound even the no-timeout form in case the Android host disappears.
+  const auto limit = std::chrono::milliseconds(timeout_ms ? std::min<uint64_t>(timeout_ms, kSwapWaitMs)
+                                                         : kSwapWaitMs);
+  if (g_swaps_changed.wait_for(hold, limit, done)) return 0;
+  if (!said_before(0x20fb00c5)) logf("20G81 display: SwapWait timeout id=%u flags=%#x", id, flags);
+  return kIOReturnTimeout;
+}
+
+void request_restore16() {
+  if (!display_clock16() || !gpu::present() || gpu::kept_from_here()) return;
+  std::lock_guard<std::mutex> hold(g_swaps_lock);
+  if (g_swaps_pid != getpid() || !g_swaps.empty() || !g_panel_on->load()) return;
+  g_progress16.restore = true;
+  g_swaps_changed.notify_all();
+}
+
 uint64_t frames_now_ns() {
   struct timespec ts;
   clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -2004,11 +2055,16 @@ void* show_swaps(void*) {
   setpriority(PRIO_PROCESS, 0, -8);
   std::vector<SwapEvent> shown;  // the signals of the swap on the glass
   bool settle = false;
+  uint32_t restorable16 = 0;
   for (;;) {
     Swap swap;
     {
       std::unique_lock<std::mutex> hold(g_swaps_lock);
-      while (g_swaps.empty()) {
+      if (g_progress16.active) {
+        g_progress16.active = 0;
+        g_swaps_changed.notify_all();
+      }
+      while (g_swaps.empty() && !g_progress16.restore) {
         if (!settle) {
           g_swaps_changed.wait(hold);
         } else if (g_swaps_changed.wait_for(hold, std::chrono::milliseconds(100)) == std::cv_status::timeout) {
@@ -2021,9 +2077,27 @@ void* show_swaps(void*) {
           hold.lock();
         }
       }
+      g_progress16.restore = false;
+      if (g_swaps.empty()) {
+        // Android recreated its surface without another guest SwapEnd.
+        // The worker still owns the pinned front. Only it can use the
+        // display socket. No swap, event, or frame timing is replayed.
+        hold.unlock();
+        if (restorable16 && g_panel_on->load()) {
+          bool copied = false;
+          const bool accepted = gpu::present_surface(restorable16, &copied);
+          if (accepted) g_front_on_host.store(true);
+          logf("20G81 display: GPU restore surface=%u accepted=%d copied=%d",
+               restorable16, accepted, copied);
+        }
+        continue;
+      }
       swap = std::move(g_swaps.front());
       g_swaps.pop_front();
+      g_progress16.active = swap.ticket16;
+      g_progress16.active_id = swap.id;
     }
+    restorable16 = 0;
     if (swap.blank) {
       // The GPU's host shows the surface no longer, so the compositor may let go of it
       // and any pending release signals from the previous swap can fire immediately.
@@ -2050,7 +2124,9 @@ void* show_swaps(void*) {
       copied = true;
     } else {
       // A previous surface still on the glass must be released first.
+      const bool direct16 = swap.ticket16 && swap.waits.empty() && swap.signals.empty();
       copied = present(swap.id, swap.surface, &swap, shown.empty() && g_front_on_host.load());
+      if (direct16 && swap.surface == g_front.id) restorable16 = swap.surface;
     }
     if (swap.held) iosurface::unhold(swap.surface);
     if (trace_frames) frames_note(taken_ms, swap.queued_ns / 1000000);
@@ -2103,7 +2179,7 @@ void swaps_blank() {
       pushed = true;
     }
   }
-  if (pushed) g_swaps_changed.notify_one();
+  if (pushed) g_swaps_changed.notify_all();
   release_swaps(dropped);
 }
 
@@ -2168,6 +2244,7 @@ void swap_end(Swap swap) {
       g_swaps.pop_back();
     }
   }
+  if (display_clock16()) swap.ticket16 = ++g_progress16.submitted;
   g_swaps.push_back(std::move(swap));
   hold.unlock();
   g_swaps_changed.notify_all();
@@ -2260,6 +2337,7 @@ void reset_after_fork() {
   // (Left, not cleared: the references their layers hold are the parent's to give back.)
   new (&g_swaps) std::deque<Swap>();
   g_swaps_pid = 0;
+  g_progress16 = {};
   g_cursor_hash = 0;
   g_cursor_hash_w = 0;
   g_cursor_hash_h = 0;
@@ -2992,6 +3070,10 @@ void panel_key(uint32_t key, bool down) {
 }
 
 void input_from_host(const hostlink::Input& in) {
+  if (in.kind == hostlink::Input::kRestoreDisplay) {
+    request_restore16();
+    return;
+  }
   std::lock_guard<std::mutex> hold(g_hid_lock);
   if (in.kind == hostlink::Input::kDisconnected) {
     for (auto it = g_key_sources.begin(); it != g_key_sources.end();) {
@@ -4149,6 +4231,10 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
         // success with zeros.
         if (selector == 0x48 && display_clock16() && scalars.size() == 4 && scalars[2] == 5) {
           out.ret = g_display_clock.update(rq.kobj_data, 0, &scalars);
+          if (out.ret) return true;
+        } else if (selector == 6 && display_clock16() && scalars.size() == 3 &&
+                   !(scalars[1] & ~uint64_t{0x80000003u})) {
+          out.ret = wait_swap16(scalars[0], scalars[1], scalars[2]);
           if (out.ret) return true;
         } else if (selector == 8 && scalar_out >= 2) {  // GetDisplaySize
           oscal[0] = kPanelWidth;

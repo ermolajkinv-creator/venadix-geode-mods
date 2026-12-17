@@ -447,6 +447,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     }
 
     void setLink(PanelLink link) {
+        removeCallbacks(restoreGpu);
         int q;
         synchronized (lock) {
             this.link = link;
@@ -632,7 +633,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         }
         if (!hasExternal) {
             DisplayLink.surface(this, holder.getSurface());
-            checkPanelAfterHandoff();
+            checkReattachedDisplay();
             syncCursorLayer();
             placeLayer();
             applyRateNow();
@@ -655,6 +656,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
 
     @Override
     public void surfaceDestroyed(SurfaceHolder holder) {
+        removeCallbacks(restoreGpu);
         removeCallbacks(recoverPanel);
         endFling();
         if (ticking) {
@@ -1456,6 +1458,31 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         layoutScreen(w, h);
     }
 
+    // The host may have declined the last swap while Android had no
+    // surface. A fallback bitmap does not restore its hardware layer.
+    // Only attach/reconnect or an explicit Home press can request this.
+    // A hide from a declined present must never feed back into a retry.
+    private long attachedAtFrame;
+    private final Runnable restoreGpu = this::restoreEmptyGpuLayer;
+
+    private void checkReattachedDisplay() {
+        if (!phone16) return;
+        removeCallbacks(restoreGpu);
+        attachedAtFrame = DisplayLink.frames();
+        postDelayed(restoreGpu, 100);
+        checkPanelAfterHandoff();
+    }
+
+    private void restoreEmptyGpuLayer() {
+        boolean empty = DisplayLink.needsPanel(this);
+        synchronized (lock) {
+            if (!connected || !surfaceReady || !panelOn || link == null || stats == null
+                    || stats != Kernel.stats || failed) return;
+            if (stats.requestGpuRestore(attachedAtFrame, DisplayLink.frames(), empty))
+                link.restoreGpu();
+        }
+    }
+
     // Coalesce a reconnect, a new surface and a hide arriving together.
     // Give the normal panel packet and the 100 ms settle scan first chance.
     void checkPanelAfterHandoff() {
@@ -1479,6 +1506,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     /** Clears the CPU fallback bitmap and its staging buffer once the GPU layer has completed on screen. */
     void onLayerShown() {
         if (!DisplayLink.onScreen(this)) return;
+        removeCallbacks(restoreGpu);
         removeCallbacks(recoverPanel);
         boolean hadFrame;
         synchronized (lock) {
@@ -1856,7 +1884,12 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
             int q;
             synchronized (lock) { q = quarterTurns; }
             source.setDisplayQuarterTurns(q);
-            if (phone16) post(this::checkPanelAfterHandoff);
+            if (phone16) post(() -> {
+                synchronized (lock) {
+                    if (source != link || !connected) return;
+                }
+                checkReattachedDisplay();
+            });
             if (next != null) postDelayed(next, readyAtLatest);
         }
         if (!isConnected) {
@@ -2152,6 +2185,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     void home() {
         if (!showsIos()) return;
         link.keyPair(PanelLink.PAGE_CONSUMER, PanelLink.USAGE_HOME, true, PanelLink.USAGE_HOME, false);
+        checkReattachedDisplay();
     }
 
     /** iOS is on the panel, to take a back gesture. */

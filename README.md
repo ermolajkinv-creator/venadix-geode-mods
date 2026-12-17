@@ -1,8 +1,8 @@
-# iWinter 0.10.19
+# iWinter 0.10.20
 
-[Скачать APK для Android arm64](https://github.com/ermolajkinv-creator/venadix-geode-mods/blob/283101c22bc0817d8fe36456b430146a111b7f8a/iWinter-0.10.19-arm64.apk?raw=1) · [Релиз и контрольные суммы](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/iwinter-v0.10.19)
+[Скачать APK для Android arm64](https://github.com/ermolajkinv-creator/venadix-geode-mods/blob/5092774d2a056ff11c622dcfecdfb6b4194244b8/iWinter-0.10.20-arm64.apk?raw=1) · [Релиз и контрольные суммы](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/iwinter-v0.10.20)
 
-**iOS 16.6.1 на Fold.** Установи APK поверх 0.10.18 и открой прежнюю систему с обычным GPU. При переходе на резервный вывод iWinter скрывает старый графический слой и при необходимости повторно запрашивает кадр. Если яблоко остаётся, открой **••• → Диагностика → Журналы как текст** прямо над экраном iOS. Переустанавливать прошивку не нужно. [Что проверено и где искать сигнал Home](IWINTER.md#запуск-ios-1661).
+**iOS 16.6.1 на Fold.** Установи APK поверх 0.10.19 и открой прежнюю систему с обычным GPU. В 0.10.20 исправлено преждевременное подтверждение кадров. При возврате в приложение iWinter может снова вывести последний буфер на GPU. Прошивку и данные очищать не нужно. [Что проверено и как узнать результат](IWINTER.md#запуск-ios-1661).
 
 Если после загрузки iOS 16.6.1 на шаге 4 появилась ошибка `dyld shared region dynamic config data was not set`, установи обновление поверх старой версии. Выбери тот же профиль и нажми **Подготовить**. Кнопка **Удалить загрузку** сотрёт проверенные файлы.
 

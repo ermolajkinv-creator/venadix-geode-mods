@@ -122,7 +122,8 @@ final class LogShare {
                         .append(" last_frame=").append(elapsed(boot.last, boot.start)).append('\n');
                 text.append("20G81 panel: bitmap_copies=").append(boot.panelCopies)
                         .append(" ignored_behind_gpu=").append(boot.panelIgnored)
-                        .append(" refresh_requests=").append(boot.panelRefreshes).append('\n');
+                        .append(" refresh_requests=").append(boot.panelRefreshes)
+                        .append(" gpu_restore_requests=").append(boot.gpuRestores).append('\n');
                 text.append("20G81 startup: geometry=").append(boot.geometry)
                         .append(" standard_retry=").append(boot.standardRetry)
                         .append(" home_signal=").append(boot.ready < 0 && finished
@@ -163,7 +164,7 @@ final class LogShare {
             r.readFully(buf);
             String head = new String(buf, java.nio.charset.StandardCharsets.UTF_8);
             int kept = 0;
-            for (int at = 0, end; kept < 14 && (end = head.indexOf('\n', at)) >= 0; at = end + 1) {
+            for (int at = 0, end; kept < 20 && (end = head.indexOf('\n', at)) >= 0; at = end + 1) {
                 if (end - at > 384) continue;
                 String line = head.substring(at, end);
                 if (!line.startsWith("20G81 display: ") &&

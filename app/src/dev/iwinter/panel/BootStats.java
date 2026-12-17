@@ -9,7 +9,7 @@ final class BootStats {
     long sampled = -1, fps = -1;
     // Foreground frame deliveries only. A resume resets the sample baseline.
     long observedFrames, framesAtSignal = -1;
-    long panelCopies, panelIgnored, panelRefreshes;
+    long panelCopies, panelIgnored, panelRefreshes, gpuRestores;
     private long signalStamp, nativeAtSignal;
     private boolean changedSignal;
     int displayHz;
@@ -245,6 +245,15 @@ final class BootStats {
         if (!frameDriven || !gpu || !panelConnected || ended() || nativeFrames <= nativeBaseline
                 || hasBitmap || !needsPanel) return false;
         ++panelRefreshes;
+        return true;
+    }
+
+    // A CPU thumbnail can be present even when the new SurfaceControl has
+    // no GPU frame. Only restore after the GPU actually delivered this boot.
+    synchronized boolean requestGpuRestore(long atAttach, long current, boolean layerEmpty) {
+        if (!frameDriven || !gpu || appsGpu || !panelConnected || ended() || !layerEmpty
+                || atAttach <= nativeBaseline || current != atAttach) return false;
+        ++gpuRestores;
         return true;
     }
 

@@ -206,7 +206,8 @@ void* touch_main(void* arg) {
         pthread_cond_broadcast(&g_cond);
       }
       pthread_mutex_unlock(&g_lock);
-      continue;
+      if (w[0] != 1 || w[1] != 2 || w[2] || w[3]) continue;
+      in.kind = Input::kRestoreDisplay;
     } else if (magic == kCursorOptInMagic) {
       pthread_mutex_lock(&g_lock);
       client->wants_cursor = w[0] != 0;

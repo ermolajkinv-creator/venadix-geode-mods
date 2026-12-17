@@ -150,13 +150,20 @@ gpulink::SwapResult swap_surface(uint32_t, uint64_t, uint64_t, uint64_t, uint64_
 // A phone boot can start with a CPU logo. The first Metal frame after
 // it may reuse a surface ID on later updates. Emulate the host decision.
 static bool test_phone_gpu = false;
+static bool phone_visible = true;
 static std::vector<uint32_t> phone_requests;
 bool present_surface(uint32_t id, bool* copied, uint64_t, uint64_t) {
   if (!test_phone_gpu) return false;
-  std::lock_guard<std::mutex> hold(g_swap_test_lock);
+  std::unique_lock<std::mutex> hold(g_swap_test_lock);
   phone_requests.push_back(id);
   g_swap_test_cv.notify_all();
-  if (id != kSwapSurfBase + 1) return false;
+  if (id && id == g_swap_block_on_surface) {
+    g_swap_blocked = true;
+    g_swap_test_cv.notify_all();
+    g_swap_test_cv.wait(hold, [] { return g_swap_release; });
+  }
+  if (!id) return true;
+  if (!phone_visible || id != kSwapSurfBase + 1) return false;
   if (copied) *copied = true;
   return true;
 }
@@ -1332,6 +1339,90 @@ static void test_phone_framebuffer() {
   int status = 0;
   expect("20G81 GPU, same-ID update, panel handoff with one hide, GPU again",
          child > 0 && waitpid(child, &status, 0) == child && status == 0, 1);
+  auto method = [&](uint32_t selector, std::initializer_list<uint64_t> args) {
+    std::string req;
+    put32(req, selector);
+    put32(req, args.size());
+    for (uint64_t value : args) put64(req, value);
+    req.append(44, '\0');
+    return ask(2865, conn, req, nullptr, mig::Kobj::kIoConnect);
+  };
+  // Hold a real worker between dequeue and handoff. A poll must report
+  // pending here, including when a later submission replaces a queued one.
+  fflush(stdout);
+  pid_t waiter = fork();
+  if (waiter == 0) {
+    strcpy(g_exe_path, "/usr/libexec/backboardd");
+    g_run_host_threads = true;
+    gpu::excluded = false;
+    gpu::test_phone_gpu = true;
+    g_swap_block_on_surface = kSwapSurfBase + 1;
+    word(0x50, 80); word(0x54, g_swap_block_on_surface);
+    if (submit(state)) _exit(1);
+    {
+      std::unique_lock<std::mutex> lock(g_swap_test_lock);
+      if (!g_swap_test_cv.wait_for(lock, std::chrono::seconds(3), [] { return g_swap_blocked; })) _exit(2);
+    }
+    constexpr int32_t busy = static_cast<int32_t>(0xe00002d5);
+    if (method(6, {80, 0x80000001, 0}) != busy || method(6, {79, 0x80000001, 0})) _exit(3);
+    if (method(6, {0, 2, 10}) != static_cast<int32_t>(0xe00002d6)) _exit(4);
+    word(0x50, 81); word(0x54, kSwapSurfBase + 2);
+    if (submit(state) || method(6, {81, 0x80000000, 0}) != busy) _exit(5);
+    word(0x50, 82); word(0x54, kSwapSurfBase + 3);
+    if (submit(state) || method(6, {81, 0x80000001, 0}) || method(6, {0, 0x80000003, 0}) != busy) _exit(6);
+    std::thread release([] {
+      usleep(30000);
+      std::lock_guard<std::mutex> hold(g_swap_test_lock);
+      g_swap_release = true;
+      g_swap_test_cv.notify_all();
+    });
+    if (method(6, {0, 2, 0}) || method(6, {82, 0x80000001, 0})) _exit(7);
+    {
+      std::lock_guard<std::mutex> hold(g_swap_test_lock);
+      if (gpu::phone_requests != std::vector<uint32_t>{kSwapSurfBase + 1, kSwapSurfBase + 3, 0}) _exit(8);
+    }
+    release.join();
+    _exit(0);
+  }
+  expect("20G81 SwapWait polls, times out and drains just the submitted queue",
+         waiter > 0 && waitpid(waiter, &status, 0) == waiter && WIFEXITED(status) ? WEXITSTATUS(status) : 99, 0);
+
+  // Same surface, one lost Android layer, no further guest swap until
+  // after reattachment. A restore must not leave the old bitmap in front.
+  fflush(stdout);
+  pid_t resume = fork();
+  if (resume == 0) {
+    strcpy(g_exe_path, "/usr/libexec/backboardd");
+    uint64_t pointer;
+    if (!open_hid_queue(2, pointer) || !hostlink::deliver_input) _exit(1);
+    g_run_host_threads = true;
+    gpu::excluded = false;
+    gpu::test_phone_gpu = true;
+    const uint32_t id = kSwapSurfBase + 1;
+    auto restore = [] { hostlink::deliver_input({.kind = hostlink::Input::kRestoreDisplay}); };
+    auto expect_requests = [](std::vector<uint32_t> expected) {
+      std::unique_lock<std::mutex> lock(g_swap_test_lock);
+      return g_swap_test_cv.wait_for(lock, std::chrono::seconds(2),
+               [&] { return gpu::phone_requests.size() >= expected.size(); }) && gpu::phone_requests == expected;
+    };
+    word(0x54, id);
+    if (submit(state) || !expect_requests({id})) _exit(2);
+    { std::lock_guard<std::mutex> lock(g_swap_test_lock); gpu::phone_visible = false; }
+    word(0x50, 43);
+    if (submit(state) || !expect_requests({id, id, 0})) _exit(3);
+    { std::lock_guard<std::mutex> lock(g_swap_test_lock); gpu::phone_visible = true; }
+    restore();
+    if (!expect_requests({id, id, 0, id}) || g_swap_surf_holds[1] != 1) _exit(4);
+    if (method(12, {0}) || !expect_requests({id, id, 0, id, 0})) _exit(5);
+    restore();
+    if (method(12, {1})) _exit(6);
+    word(0x50, 44); word(0x54, kSwapSurfBase);
+    if (submit(state) || !expect_requests({id, id, 0, id, 0, kSwapSurfBase}) ||
+        g_swap_surf_holds[1] != 0) _exit(7);
+    _exit(0);
+  }
+  expect("20G81 restores held front after Android surface loss and drops it on blank",
+         resume > 0 && waitpid(resume, &status, 0) == resume && WIFEXITED(status) ? WEXITSTATUS(status) : 99, 0);
   // Backboardd opts in on a dedicated notification port. No swap is
   // needed to start its clock, including immediately after panel wake.
   fflush(stdout);
@@ -1341,14 +1432,6 @@ static void test_phone_framebuffer() {
     g_run_host_threads = true;
     hostlink::g_refresh_hz = 120;
     commpage::ticks = (9ull << 32) + 17;
-    auto method = [&](uint32_t selector, std::initializer_list<uint64_t> args) {
-      std::string req;
-      put32(req, selector);
-      put32(req, args.size());
-      for (uint64_t value : args) put64(req, value);
-      req.append(44, '\0');
-      return ask(2865, conn, req, nullptr, mig::Kobj::kIoConnect);
-    };
     auto enable = [&]() { return method(0x48, {0x1234, 0xabcd, 5, 0}); };
     auto ticking = [&]() {
       const int prev = ipc::vsync_count;

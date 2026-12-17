@@ -6,6 +6,7 @@
 #include <poll.h>
 #include <unistd.h>
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -49,6 +50,11 @@ int main(int argc, char** argv) {
   if (argc != 2) return 5;
   g_panel_socket = argv[1];
   g_port = 0;
+  static std::atomic<int> restores{0};
+  set_input_sink([](const Input& in) {
+    if (in.kind == Input::kRestoreDisplay) ++restores;
+    else if (in.kind != Input::kDisconnected) restores = -100;
+  });
   set_scanout(lock_picture, [] { pixels_lock.unlock(); });
   start();
   sockaddr_un addr{};
@@ -98,5 +104,12 @@ int main(int argc, char** argv) {
   changed();
   receive_frame(fd, 0xff665544);
   puts("ok   one-shot panel refresh preserves deduplication and GPU filtering");
+  uint32_t restore[] = {0x504e4449, 1, 2, 0, 1};
+  if (send(fd, restore, sizeof restore, MSG_NOSIGNAL) != sizeof restore) return 13;
+  restore[4] = 0;
+  if (send(fd, restore, sizeof restore, MSG_NOSIGNAL) != sizeof restore) return 14;
+  for (int i = 0; i < 100 && !restores.load(); ++i) usleep(10000);
+  if (restores != 1 || poll(&check, 1, 150) != 0) return 15;
+  puts("ok   GPU restore is delivered once, without an extra bitmap or HID event");
   close(fd);
 }

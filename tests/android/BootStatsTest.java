@@ -282,8 +282,39 @@ public class BootStatsTest {
         if (b.requestPanel(14, false, true)) throw new AssertionError("boot ended");
     }
 
+    private static void gpuReattach() {
+        BootStats b = new BootStats(0, 10);
+        b.watchFrames();
+        b.gpu = true;
+        b.launched = 100;
+        b.connection(2453);
+        if (b.requestGpuRestore(10, 10, true)) throw new AssertionError("cold start");
+        b.sample(5003, 14, 120);
+        b.disconnect();
+        if (b.requestGpuRestore(14, 14, true)) throw new AssertionError("no panel");
+        b.resume(20300, 14);
+        b.connection(20366);
+        b.signal16(20366, 1, 14, 0);
+        b.panelFrame(true);
+        b.sample(21339, 15, 120);
+        if (b.requestPanel(14, true, true) || !b.requestGpuRestore(14, 14, true)
+                || b.requestGpuRestore(14, 15, true) || b.requestGpuRestore(14, 14, false))
+            throw new AssertionError("wrong GPU reattach");
+        b.appsGpu = true;
+        if (b.requestGpuRestore(14, 14, true)) throw new AssertionError("apps only");
+        b.appsGpu = false;
+        b.gpu = false;
+        if (b.requestGpuRestore(14, 14, true)) throw new AssertionError("CPU only");
+        b.gpu = true;
+        b.failed = true;
+        if (b.requestGpuRestore(14, 14, true) || b.gpuRestores != 1 || b.panelRefreshes != 0
+                || b.observedFrames != 5 || b.last != 21339)
+            throw new AssertionError("restore request changed delivery counters");
+    }
+
     public static void main(String[] args) {
         panelHandoff();
+        gpuReattach();
         slowBoot();
         firstPicture();
         mixedFrameOffer();
