@@ -8,6 +8,8 @@ javac --release 11 -d "$D/test" app/src/dev/iwinter/panel/{PhoneDisplay,SileoDow
   tests/android/PhoneDisplayTest.java tests/host/SileoBootstrapTest.java
 java -cp "$D/test" dev.iwinter.panel.SileoBootstrapTest
 java -cp "$D/test" dev.iwinter.panel.PhoneDisplayTest modes > "$D/modes"
+g++ -std=c++20 -O1 -Ikernel tests/host/dyldconfigtest.cpp -o "$D/dyldconfigtest"
+"$D/dyldconfigtest"
 g++ -std=c++20 -O1 -Ikernel tests/host/identitytest.cpp kernel/identity.cpp kernel/path.cpp kernel/darwin.cpp -o "$D/identitytest"
 mapfile -t profiles < <(tr ' ' '\n' < "$D/modes" | sed '/^$/d')
 "$D/identitytest" "${profiles[@]}" > "$D/identity.log"

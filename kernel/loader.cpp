@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "loader.h"
+#include "dyld_config.h"
 #include "identity.h"
 #include "isa_compat.h"
 
@@ -192,6 +193,7 @@ void map_cache_file(const char* host_path, bool first) {
     g_cache.size = rd<uint64_t>(hdr + 0xE8);  // sharedRegionSize
     // Older dyld headers may end before the dynamic-data fields.
     if (moff >= 0x200) {
+      g_cache.dynamic_v0 = ios16_dynamic_config(hdr, sizeof hdr);
       g_cache.dynamic_offset = rd<uint64_t>(hdr + 0x1F0);
       g_cache.dynamic_size = rd<uint64_t>(hdr + 0x1F8);
     }
@@ -204,35 +206,24 @@ void map_cache_file(const char* host_path, bool first) {
   close(fd);
 }
 
-// The cache's dynamic region: on iOS launchd's dyld builds it and the kernel copies it
-// next to the cache. Layout (dyld-1378 DynamicRegion, v3): magic[16], FileIdTuple
-// {fsid_t, fsobj_id_t}, u32 osCryptexPathOffset, u32 cachePathOffset, u64 pad,
-// u128 systemWideFunctionVariantFlags, u128 processorFunctionVariantFlags; strings after.
-void make_dynamic_region(const char* guest_dir) {
+// The guest loads this mapping even for the first newfs_apfs during setup.
+void make_dynamic_region() {
   if (!g_cache.dynamic_offset || !g_cache.dynamic_size) return;
-  uint64_t addr = g_cache.base + g_cache.dynamic_offset;
-  uint64_t len = vm::round_up(g_cache.dynamic_size);
-  if (mmap(reinterpret_cast<void*>(addr), len, PROT_READ | PROT_WRITE,
-           MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0) == MAP_FAILED)
-    fatal("dynamic region: %s", strerror(errno));
+  const uint64_t addr = g_cache.base + g_cache.dynamic_offset;
+  const uint64_t len = vm::round_up(g_cache.dynamic_size);
+  if (addr < g_cache.base || len < g_cache.dynamic_size || !vm::range_in_guest(addr, len))
+    fatal("invalid dynamic region");
+  void* region = mmap(reinterpret_cast<void*>(addr), len, PROT_READ | PROT_WRITE,
+                      MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
+  if (region == MAP_FAILED) fatal("dynamic region: %s", strerror(errno));
   vm::mark(addr, len, true);
-  auto* p = reinterpret_cast<uint8_t*>(addr);
-  memcpy(p, "dyld_data    v3", 16);
-  uint32_t fsid[2] = {static_cast<uint32_t>(g_cache.dev), 0};
-  uint32_t objid[2] = {static_cast<uint32_t>(g_cache.ino), static_cast<uint32_t>(g_cache.ino >> 32)};
-  memcpy(p + 16, fsid, 8);
-  memcpy(p + 24, objid, 8);
-  // The OS cryptex's path is empty where the cache is on the System volume (watchOS).
-  static const char kCryptex[] = "/System/Cryptexes/OS";
-  bool cryptex = strncmp(guest_dir, kCryptex, sizeof kCryptex - 1) == 0;
-  uint32_t cryptex_off = 80;
-  memcpy(p + 32, &cryptex_off, 4);
-  strcpy(reinterpret_cast<char*>(p + cryptex_off), cryptex ? kCryptex : "");
-  uint32_t cache_off = 256;
-  memcpy(p + 36, &cache_off, 4);
-  strcpy(reinterpret_cast<char*>(p + cache_off), cache_guest_path());
-  mprotect(p, len, PROT_READ);
-  register_file(g_cache.dev, g_cache.ino, cache_guest_path());
+  const char* name = cache_guest_path();
+  if (!write_dynamic_config(static_cast<uint8_t*>(region), g_cache.dynamic_size, g_cache.dynamic_v0,
+                            g_cache.dev, g_cache.ino, name))
+    fatal("dynamic region too small");
+  if (mprotect(region, len, PROT_READ) != 0) fatal("protect dynamic region: %s", strerror(errno));
+  register_file(g_cache.dev, g_cache.ino, name);
+  ILOG(kLoad, "dyld dynamic config v%d for %s", g_cache.dynamic_v0 ? 0 : 3, name);
 }
 
 // Where there is a GPU, the window server composites with Metal as it does on a phone:
@@ -759,7 +750,7 @@ void map_shared_cache(const char* guest_dir) {
   if (g_cache_cpu_apps) apply_cache_words(host, "idroid-cpu-apps");
   if (modern_ios && identity::phone()) set_counter_rate();
   patch_shared_cache_fast_svc();
-  make_dynamic_region(guest_dir);
+  make_dynamic_region();
   reserve_pacga_regions();
   if (g_cache.dynamic_offset && g_cache.dynamic_size) {
     uint64_t daddr = g_cache.base + g_cache.dynamic_offset;
