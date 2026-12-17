@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: iWinter iOS 16 guest Metal driver
+on:
+  push:
+    branches: [build/iwinter-gpu16]
+permissions:
+  contents: read
+jobs:
+  driver:
+    if: github.event.repository.private && github.repository == 'ermolajkinv-creator/venadix-geode-mods'
+    runs-on: macos-26
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Compile arm64e driver for iOS 16
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          scripts/gpu-sources.sh reims-vgpu
+          if ! JOBS=4 scripts/build-gpu.sh bundle16; then
+            grep -h -E 'error:|warning:' build/gpu/bundle-ios16/obj/*.log | sort -u | head -80
+            exit 1
+          fi
+          cd build/gpu/bundle-ios16
+          bin=reims-graphics.bundle/reims-graphics
+          xcrun vtool -show-build "$bin"
+          xcrun otool -L "$bin"
+          test -f reims-graphics.bundle/wire-version-3
+          zip -qr "$RUNNER_TEMP/iwinter-gpu16.zip" reims-graphics.bundle
+          shasum -a 256 "$RUNNER_TEMP/iwinter-gpu16.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iwinter-gpu16
+          path: ${{ runner.temp }}/iwinter-gpu16.zip
+          retention-days: 3
+          if-no-files-found: error
