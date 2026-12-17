@@ -176,6 +176,13 @@ func TestPhone16FlowAgent(t *testing.T) {
 		t.Fatal(s, err)
 	}
 	hash := fmt.Sprintf("%x", sha256.Sum256(original))
+	// Android denies creation of hard links to app files. A separate
+	// inode also protects a backup from future in-place edits.
+	before, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const suffix = ".iwinter-original"
 	for range 2 {
 		if s, err := phone16FlowAgent(root, hash); err != nil || s != "disabled" {
 			t.Fatal(s, err)
@@ -194,6 +201,51 @@ func TestPhone16FlowAgent(t *testing.T) {
 		if b, err := os.ReadFile(path + ".iwinter-original"); err != nil || !bytes.Equal(b, original) {
 			t.Fatal("original not preserved")
 		}
+	}
+	backup, err := os.Stat(path + suffix)
+	if err != nil || os.SameFile(before, backup) {
+		t.Fatal("backup must be an independent copy", err)
+	}
+	// A crash after writing a complete backup is safe to retry.
+	if err := os.WriteFile(path, original, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := phone16FlowAgent(root, hash); err != nil || s != "disabled" {
+		t.Fatal(s, err)
+	}
+
+	// Preserve unrelated backups, even of identical length, and refuse links.
+	if err := os.WriteFile(path, original, 0644); err != nil {
+		t.Fatal(err)
+	}
+	other := bytes.Clone(original)
+	other[len(other)-1] ^= 1
+	if err := os.WriteFile(path+suffix, other, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := phone16FlowAgent(root, hash); err != nil || s != "existing backup unchanged" {
+		t.Fatal(s, err)
+	}
+	if b, err := os.ReadFile(path + suffix); err != nil || !bytes.Equal(b, other) {
+		t.Fatal("foreign backup overwritten")
+	}
+	if err := os.Remove(path + suffix); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("IDS.plist", path+suffix); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := phone16FlowAgent(root, hash); err != nil || s != "existing backup unchanged" {
+		t.Fatal(s, err)
+	}
+	if b, err := os.ReadFile(path); err != nil || !bytes.Equal(b, original) {
+		t.Fatal("original replaced without a backup")
+	}
+	if err := os.Remove(path + suffix); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path+suffix, original, 0600); err != nil {
+		t.Fatal(err)
 	}
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)

@@ -2,6 +2,8 @@
 package main
 
 import (
+	"bytes"
+	"crypto/rand"
 	"crypto/sha256"
 	"fmt"
 	"os"
@@ -188,32 +190,59 @@ func phone16FlowAgent(root, stockSHA string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// The guest is stopped. Keep the original inode available under a
-	// non-plist suffix, then atomically replace just the guest's domain.
+	// Android can deny linkat even in app-private storage. Keep an
+	// independent verified copy. Reuse an identical interrupted backup
+	// (including one made by 0.10.14) without replacing unknown data.
 	const backup = phone16IDSPath + ".iwinter-original"
-	if err := r.Link(phone16IDSPath, backup); err != nil {
-		if !os.IsExist(err) {
-			return "", err
-		}
-		if info, e := r.Lstat(backup); e != nil || !os.SameFile(st, info) {
-			return "existing backup unchanged", nil
-		}
+	if err := createIDSFile(r, backup, data, 0600); err != nil && !os.IsExist(err) {
+		return "", fmt.Errorf("save IDS backup: %w", err)
 	}
-	tmp := fmt.Sprintf("%s.iwinter-%d", phone16IDSPath, os.Getpid())
-	f, err := r.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, st.Mode().Perm())
+	info, err := r.Lstat(backup)
 	if err != nil {
 		return "", err
+	}
+	if !info.Mode().IsRegular() || info.Size() != int64(len(data)) {
+		return "existing backup unchanged", nil
+	}
+	saved, err := r.ReadFile(backup)
+	if err != nil {
+		return "", err
+	}
+	if !bytes.Equal(saved, data) {
+		return "existing backup unchanged", nil
+	}
+
+	// Only the checked guest plist is replaced. A failed write must
+	// never truncate the live domain. Ignore stale staging files.
+	tmp := phone16IDSPath + ".iwinter-" + rand.Text()
+	if err := createIDSFile(r, tmp, out, st.Mode().Perm()); err != nil {
+		return "", fmt.Errorf("stage IDS domain: %w", err)
 	}
 	defer r.Remove(tmp)
-	_, err = f.Write(out)
-	if e := f.Close(); err == nil {
-		err = e
-	}
-	if err != nil {
-		return "", err
-	}
 	if err := r.Rename(tmp, phone16IDSPath); err != nil {
 		return "", err
 	}
 	return "disabled", nil
+}
+
+// The guest is stopped. Never follow or overwrite a pre-existing entry.
+func createIDSFile(r *os.Root, path string, data []byte, mode os.FileMode) error {
+	f, err := r.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
+	if err != nil {
+		return err
+	}
+	if _, err = f.Write(data); err == nil {
+		// The host app's umask may otherwise strip guest read bits.
+		err = f.Chmod(mode)
+	}
+	if err == nil {
+		err = f.Sync()
+	}
+	if e := f.Close(); err == nil {
+		err = e
+	}
+	if err != nil {
+		_ = r.Remove(path)
+	}
+	return err
 }

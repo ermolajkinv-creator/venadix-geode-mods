@@ -146,7 +146,19 @@ void event_signal(uint64_t name, uint64_t value) {
 gpulink::SwapResult swap_surface(uint32_t, uint64_t, uint64_t, uint64_t, uint64_t, uint32_t, uint64_t, uint64_t) {
   return gpulink::SwapResult::Separate;
 }
-bool present_surface(uint32_t, bool*, uint64_t, uint64_t) { return false; }
+// A phone boot can start with a CPU logo. The first Metal frame after
+// it may reuse a surface ID on later updates. Emulate the host decision.
+static bool test_phone_gpu = false;
+static std::vector<uint32_t> phone_requests;
+bool present_surface(uint32_t id, bool* copied, uint64_t, uint64_t) {
+  if (!test_phone_gpu) return false;
+  std::lock_guard<std::mutex> hold(g_swap_test_lock);
+  phone_requests.push_back(id);
+  g_swap_test_cv.notify_all();
+  if (id != kSwapSurfBase + 1) return false;
+  if (copied) *copied = true;
+  return true;
+}
 }  // namespace gpu
 
 static int g_changed_calls = 0;
@@ -1270,6 +1282,30 @@ static void test_phone_framebuffer() {
   expect("mixed display notified", g_changed_calls, 1);
   check_pixels(64, g_fake_desktop_bgra);
   expect("one retained front", iosurface::desktop_refs, 1);
+
+  // Exercise the real asynchronous swap worker in its own process.
+  // Wait for each delivery so no superseded swap is deliberately dropped.
+  fflush(stdout);
+  pid_t child = fork();
+  if (child == 0) {
+    g_run_host_threads = true;
+    gpu::excluded = false;
+    gpu::test_phone_gpu = true;
+    for (unsigned i = 0; i < 3; ++i) {
+      const auto surface = kSwapSurfBase + (i != 0);
+      word(0x50, 43 + i);
+      word(0x54, surface);
+      if (submit(state)) _exit(1);
+      std::unique_lock<std::mutex> lock(g_swap_test_lock);
+      if (!g_swap_test_cv.wait_for(lock, std::chrono::seconds(3),
+                                  [&] { return gpu::phone_requests.size() > i; })) _exit(2);
+      if (gpu::phone_requests[i] != surface) _exit(3);
+    }
+    _exit(0);
+  }
+  int status = 0;
+  expect("20G81 async GPU path: logo, GPU surface and same-ID update",
+         child > 0 && waitpid(child, &status, 0) == child && status == 0, 1);
   gpu::available = false;
   word(0x50, 43); word(0x54, 0); word(0x58, 9); word(0x104, 2);
   expect("20G81 second layer", submit(state), 0);

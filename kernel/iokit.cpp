@@ -1719,6 +1719,17 @@ bool present(uint32_t swap_id, uint32_t surface_id, Swap* swap = nullptr, bool c
   // shown only where the host's display lets go of the GPU picture it showed before.
   if (!swap && g_front_on_host.load()) gpu::present_surface(0);
   g_front_on_host.store(on_host);
+  // A mapped SpringBoard or an active GPU host does not imply a GPU
+  // presentation. Record the first delivery on each route, and the next
+  // presentation even when the guest draws into the same IOSurface.
+  if (!strcmp(identity::get().os_build, "20G81")) {
+    static std::atomic<unsigned> presentations{0};
+    unsigned n = presentations.fetch_add(1, std::memory_order_relaxed) + 1;
+    const bool new_route = !said_before(on_host ? 0x20fb0061 : 0x20fb0071);
+    if (new_route || n == 2)
+      logf("20G81 display: present=%u swap=%u surface=%u route=%s", n, swap_id, surface_id,
+           on_host ? "gpu-host" : "panel-link");
+  }
   if (!on_host) hostlink::changed();
   return copied;
 }
@@ -3698,6 +3709,9 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
       }
       if (conforms(g_nodes[node], gpu::kServiceClass)) {
         if (int32_t r = gpu::open(type)) { out.ret = r; return true; }
+        if (!strcmp(identity::get().os_build, "20G81") && !strcmp(g_exe_path, "/usr/libexec/backboardd") &&
+            !said_before(0x20fb0051))
+          logf("20G81 display: backboardd opened accelerator type=%#x", type);
       }
       if (conforms(g_nodes[node], "IO80211Controller") || conforms(g_nodes[node], "IO80211Interface")) {
         out.ret = kIOReturnUnsupported;

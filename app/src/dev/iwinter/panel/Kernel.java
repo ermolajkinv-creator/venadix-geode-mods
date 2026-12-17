@@ -562,15 +562,26 @@ final class Kernel {
     }
 
     /** Recheck the confirmed boot under the switch lock. The Home signal can beat its observer. */
-    static synchronized boolean restartWaitingPhone(Context c, BootStats expected) {
+    static synchronized boolean restartWaitingPhone(Context c, BootStats expected, boolean tryGpu) {
         Device phone = Device.current(c);
         if (expected == null || expected != stats || process == null || process != expected.child
                 || !phone.phone() || !hasFirmware(c)
                 || expected.waitsForFrame() != (phone == Device.PHONE16)) return false;
+        if (tryGpu && (phone != Device.PHONE16 || Gpu.Mode16.current(c) != Gpu.Mode16.APPS
+                || !Gpu.carries16(c))) return false;
         String report = BootDiagnostics.summary(c, expected);
-        if (expected.waiting(android.os.SystemClock.elapsedRealtime()) == null
+        BootStats.Waiting stage = expected.waiting(android.os.SystemClock.elapsedRealtime());
+        if (stage == null || stage == BootStats.Waiting.PREPARATION
+                || tryGpu != (stage == BootStats.Waiting.MIXED_FIRST_ONLY)
                 || (phone == Device.PHONE && HomeReady.isSince(c, 0))) return false;
         BootDiagnostics.keepPrevious(c, report);
+        if (tryGpu) {
+            // A second frame, a disconnected panel or a changed preference
+            // while saving diagnostics cancels the proposed mode change.
+            if (expected.waiting(android.os.SystemClock.elapsedRealtime()) != stage
+                    || Gpu.Mode16.current(c) != Gpu.Mode16.APPS) return false;
+            Gpu.Mode16.GPU.save(c);
+        }
         restartPhone(c);
         return true;
     }

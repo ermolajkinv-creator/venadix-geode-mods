@@ -111,7 +111,7 @@ final class LogShare {
             r.readFully(buf);
             String head = new String(buf, java.nio.charset.StandardCharsets.UTF_8);
             int kept = 0;
-            for (int at = 0, end; kept < 10 && (end = head.indexOf('\n', at)) >= 0; at = end + 1) {
+            for (int at = 0, end; kept < 14 && (end = head.indexOf('\n', at)) >= 0; at = end + 1) {
                 if (end - at > 384) continue;
                 String line = head.substring(at, end);
                 if (!line.startsWith("20G81 display: ") &&

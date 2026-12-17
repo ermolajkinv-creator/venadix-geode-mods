@@ -80,6 +80,33 @@ public class BootStatsTest {
         if (cpu.first != 243000 || cpu.ready >= 0) throw new AssertionError("CPU frame");
     }
 
+    private static void mixedFrameOffer() {
+        BootStats b = new BootStats(1000, 77);
+        b.watchFrames();
+        b.gpu = b.appsGpu = true;
+        b.launched = 1150;
+        b.connection(3924);
+        b.sample(5002, 78, 120);
+        expect(b, 50001, null);
+        expect(b, 50002, BootStats.Waiting.MIXED_FIRST_ONLY);
+        if (!b.beginRestart(50003)) throw new AssertionError("missing mixed mode action");
+        expect(b, 50004, null);
+        b.endRestart();
+        b.disconnect();
+        expect(b, 51000, BootStats.Waiting.PANEL);
+        b.resume(60000, 100);
+        b.connection(60001);
+        expect(b, 104999, null);
+        expect(b, 105000, BootStats.Waiting.MIXED_FIRST_ONLY);
+        b.appsGpu = false;
+        expect(b, 105010, null);
+        b.appsGpu = true;
+        b.sample(105020, 101, 120);
+        if (b.observedFrames != 2 || b.beginRestart(105030))
+            throw new AssertionError("stale GPU action after second frame");
+        expect(b, 300000, null);
+    }
+
     private static void metalDiagnostics() {
         String abort = "ikernel: abort_with_payload (pid 32 /usr/libexec/backboardd) namespace 13 code 0x4: "
                 + "Metal failed to build render pipeline\n  frame  0 0x100\n";
@@ -124,6 +151,7 @@ public class BootStatsTest {
     public static void main(String[] args) {
         slowBoot();
         firstPicture();
+        mixedFrameOffer();
         metalDiagnostics();
         java.util.List<String> filtered = BootStats.withoutPhonePackageFlags(java.util.Arrays.asList(
                 "--sileo", "--guest-env", "VALUE=--tweaks", "--tweaks", "--gpu", "@host",

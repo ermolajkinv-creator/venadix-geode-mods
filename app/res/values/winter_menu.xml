@@ -35,4 +35,7 @@
     <string name="winter_boot16_metal_loop">The iOS display service (backboardd) stopped several times during Metal setup. Save the logs and try ••• → Graphics → CPU interface, GPU apps.</string>
     <string name="winter_boot16_gpu_hint">If no frame arrives, save the logs in Settings → Diagnostics. Try CPU interface, GPU apps in ••• → Graphics. This requires an iOS restart.</string>
     <string name="winter_boot16_diag">Diagnostics</string>
+    <string name="winter_boot16_try_gpu">Try GPU for the interface</string>
+    <string name="winter_boot16_first_only">iWinter has received just one frame. The CPU is drawing the interface. Restart iOS 16 with GPU rendering for the interface and apps? Unsaved changes could be lost. You can switch back in ••• → Graphics.</string>
+    <string name="winter_boot16_mixed_hint">Only one frame received. If you still see the Apple logo, try ••• → Graphics → GPU interface and apps.</string>
 </resources>

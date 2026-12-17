@@ -1,8 +1,8 @@
-# iWinter 0.10.14
+# iWinter 0.10.15
 
-[Скачать APK для Android arm64](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/iwinter-v0.10.14/iWinter-0.10.14-arm64.apk) · [Релиз и контрольные суммы](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/iwinter-v0.10.14)
+[Скачать APK для Android arm64](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/iwinter-v0.10.15/iWinter-0.10.15-arm64.apk) · [Релиз и контрольные суммы](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/iwinter-v0.10.15)
 
-**GPU для интерфейса iOS 16.6.1.** Обнови приложение поверх 0.10.13 и выбери **••• → Графика → Интерфейс и приложения на GPU → Перезапустить**. Повторно скачивать IPSW не нужно. Исправлена подготовка Metal для устройств без поддержки упорядоченного доступа к пикселям. Новый журнал различает первый кадр и попытку запуска SpringBoard. Проверки в QEMU прошли. Выход на домашний экран на физическом устройстве пока не подтверждён.
+**Исправлена ошибка `linkat: permission denied` при подготовке iOS 16.6.1.** Обнови приложение поверх 0.10.14. Чтобы включить GPU для интерфейса, выбери **••• → Графика → Интерфейс и приложения на GPU → Перезапустить**. Повторно скачивать IPSW не нужно. Если в смешанном режиме приходит только первый кадр, через 45 секунд появляется кнопка перехода на GPU. Выход на домашний экран на физическом телефоне пока не подтверждён.
 
 Если после загрузки iOS 16.6.1 на шаге 4 появилась ошибка `dyld shared region dynamic config data was not set`, установи обновление поверх старой версии. Выбери тот же профиль и нажми **Подготовить**. Кнопка **Удалить загрузку** сотрёт проверенные файлы.
 

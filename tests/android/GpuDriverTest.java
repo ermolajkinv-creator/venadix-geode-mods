@@ -119,12 +119,17 @@ public class GpuDriverTest {
                     + "20G81 display: SpringBoard mapped pid=57\n"
                     + "20G81 display: swap=1 layers=1 primary=7\n"
                     + "20G81 display: scanout surface=7 1440x1600\n"
+                    + "20G81 display: backboardd opened accelerator type=0x52474658\n"
+                    + "20G81 display: present=1 swap=1 surface=7 route=panel-link\n"
+                    + "20G81 display: present=2 swap=2 surface=8 route=gpu-host\n"
                     + "ikernel: guest fault (/usr/libexec/backboardd pid 32): signal 11\n"
                     + "ikernel: jetsam: pid 100 (Widget) shed at memory level 16\n".repeat(3000));
             StringBuilder busy = new StringBuilder();
             LogShare.appendPhone16(busy, home, b);
             if (busy.indexOf("swap=1 layers=1 primary=7") < 0 || busy.indexOf("1440x1600") < 0
                     || busy.indexOf("SpringBoard mapped pid=57") < 0
+                    || busy.indexOf("backboardd opened accelerator") < 0
+                    || busy.indexOf("surface=8 route=gpu-host") < 0
                     || busy.indexOf("backboardd pid 32") < 0 || busy.indexOf("private startup") >= 0
                     || busy.indexOf("first_frame=none") < 0 || busy.indexOf("jetsam") < 0)
                 throw new AssertionError("startup milestones lost");

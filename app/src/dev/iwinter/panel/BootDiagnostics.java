@@ -103,6 +103,8 @@ final class BootDiagnostics {
                     b.displayHz > 0 ? Integer.toString(b.displayHz) : "—");
             if (b.metalFailed())
                 boot = a.getString(R.string.winter_boot16_metal_loop) + "\n\n" + boot;
+            else if (b.waiting(now) == BootStats.Waiting.MIXED_FIRST_ONLY)
+                boot = a.getString(R.string.winter_boot16_mixed_hint) + "\n\n" + boot;
             else if (b.waitsForFrame() && !b.ended() && b.first < 0 && now - b.start >= 30_000)
                 boot += "\n\n" + a.getString(b.gpu && !b.appsGpu && b.connected >= 0
                         ? R.string.winter_boot16_gpu_hint : R.string.winter_boot16_log_hint);

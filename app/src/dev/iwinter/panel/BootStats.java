@@ -16,7 +16,8 @@ final class BootStats {
 
     // A long boot is a reason to offer help, never to decide the guest has hung.
     // First boot builds the LaunchServices database and Home Screen layout.
-    enum Waiting { PREPARATION, PANEL, FRAME, HOME }
+    enum Waiting { PREPARATION, PANEL, FRAME, MIXED_FIRST_ONLY, HOME }
+    private long foregroundSince;
     private long offerAt = -1;
     private boolean restarting, frameDriven, panelConnected;
 
@@ -79,6 +80,12 @@ final class BootStats {
         if (launched < 0) return Waiting.PREPARATION;
         if (connected < 0 || (frameDriven && !panelConnected)) return Waiting.PANEL;
         if (first < 0) return Waiting.FRAME;
+        // The logo can be the sole frame of a mixed-mode startup. Offer
+        // a choice without inferring a hang from a static screen. Any
+        // further observed delivery retires this offer for the session.
+        if (frameDriven && gpu && appsGpu && observedFrames == 1
+                && now - Math.max(first, foregroundSince) >= 45_000)
+            return Waiting.MIXED_FIRST_ONLY;
         return frameDriven ? null : Waiting.HOME;
     }
 
@@ -151,7 +158,7 @@ final class BootStats {
     private long frames, since;
 
     BootStats(long now, long baseline) {
-        start = since = now;
+        start = since = foregroundSince = now;
         frames = nativeBaseline = baseline;
     }
 
@@ -175,7 +182,7 @@ final class BootStats {
         // Never pair frames from before a background interval with a new display.
         sampled = fps = -1;
         displayHz = 0;
-        since = now;
+        since = foregroundSince = now;
         frames = count;
     }
 
