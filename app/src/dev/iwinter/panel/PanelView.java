@@ -142,6 +142,8 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     /** macOS fades in as soon as WindowServer draws its first frame, or after this fallback. */
     private static final long MAC_READY_MS = 12_000;
     private final long readyAtLatest;
+    private final boolean phone16;
+    private long nativeBaseline;       // guarded by lock, retained on reconnect to the same boot
     /**
      * After iOS's word: frames that stop for QUIET_MS have taken the Apple logo away; ones that
      * keep coming have after MOVING_MS; with none at all it is gone NO_FRAMES_MS after the word.
@@ -166,6 +168,10 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         boolean resetOrientation = false;
         synchronized (lock) {
             if (link != source) return;
+            if (phone16 && (fresh || boot != stats)) {
+                frame = null;
+                nativeBaseline = boot == null ? DisplayLink.frames() : boot.nativeBaseline;
+            }
             stats = boot;
             linkBaseline = linkFrames;
             if (boot != null && !fresh) {
@@ -200,10 +206,22 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         // different rate. Record the panel's rate alongside the frame sample.
         Display display = getDisplay();
         int hz = display == null ? 0 : Math.round(display.getRefreshRate());
+        boolean update;
         synchronized (lock) {
-            if (stats != null && stats == Kernel.stats && !stats.ended())
-                stats.sample(android.os.SystemClock.elapsedRealtime(), DisplayLink.frames() + linkFrames - linkBaseline,
-                        externalHolder == null ? hz : 0);
+            if (stats != null && stats == Kernel.stats && !stats.ended()) {
+                long now = android.os.SystemClock.elapsedRealtime();
+                long nativeFrames = DisplayLink.frames();
+                stats.sample(now, nativeFrames + linkFrames - linkBaseline, externalHolder == null ? hz : 0);
+                if (phone16 && BootStats.hasPicture(frame != null, nativeFrames, nativeBaseline))
+                    stats.picture(now);
+            }
+            update = phone16 && !failed && splashStart != 0;
+        }
+        // The native layer can deliver the only frame while the intro is idle.
+        // Reuse the foreground sample for the clock and resume the fade on arrival.
+        if (update) {
+            draw();
+            keepMoving();
         }
     }
 
@@ -333,6 +351,8 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         Device device = Device.current(context);
         watch = device == Device.WATCH;
         mac = device == Device.MAC;
+        phone16 = device == Device.PHONE16;
+        if (phone16) nativeBaseline = DisplayLink.frames();
         phoneDisplayPrefs = device.phone()
                 ? context.getSharedPreferences(PhoneDisplay.PREFS, Context.MODE_PRIVATE) : null;
         macTouchPrefs = mac ? context.getSharedPreferences("panel", Context.MODE_PRIVATE) : null;
@@ -1443,7 +1463,10 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
             hadFrame = frame != null;
             frame = null;
         }
-        if (hadFrame) draw();
+        if (phone16) {
+            draw();
+            keepMoving();
+        } else if (hadFrame) draw();
     }
 
     /** Keeps the picture moving while the animation tells its story or fades, or may soon start. */
@@ -1497,6 +1520,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
 
     /** iOS is there with its Home Screen (or should be by now). Holds lock. */
     private boolean up(long now) {
+        if (phone16) return connected && BootStats.hasPicture(frame != null, DisplayLink.frames(), nativeBaseline);
         if (mac) return connected && (DisplayLink.frames() + linkFrames > 0 || now - connectedAt >= readyAtLatest);
         return connected && (ready || now - connectedAt >= readyAtLatest);
     }
@@ -1520,13 +1544,22 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
             float y = cy + BootAnimation.BOTTOM * unit + scale * 0.14f;
             textPaint.setAlpha((int) (200 * told));
             textPaint.setTextSize(scale * 0.045f);
-            c.drawText(status, screen.centerX(), y, textPaint);
+            c.drawText(phone16 ? getContext().getString(R.string.winter_launch16) : status,
+                    screen.centerX(), y, textPaint);
             textPaint.setTextSize(scale * 0.03f);
             // The detail is a line of the log: a boot's failure can be longer than the panel is
             // wide, and its start - the process and its signal - is what is looked for. Two
             // lines, the second cut short, rather than one that loses both ends.
             float room = screen.width() * 0.92f;
             String said = statusDetail;  // one read: a boot's word can land meanwhile
+            if (phone16) {
+                BootStats boot = Kernel.stats;
+                long seconds = boot == null ? (SystemClock.uptimeMillis() - splashStart) / 1000
+                        : (SystemClock.elapsedRealtime() - boot.start) / 1000;
+                int stage = boot != null && boot.preparing() ? R.string.boot_preparing
+                        : connected ? R.string.boot_frame : R.string.boot_panel;
+                said = getContext().getString(stage, seconds);
+            }
             android.text.TextPaint line = new android.text.TextPaint(textPaint);
             line.setTextAlign(Paint.Align.LEFT);
             android.text.StaticLayout detail = android.text.StaticLayout.Builder
@@ -1573,6 +1606,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
                 lh = externalHolder != null && externalHeight > 0 ? externalHeight : getHeight();
             }
             if (lw > 0 && lh > 0) layoutScreen(lw, lh);
+            if (phone16) post(this::keepMoving);
         }
         draw();
         return true;
@@ -1776,11 +1810,14 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         synchronized (lock) {
             if (link != source) return;
             previous = readyRedraw;
-            next = isConnected ? new ReadyRedraw(this) : null;
+            next = isConnected && !phone16 ? new ReadyRedraw(this) : null;
             readyRedraw = next;
             long now = SystemClock.uptimeMillis();
             boolean wasUp = up(now);
-            if (isConnected && stats != null) stats.connection(android.os.SystemClock.elapsedRealtime());
+            if (stats != null) {
+                if (isConnected) stats.connection(SystemClock.elapsedRealtime());
+                else stats.disconnect();
+            }
             connected = isConnected;
             connectedAt = now;
             if (!isConnected) cursorVisible = false;
@@ -1793,7 +1830,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
             int q;
             synchronized (lock) { q = quarterTurns; }
             source.setDisplayQuarterTurns(q);
-            postDelayed(next, readyAtLatest);
+            if (next != null) postDelayed(next, readyAtLatest);
         }
         if (!isConnected) {
             DisplayLink.cursorPos(this, 0, 0, 0, 0, 0, 0, false);

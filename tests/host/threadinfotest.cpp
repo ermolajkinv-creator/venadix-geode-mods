@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "../../kernel/identity.h"
 #include "../../kernel/ipc.h"
 #include "../../kernel/iokit.h"
 #include "../../kernel/memobj.h"
@@ -75,7 +76,12 @@ uint64_t semaphore_destroy(uint32_t) { return 0; }
 void eventlink_create(uint32_t[2]) {}
 uint64_t eventlink_destroy(uint32_t) { return 0; }
 uint64_t eventlink_associate(uint32_t, uint8_t) { return 0; }
-int registered_get(int, int, uint32_t*) { return 4; }
+static uint32_t stash[3];
+int registered_get(int, int i, uint32_t* name) { *name = stash[i]; return 0; }
+int registered_replace(int, int32_t, const uint32_t (&names)[3]) {
+  memcpy(stash, names, sizeof stash);
+  return 0;
+}
 int registered_set(int, int, uint32_t) { return 0; }
 int port_deallocate(uint32_t) { return 0; }
 static int port_destroy_calls = 0;
@@ -170,6 +176,8 @@ bool region(uint64_t, Region*) { return false; }
 }  // namespace memobj
 
 namespace identity {
+static Identity guest;
+const Identity& get() { return guest; }
 bool ios() { return true; }
 }  // namespace identity
 
@@ -184,6 +192,12 @@ void dump_state() {}
 namespace trap {
 void dispatch(Ctx&, int) {}
 void task_counters(int, uint8_t (&)[96], bool) {}
+static uint32_t guest_names[3] = {0x303, 0x503, 0x603};
+bool copy_in(void* dst, uint64_t src, size_t n) {
+  if (src != vm::kGuestLo || n > sizeof guest_names) return false;
+  memcpy(dst, guest_names, n);
+  return true;
+}
 bool copy_out(uint64_t dst, const void* src, size_t n) {
   if (!vm::range_in_guest(dst, n)) return false;
   iovec local{const_cast<void*>(src), n}, remote{reinterpret_cast<void*>(dst), n};
@@ -296,7 +310,52 @@ static void* peer_main(void* arg) {
   return nullptr;
 }
 
-int main() {
+// The same MIG ids have different wire layouts in iOS 16 and iOS 27.
+// Use the real parser and reply writer, including the minimal Mach trailer.
+static void test_registered_ports() {
+  trap::Ctx ctx{};
+  uint32_t reply[18] = {};
+  uint64_t notifier = 0;
+  auto call = [&](uint32_t id, const uint32_t* body, uint32_t bytes) {
+    mig::Request rq{};
+    rq.bits = bytes ? 0x80000000u : 0;
+    rq.size = 24 + bytes;
+    rq.body = reinterpret_cast<const uint8_t*>(body);
+    rq.id = id;
+    rq.local = 0x2003;
+    uint32_t size = 0;
+    if (!mig::parse(rq)) return size;
+    mig::serve(ctx, mig::Kobj::kTask, rq, reinterpret_cast<uint8_t*>(reply),
+               sizeof reply, &size, &notifier);
+    return size;
+  };
+  uint32_t body[] = {1, 0, 1, 0x02130000, 2, 0, 1, 2};
+  strcpy(identity::guest.os_build, "20G81");
+  check(call(3403, body, 32) == 36 && reply[8] == 0 &&
+        ipc::stash[0] == 0x303 && ipc::stash[1] == 0x503 && !ipc::stash[2], "20G81 register short array");
+  body[4] = 4;
+  check(call(3403, body, 32) == 36 && reply[8] == 4, "reject mismatched port counts");
+  body[7] = 4;
+  check(call(3403, body, 32) == 36 && reply[8] == 4, "reject more than three ports");
+  body[4] = body[7] = 1;
+  body[2] = 0;
+  check(call(3403, body, 32) == 36 && reply[8] == 4 && ipc::stash[1] == 0x503, "reject invalid OOL address");
+  check(call(3404, body, 0) == 56 && reply[5] == 3504 && reply[6] == 1 &&
+        reply[9] == 0x02110100 && reply[10] == 3 && reply[13] == 3 && reply[15] == 8,
+        "20G81 lookup fits 64 bytes with trailer");
+  const uint32_t* ports = nullptr;
+  memcpy(&ports, reply + 7, sizeof ports);
+  check(reply[6] == 1 && reply[9] == 0x02110100 && ports && !memcmp(ports, ipc::stash, sizeof ipc::stash), "lookup keeps two values and null padding");
+  body[4] = body[7] = 0;
+  check(call(3403, body, 32) == 36 && !reply[8] && !ipc::stash[0] && !ipc::stash[1], "empty registration clears stash");
+  strcpy(identity::guest.os_build, "24B156");
+  check(call(3404, body, 0) == 64 && reply[6] == 3 && reply[9] == 0x00110000 &&
+        reply[12] == reply[9] && reply[15] == reply[9] && reply[17] == 8, "modern lookup retains three inline ports");
+}
+
+int main(int argc, char** argv) {
+  test_registered_ports();
+  if (argc == 2 && !strcmp(argv[1], "--registered-ports")) return failures != 0;
   constexpr uint32_t kSelfPort = 0x5003;
   constexpr uint64_t kSelfTsd = 0x16f012340ull;
   prctl(PR_SET_NAME, "twoyi-test", 0, 0, 0);

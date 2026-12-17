@@ -50,8 +50,39 @@ public class BootStatsTest {
         expect(next, 560001, null);
     }
 
+    private static void firstPicture() {
+        BootStats b = new BootStats(1000, 100);
+        b.watchFrames();
+        expect(b, 30999, null);
+        expect(b, 31000, BootStats.Waiting.PREPARATION);
+        if (b.beginRestart(32000)) throw new AssertionError("restart during preparation");
+        b.launched = 33000;
+        expect(b, 34000, BootStats.Waiting.PANEL);
+        b.connection(35000);
+        b.sample(36000, 100, 60);
+        expect(b, 200000, BootStats.Waiting.FRAME);
+        if (BootStats.hasPicture(false, 100, b.nativeBaseline)) throw new AssertionError("previous guest");
+        b.disconnect();
+        expect(b, 210000, BootStats.Waiting.PANEL);
+        b.resume(220000, 101);
+        b.connection(220100);
+        if (!BootStats.hasPicture(false, 101, b.nativeBaseline)) throw new AssertionError("native frame on resume");
+        b.picture(220200);
+        expect(b, 220300, null);
+        if (b.ready >= 0 || b.beginRestart(220400)) throw new AssertionError("a frame is not a Home signal");
+        BootStats cpu = new BootStats(240000, 101);
+        cpu.watchFrames();
+        cpu.launched = 241000;
+        cpu.connection(242000);
+        if (!BootStats.hasPicture(true, 101, cpu.nativeBaseline)) throw new AssertionError("CPU bitmap");
+        cpu.sample(243000, 102, 120);
+        expect(cpu, 500000, null);
+        if (cpu.first != 243000 || cpu.ready >= 0) throw new AssertionError("CPU frame");
+    }
+
     public static void main(String[] args) {
         slowBoot();
+        firstPicture();
         java.util.List<String> filtered = BootStats.withoutPhonePackageFlags(java.util.Arrays.asList(
                 "--sileo", "--guest-env", "VALUE=--tweaks", "--tweaks", "--gpu", "@host",
                 "/bin/example", "--sileo"));

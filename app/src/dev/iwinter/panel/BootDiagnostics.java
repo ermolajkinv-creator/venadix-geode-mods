@@ -23,7 +23,9 @@ final class BootDiagnostics {
         if (refresh != null) refresh.run();
     }
 
-    void show(Activity a) {
+    void show(Activity a) { show(a, null); }
+
+    Dialogs.Modal show(Activity a, Runnable dismissed) {
         pause();
         Dialogs.Builder builder = Dialogs.builder(a).setTitle(R.string.diag_title)
                 .setMessage("").setPositiveButton(android.R.string.ok, null);
@@ -53,10 +55,12 @@ final class BootDiagnostics {
                 refresh = null;
                 anchor = null;
             }
+            if (dismissed != null) dismissed.run();
         });
         anchor = view;
         refresh = tick;
         tick.run();
+        return dialog;
     }
 
     private static String seconds(long stamp, long base) {
@@ -89,13 +93,17 @@ final class BootDiagnostics {
             boot = a.getString(R.string.diag_boot,
                     b.ended() ? a.getString(R.string.diag_ended) : seconds(now, b.start),
                     seconds(b.launched, b.start), seconds(b.connected, b.start),
-                    seconds(b.first, b.start), seconds(b.ready, b.start),
+                    seconds(b.first, b.start), b.waitsForFrame() ? a.getString(R.string.winter_no_home16)
+                            : seconds(b.ready, b.start),
                     b.last < 0 ? "—" : seconds(now, b.last),
                     b.fps < 0 ? "—" : Long.toString(b.fps),
                     b.sampled < 0 ? "—" : seconds(now, b.sampled),
                     b.launched < 0 ? "—" : b.serviceGpu ? a.getString(R.string.diag_service_gpu)
                             : b.gpu ? "GPU" : "CPU",
                     b.displayHz > 0 ? Integer.toString(b.displayHz) : "—");
+            if (b.waitsForFrame() && !b.ended() && b.first < 0 && now - b.start >= 30_000)
+                boot += "\n\n" + a.getString(b.gpu && b.connected >= 0
+                        ? R.string.winter_boot16_gpu_hint : R.string.winter_boot16_log_hint);
         }
         return boot + "\n\n" + host;
     }

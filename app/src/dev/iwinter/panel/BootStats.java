@@ -4,7 +4,7 @@ package dev.iwinter.panel;
 
 /** One local boot. All timestamps are elapsedRealtime milliseconds. */
 final class BootStats {
-    final long start;
+    final long start, nativeBaseline;
     long launched = -1, connected = -1, ready = -1, first = -1, last = -1;
     long sampled = -1, fps = -1;
     int displayHz;
@@ -15,7 +15,26 @@ final class BootStats {
     // First boot builds the LaunchServices database and Home Screen layout.
     enum Waiting { PREPARATION, PANEL, FRAME, HOME }
     private long offerAt = -1;
-    private boolean restarting;
+    private boolean restarting, frameDriven, panelConnected;
+
+    // 20G81 has no Home marker writer. Offer diagnostics while waiting for
+    // display output, without mistaking a timeout or a frame for Home readiness.
+    synchronized void watchFrames() {
+        frameDriven = true;
+        offerAt = start + 30_000;
+    }
+
+    synchronized boolean waitsForFrame() { return frameDriven; }
+
+    synchronized boolean preparing() { return launched < 0 && !failed; }
+
+    synchronized void picture(long now) {
+        if (first < 0) first = last = now;
+    }
+
+    static boolean hasPicture(boolean bitmap, long frames, long baseline) {
+        return bitmap || frames > baseline;
+    }
 
     synchronized void watchPhone(boolean firstBoot) {
         offerAt = start + (firstBoot ? 180_000 : 60_000);
@@ -28,8 +47,9 @@ final class BootStats {
     synchronized Waiting waiting(long now) {
         if (offerAt < 0 || now < offerAt || ready >= 0 || ended()) return null;
         if (launched < 0) return Waiting.PREPARATION;
-        if (connected < 0) return Waiting.PANEL;
-        return first < 0 ? Waiting.FRAME : Waiting.HOME;
+        if (connected < 0 || (frameDriven && !panelConnected)) return Waiting.PANEL;
+        if (first < 0) return Waiting.FRAME;
+        return frameDriven ? null : Waiting.HOME;
     }
 
     // A restart may still be in the worker while its replacement is preparing the next boot.
@@ -91,7 +111,7 @@ final class BootStats {
 
     BootStats(long now, long baseline) {
         start = since = now;
-        frames = baseline;
+        frames = nativeBaseline = baseline;
     }
 
     synchronized void sample(long now, long count, int hz) {
@@ -118,8 +138,11 @@ final class BootStats {
     }
 
     synchronized void connection(long now) {
+        panelConnected = true;
         if (connected < 0) connected = now;
     }
+
+    synchronized void disconnect() { panelConnected = false; }
 
     synchronized void home(long now) {
         if (ready < 0) ready = now;

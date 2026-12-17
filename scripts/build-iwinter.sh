@@ -27,7 +27,7 @@ O=$(mktemp -d "$D/temp.XXXXXX")
 trap 'rm -rf "$O"' EXIT
 mkdir -p "$O"/{gen,stub,classes,dex}
 "$BT/aapt2" compile --dir app/res -o "$O/res.zip"
-"$BT/aapt2" link --debug-mode -o "$O/app.apk" -I "$JAR" --manifest app/AndroidManifest.xml --java "$O/gen" --version-code 10006 --version-name "0.10.6" "$O/res.zip"
+"$BT/aapt2" link --debug-mode -o "$O/app.apk" -I "$JAR" --manifest app/AndroidManifest.xml --java "$O/gen" --version-code 10007 --version-name "0.10.7" "$O/res.zip"
 javac --release 8 -Xlint:-options -cp "$JAR" -d "$O/stub" $(find app/hidden-api -name '*.java')
 javac --release 8 -Xlint:-options -cp "$JAR:$O/stub:app/libs/runtime/*" -d "$O/classes" $(find app/src "$O/gen" -name '*.java')
 # Test renderer choice and firmware metadata against the Java sources compiled for this APK.
@@ -59,7 +59,8 @@ LIB="$O/lib/arm64-v8a"
 cp build/android/fwprep "$LIB/libfwprep.so"
 "$BIN/aarch64-linux-android29-clang" -shared -fPIC -O2 -Wl,-z,max-page-size=16384 app/jni/display.c -landroid -lnativewindow -llog -ldl -o "$LIB/libidroidpanel.so"
 "$BIN/aarch64-linux-android26-clang++" -std=c++17 -O2 -Wall -Wextra -Wl,-z,max-page-size=16384 -static-libstdc++ app/jni/wintercopy.cpp -o "$LIB/libwintercopy.so"
-"$BIN/llvm-strip" "$LIB/libidroidpanel.so" "$LIB/libwintercopy.so"
+"$BIN/aarch64-linux-android26-clang" -O2 -Wall -Wextra -fPIE -pie -Wl,-z,max-page-size=16384 tools/display-relay.c -o "$LIB/libidroidrelay.so"
+"$BIN/llvm-strip" "$LIB/libidroidpanel.so" "$LIB/libidroidrelay.so" "$LIB/libwintercopy.so"
 printf '\n%s\n' 'iWinter — independent fork based on tiann/iDroid v0.10, GPL-3.0-or-later. See IWINTER.md in the accompanying source distribution.' >> "$O/assets/NOTICES.txt"
 (cd "$O" && zip -q -r app.apk lib assets && zip -q -j app.apk dex/classes*.dex)
 "$BT/zipalign" -f -P 16 4 "$O/app.apk" "$O/aligned.apk"

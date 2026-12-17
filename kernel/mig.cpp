@@ -953,10 +953,19 @@ uint64_t serve(trap::Ctx& c, Kobj kind, const Request& rq, uint8_t* out, uint32_
                                         : vm::protect(arg<uint64_t>(rq, 0), arg<uint64_t>(rq, 8), arg<int32_t>(rq, 20) & 7));
       return 0;
     case gen::MIG_mach_ports_lookup: {
-      // _kernelrpc_mach_ports_lookup3 (same id): three port descriptors
-      uint32_t names[3] = {0, 0, 0}, disp[3] = {MACH_MSG_TYPE_MOVE_SEND, MACH_MSG_TYPE_MOVE_SEND, MACH_MSG_TYPE_MOVE_SEND};
+      // XNU 8796.141.3 osfmk/mach/task.defs: 20G81 uses an out-of-line
+      // array and an inline count. The newer lookup3 reuses id 3404, but its
+      // three inline descriptors overflow the older 56-byte reply (+ trailer).
+      // kernel_send consumes the array after serve returns, as for task_threads.
+      static thread_local uint32_t names[3];
       for (int k = 0; k < 3; ++k) ipc::registered_get(static_cast<int>(rq.kobj_data), k, &names[k]);
-      n = r.ports(names, disp, 3);
+      if (!strcmp(identity::get().os_build, "20G81")) {
+        const uint32_t count = 3;
+        n = r.ool_ports(names, count, MACH_MSG_TYPE_MOVE_SEND, &count, sizeof count);
+      } else {
+        const uint32_t disp[3] = {MACH_MSG_TYPE_MOVE_SEND, MACH_MSG_TYPE_MOVE_SEND, MACH_MSG_TYPE_MOVE_SEND};
+        n = r.ports(names, disp, 3);
+      }
       return 0;
     }
     case gen::MIG_host_get_io_main: {
@@ -986,7 +995,29 @@ uint64_t serve(trap::Ctx& c, Kobj kind, const Request& rq, uint8_t* out, uint32_
       // Exceptions become signals here (no exception messages are sent): accepted.
       n = r.simple(KERN_SUCCESS);
       return 0;
-    case gen::MIG_mach_ports_register:  // _kernelrpc_mach_ports_register3: three ports
+    case gen::MIG_mach_ports_register:
+      if (!strcmp(identity::get().os_build, "20G81")) {
+        // One OOL ports descriptor, NDR and count. A short set clears the rest.
+        if (kind != Kobj::kTask || !(rq.bits & MACH_MSGH_BITS_COMPLEX) || rq.size != 56 ||
+            rq.data_size != 4) {
+          n = r.simple(KERN_INVALID_ARGUMENT);
+          return 0;
+        }
+        uint32_t descriptors, count, names[3] = {};
+        uint64_t address;
+        const uint8_t* d = rq.body + 4;
+        memcpy(&descriptors, rq.body, 4);
+        memcpy(&address, d, 8);
+        memcpy(&count, d + 12, 4);
+        if (descriptors != 1 || d[11] != 2 || d[10] != MACH_MSG_TYPE_COPY_SEND || count > 3 ||
+            count != arg<uint32_t>(rq, 0) || (count && !trap::copy_in(names, address, count * 4))) {
+          n = r.simple(KERN_INVALID_ARGUMENT);
+          return 0;
+        }
+        n = r.simple(ipc::registered_replace(static_cast<int>(rq.kobj_data), rq.kobj_pid, names));
+        return 0;
+      }
+      // _kernelrpc_mach_ports_register3: three inline ports
       for (uint32_t k = 0; k < 3 && k < rq.nports; ++k)
         ipc::registered_set(static_cast<int>(rq.kobj_data), static_cast<int>(k), rq.ports[k]);
       n = r.simple(KERN_SUCCESS);

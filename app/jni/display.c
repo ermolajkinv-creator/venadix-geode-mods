@@ -35,6 +35,7 @@
 #include <unistd.h>
 
 #include "../../kernel/display_link.h"
+#include "../../kernel/display_socket.h"
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "iDroid", __VA_ARGS__)
 
@@ -949,11 +950,9 @@ static void* listen_main(void* arg) {
   hint_init_for_tid((int32_t)syscall(SYS_gettid));
   pthread_mutex_unlock(&g_lock);
   struct sockaddr_un sa = {0};
-  sa.sun_family = AF_UNIX;
-  const size_t n = strlen(IDROID_DISPLAY_LINK_NAME);
-  memcpy(sa.sun_path + 1, IDROID_DISPLAY_LINK_NAME, n);
+  const socklen_t length = display_address(&sa);
   int ls = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);
-  if (ls < 0 || bind(ls, (struct sockaddr*)&sa, (socklen_t)(offsetof(struct sockaddr_un, sun_path) + 1 + n)) != 0 ||
+  if (ls < 0 || bind(ls, (struct sockaddr*)&sa, length) != 0 ||
       listen(ls, 1) != 0) {
     LOGI("display link: cannot listen: %s", strerror(errno));
     if (ls >= 0) close(ls);
@@ -965,7 +964,8 @@ static void* listen_main(void* arg) {
       if (errno == EINTR) continue;
       break;
     }
-    serve(fd);
+    if (display_same_user(fd)) serve(fd);
+    else close(fd);
   }
   close(ls);
   return NULL;

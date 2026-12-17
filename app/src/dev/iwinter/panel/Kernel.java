@@ -132,8 +132,10 @@ final class Kernel {
         new InstallJobs(home).discardPreviews();
         String panelSocket = PanelLink.socketPath(c).getPath();
         java.util.List<String> program = safe ? java.util.Collections.emptyList() : lines(new File(home, "ikernel.run"));
-        if (device == Device.PHONE && program.isEmpty() && panelEnabled(extra, panelSocket))
-            boot.watchPhone(Setup.firstBoot(c));
+        if (device.phone() && program.isEmpty() && panelEnabled(extra, panelSocket)) {
+            if (device == Device.PHONE16) boot.watchFrames();
+            else boot.watchPhone(Setup.firstBoot(c));
+        }
         String ikernel = c.getApplicationInfo().nativeLibraryDir + "/libikernel.so";
         java.util.List<String> cmd = new java.util.ArrayList<>();
         cmd.add(ikernel);
@@ -559,11 +561,13 @@ final class Kernel {
 
     /** Recheck the confirmed boot under the switch lock. The Home signal can beat its observer. */
     static synchronized boolean restartWaitingPhone(Context c, BootStats expected) {
+        Device phone = Device.current(c);
         if (expected == null || expected != stats || process == null || process != expected.child
-                || Device.current(c) != Device.PHONE || !hasFirmware(c)) return false;
+                || !phone.phone() || !hasFirmware(c)
+                || expected.waitsForFrame() != (phone == Device.PHONE16)) return false;
         String report = BootDiagnostics.summary(c, expected);
-        if (expected.waiting(android.os.SystemClock.elapsedRealtime()) == null || HomeReady.isSince(c, 0))
-            return false;
+        if (expected.waiting(android.os.SystemClock.elapsedRealtime()) == null
+                || (phone == Device.PHONE && HomeReady.isSince(c, 0))) return false;
         BootDiagnostics.keepPrevious(c, report);
         restartPhone(c);
         return true;

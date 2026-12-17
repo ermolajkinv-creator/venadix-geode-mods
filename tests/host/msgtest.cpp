@@ -469,9 +469,42 @@ static void blocked_receiver_round_trip() {
   cleanup(pid);
 }
 
-int main() {
+static void stashed_ports() {
+  int task = ipc::current_task();
+  int32_t pid = ipc::pid_of_task(task);
+  uint32_t port = ipc::port_allocate(1), reply = ipc::port_allocate(1);
+  check(ipc::port_insert_right(port, port, 20) == 0, "stash source send right");
+  uint32_t set[3] = {port, 0, port}, clear[3] = {};
+  check(!ipc::registered_replace(task, pid, set), "stash duplicate send rights");
+  check(ipc::registered_replace(task, pid + 1, clear) == 4, "reject a stale task identity");
+  uint32_t bad[3] = {0, reply, 0};  // reply only has a receive right
+  check(ipc::registered_replace(task, pid, bad) == 17, "invalid send right cannot replace the stash");
+  uint32_t names[3] = {};
+  for (int i = 0; i < 3; ++i) ipc::registered_get(task, i, &names[i]);
+  check(!memcmp(set, names, sizeof set), "failed registration kept the whole stash");
+  check(!ipc::registered_replace(task, pid, clear), "clear stashed rights");
+  // Exercise the real OOL copy-in, queue, copy-out and minimum trailer with
+  // the exact receive capacity of the old mach_ports_lookup client.
+  uint32_t message[] = {0x80001200, 56, 0, reply, 0, 3504, 1, 0, 0, 0x02110100, 3, 0, 1, 3};
+  auto addr = reinterpret_cast<uint64_t>(names);
+  memcpy(message + 7, &addr, sizeof addr);
+  check(!ipc::kernel_send(reply, 21, reinterpret_cast<uint8_t*>(message), sizeof message), "queue lookup reply");
+  uint32_t out[16] = {}, size = 0;
+  check(!ipc::receive_into(reply, 0, reinterpret_cast<uint64_t>(out), sizeof out, &size),
+        "receive 20G81 lookup without MACH_RCV_TOO_LARGE");
+  memcpy(&addr, out + 7, sizeof addr);
+  check(out[1] == 56 && out[5] == 3504 && out[6] == 1 && out[10] == 3 && out[13] == 3 &&
+        out[15] == 8 && addr && !memcmp(reinterpret_cast<void*>(addr), set, sizeof set), "lookup array and trailer");
+  if (addr) vm::deallocate(addr, sizeof set);
+  ipc::port_destroy(task, port);
+  ipc::port_destroy(task, reply);
+}
+
+int main(int argc, char** argv) {
   shm::init();
   ipc::init(static_cast<int32_t>(getpid()));
+  stashed_ports();
+  if (argc == 2 && !strcmp(argv[1], "--registered-ports")) return failures != 0;
   blocked_receiver_wakes();
   blocked_receiver_round_trip();
   uint32_t port = ipc::port_allocate(1);  // MACH_PORT_RIGHT_RECEIVE

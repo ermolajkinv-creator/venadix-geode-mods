@@ -2173,6 +2173,28 @@ int registered_get(int t, int which, uint32_t* name) {
   return 0;
 }
 
+// An out-of-line registration is one replacement, including any trailing nulls.
+// Validate all rights before changing the stash; keeping a right must not transiently
+// drop the last sender. The target slot can be reused during the copy from user space.
+int registered_replace(int t, int32_t pid, const uint32_t (&names)[3]) {
+  IpcHold h;
+  if (t < 0 || t >= kMaxTasks || !g->tasks[t].used || g->tasks[t].pid != pid) return 4;
+  uint32_t ids[3] = {};
+  for (int i = 0; i < 3; ++i) {
+    if (!names[i]) continue;
+    if (names[i] == kDead) { ids[i] = kDead; continue; }
+    Entry* e = entry(names[i]);
+    if (!e || !e->send_urefs || e->port == kDead) return 17;
+    ids[i] = e->port;
+  }
+  for (uint32_t id : ids) if (id && id != kDead) ++g->ports[id].srights;
+  for (int i = 0; i < 3; ++i) {
+    drop_send(g->tasks[t].registered[i]);
+    g->tasks[t].registered[i] = ids[i];
+  }
+  return 0;
+}
+
 int registered_set(int t, int which, uint32_t name) {
   IpcHold h;
   if (t < 0 || t >= kMaxTasks || which < 0 || which >= 3) return 4;

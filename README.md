@@ -1,8 +1,10 @@
-# iWinter 0.10.6
+# iWinter 0.10.7
 
-[Скачать APK для Android arm64](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/iwinter-v0.10.6/iWinter-0.10.6-arm64.apk) · [Релиз и контрольные суммы](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/iwinter-v0.10.6)
+[Скачать APK для Android arm64](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/download/iwinter-v0.10.7/iWinter-0.10.7-arm64.apk) · [Релиз и контрольные суммы](https://github.com/ermolajkinv-creator/venadix-geode-mods/releases/tag/iwinter-v0.10.7)
 
-Если после загрузки iOS 16.6.1 на шаге 4 появилась ошибка `dyld shared region dynamic config data was not set`, установи 0.10.6 поверх 0.10.5. Выбери тот же профиль и нажми **Подготовить**. Кнопка **Удалить загрузку** сотрёт проверенные файлы.
+**iOS 16.6.1 застряла на первом запуске?** Установи APK поверх 0.10.6 и открой тот же профиль. Повторно скачивать прошивку не нужно. Исправлен формат ответа для `launchd_cache_loader` при ошибке `Unable to get stashed ports: 268451844`. Для проверки вывода кадров открой **••• → Диагностика** прямо во время загрузки. [Подробнее](IWINTER.md#запуск-ios-1661)
+
+Если после загрузки iOS 16.6.1 на шаге 4 появилась ошибка `dyld shared region dynamic config data was not set`, установи обновление поверх старой версии. Выбери тот же профиль и нажми **Подготовить**. Кнопка **Удалить загрузку** сотрёт проверенные файлы.
 
 **Исправлена загрузка iOS 16.6.1 на шаге 4.** Если на 2 МБ появилась ошибка `deflated member of 2902458368 bytes`, установи обновление поверх старой версии и нажми **Продолжить**. Скачанные части сохранятся.
 

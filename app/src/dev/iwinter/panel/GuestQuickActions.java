@@ -92,6 +92,17 @@ final class GuestQuickActions {
                 graphics16();
             });
         else picker.setNegativeButton(android.R.string.cancel, null);
+        // The Settings activity stops this panel while it covers the screen.
+        // Inspect the live link in a dialog without interrupting the frame sample.
+        if (current == Device.PHONE16)
+            picker.setNegativeButton(R.string.winter_boot16_diag, (d, which) -> {
+                close();
+                dialog = new BootDiagnostics().show(activity, () -> {
+                    dialog = null;
+                    updateButton();
+                });
+                updateButton();
+            });
         track(picker.show());
     }
 

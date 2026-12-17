@@ -61,6 +61,7 @@ int host_special_set(int which, uint32_t name);
 // Registered ports (mach_ports_register/lookup, posix_spawn PSPA_REGISTERED_PORTS).
 int registered_get(int task, int which, uint32_t* name);
 int registered_set(int task, int which, uint32_t name);
+int registered_replace(int task, int32_t pid, const uint32_t (&names)[3]);
 
 uint32_t semaphore_create(int32_t value);
 uint64_t semaphore_destroy(uint32_t name);

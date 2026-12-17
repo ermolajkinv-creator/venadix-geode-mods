@@ -4,8 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 D=build/iwinter
 mkdir -p "$D/test"
-javac --release 11 -d "$D/test" app/src/dev/iwinter/panel/{PhoneDisplay,SileoDownload,SileoBootstrap,IosFileTree}.java \
-  tests/android/PhoneDisplayTest.java tests/host/SileoBootstrapTest.java
+javac --release 11 -d "$D/test" app/src/dev/iwinter/panel/{BootStats,PhoneDisplay,SileoDownload,SileoBootstrap,IosFileTree}.java \
+  tests/android/{BootStatsTest,PhoneDisplayTest}.java tests/host/SileoBootstrapTest.java
+java -cp "$D/test" dev.iwinter.panel.BootStatsTest
 java -cp "$D/test" dev.iwinter.panel.SileoBootstrapTest
 java -cp "$D/test" dev.iwinter.panel.PhoneDisplayTest modes > "$D/modes"
 g++ -std=c++20 -O1 -Ikernel tests/host/dyldconfigtest.cpp -o "$D/dyldconfigtest"
@@ -13,8 +14,21 @@ g++ -std=c++20 -O1 -Ikernel tests/host/dyldconfigtest.cpp -o "$D/dyldconfigtest"
 g++ -std=c++20 -O1 -Ikernel tests/host/identitytest.cpp kernel/identity.cpp kernel/path.cpp kernel/darwin.cpp -o "$D/identitytest"
 mapfile -t profiles < <(tr ' ' '\n' < "$D/modes" | sed '/^$/d')
 "$D/identitytest" "${profiles[@]}" > "$D/identity.log"
+cc -O2 -Wall -Wextra tools/display-relay.c -o "$D/display-relay"
+python3 tests/host/displayrelaytest.py "$D/display-relay"
 python3 tests/host/test_iwinter.py
 python3 scripts/check-translations.py --require-complete values-ru
 python3 tests/android/test_translations.py
 (umask 022; cd tools/fwprep; ./with-apfs.sh test ./...)
+# Optional on x86 hosts. These exercise the ARM64 production MIG and IPC paths
+# separately, without a firmware image or the signal tests that need a real kernel.
+if [[ -n "${IWINTER_QEMU_ARM64:-}" ]]; then
+    cxx="${ANDROID_NDK:?Set ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android33-clang++"
+    flags=(-std=gnu++20 -O2 -fno-exceptions -fno-rtti -ffunction-sections -fdata-sections -pthread -static -Wl,--gc-sections)
+    "$cxx" "${flags[@]}" tests/host/threadinfotest.cpp kernel/{mig,signals}.cpp -o "$D/migtest"
+    "$cxx" "${flags[@]}" tests/host/msgtest.cpp kernel/{ipc,shm,counter}.cpp -o "$D/ipctest"
+    for binary in "$D/migtest" "$D/ipctest"; do
+        "${IWINTER_QEMU_ARM64}" -cpu cortex-a72 "$binary" --registered-ports
+    done
+fi
 echo "iWinter tests passed."

@@ -355,7 +355,7 @@ public final class MainActivity extends Activity {
         if (!watch) Installer.recover(this);
         if (savedInstanceState == null) Installer.handle(this, getIntent());  // IPA files (InstallActivity)
         quickActions = new GuestQuickActions(this, panel);
-        if (device == Device.PHONE) bootHelp = new BootHelp(this);
+        if (device.phone()) bootHelp = new BootHelp(this);
         if (savedInstanceState == null) handleQuickActions(getIntent());
         else pendingQuickActions = savedInstanceState.getBoolean("pending_quick_actions", false);
     }
@@ -975,7 +975,8 @@ public final class MainActivity extends Activity {
         sound = startSound;
         syncMacDisplay();
         new Thread(() -> {  // (it looks for a running system at its panel socket first)
-            boolean first = Setup.firstBoot(app);  // before the boot: it makes what tells
+            // The iOS 16 panel reports actual startup stages even without IconState.plist.
+            boolean first = Device.current(app) != Device.PHONE16 && Setup.firstBoot(app);
             BootStats previous = Kernel.stats;
             // The service follows the guest, not the Activity connection. Keep the
             // decision with boot so an old failure cannot stop a newer guest.
