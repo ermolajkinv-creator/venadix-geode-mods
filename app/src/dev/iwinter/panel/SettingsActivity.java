@@ -2975,27 +2975,7 @@ public final class SettingsActivity extends Activity {
     private void previewLogs() {
         if (collecting) return;
         collecting = true;
-        android.content.Context app = getApplicationContext();
-        new Thread(() -> {
-            String text = LogShare.excerpt(app);
-            runOnUiThread(() -> {
-                collecting = false;
-                if (isFinishing() || isDestroyed()) return;
-                android.widget.EditText editor = new android.widget.EditText(this);
-                editor.setMaxLines(10);
-                editor.setTextSize(13);
-                editor.setSaveEnabled(false);
-                editor.setInputType(android.text.InputType.TYPE_CLASS_TEXT
-                        | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
-                        | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-                editor.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(40000)});
-                editor.setText(text);
-                Dialogs.builder(this).setTitle(R.string.logs_text).setMessage(R.string.logs_text_detail)
-                        .setView(editor).setNegativeButton(android.R.string.cancel, null)
-                        .setPositiveButton(R.string.exit_share, (d, w) ->
-                                LogShare.shareSummary(this, editor.getText().toString())).show();
-            });
-        }, "log-preview").start();
+        LogShare.preview(this, () -> collecting = false);
     }
 
     /** The logs in an archive (LogShare), made on a thread of its own, then the share sheet. */

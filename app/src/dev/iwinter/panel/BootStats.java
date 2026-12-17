@@ -9,6 +9,7 @@ final class BootStats {
     long sampled = -1, fps = -1;
     // Foreground frame deliveries only. A resume resets the sample baseline.
     long observedFrames, framesAtSignal = -1;
+    long panelCopies, panelIgnored, panelRefreshes;
     private long signalStamp, nativeAtSignal;
     private boolean changedSignal;
     int displayHz;
@@ -232,6 +233,20 @@ final class BootStats {
     }
 
     synchronized void disconnect() { panelConnected = false; }
+
+    synchronized void panelFrame(boolean copied) {
+        if (copied) ++panelCopies;
+        else ++panelIgnored;
+    }
+
+    // Reacquire only when a GPU layer actually had a picture this boot.
+    // A rescan request itself is never counted as a delivered frame.
+    synchronized boolean requestPanel(long nativeFrames, boolean hasBitmap, boolean needsPanel) {
+        if (!frameDriven || !gpu || !panelConnected || ended() || nativeFrames <= nativeBaseline
+                || hasBitmap || !needsPanel) return false;
+        ++panelRefreshes;
+        return true;
+    }
 
     synchronized void signal16(long now, long stamp, long nativeFrames, long linkFrames) {
         if (ready >= 0) {

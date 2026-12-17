@@ -55,7 +55,8 @@
 //     gravity, as the accelerometer's), u32 0;
 //   which pictures it takes: u32 'IDNP', u32 1, then zeros: none that the GPU's host shows
 //     itself (the display link, kernel/display_link.h), which the app that shows those has
-//     no use for. With u32 0, every picture again;
+//     no use for. With u32 0, every picture again. IDNP 1,1,0,0 also
+//     asks once for the current pixels after the GPU layer disappears.
 //   hardware cursor layer opt-in: u32 'IDCU', u32 enable (1: send 'IDCB'/'IDCP' cursor
 //     packets to this client, 0: omit them), then zeros. Clients that never send 'IDCU'
 //     do not receive cursor packets.

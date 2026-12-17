@@ -1818,18 +1818,24 @@ bool present(uint32_t swap_id, uint32_t surface_id, Swap* swap = nullptr, bool c
   bool on_host = copied || result == Result::Held;
   if (swap && (result == Result::Separate || result == Result::WaitFailed))
     on_host = gpu::present_surface(surface_id, &copied, swap->queued_ns, period_ns);
-  // A picture the panel link carries (one the CPU made: the host holds no texture of it) is
-  // shown only where the host's display lets go of the GPU picture it showed before.
-  if (!swap && g_front_on_host.load()) gpu::present_surface(0);
-  g_front_on_host.store(on_host);
+  // A declined GPU swap can leave the previous layer above the panel.
+  // On 20G81 give it the same explicit hide as a CPU-composed picture.
+  // Only release the layer on a route change, never replay the swap.
+  const bool was_on_host = g_front_on_host.exchange(on_host);
+  const bool phone16 = !strcmp(identity::get().os_build, "20G81");
+  if (was_on_host && !on_host && (!swap || phone16)) {
+    const bool acknowledged = gpu::present_surface(0);
+    if (phone16 && !said_before(acknowledged ? 0x20fb0091 : 0x20fb0092))
+      logf("20G81 display: GPU to panel swap=%u hide_ack=%d", swap_id, acknowledged);
+  }
   // A mapped SpringBoard or an active GPU host does not imply a GPU
   // presentation. Record the first delivery on each route, and the next
   // presentation even when the guest draws into the same IOSurface.
-  if (!strcmp(identity::get().os_build, "20G81")) {
+  if (phone16) {
     static std::atomic<unsigned> presentations{0};
     unsigned n = presentations.fetch_add(1, std::memory_order_relaxed) + 1;
-    const bool new_route = !said_before(on_host ? 0x20fb0061 : 0x20fb0071);
-    if (new_route || n == 2)
+    const bool new_route = !said_before(on_host ? 0x20fb00a1 : 0x20fb00a2);
+    if (new_route || n == 2 || (n <= 16 && was_on_host != on_host))
       logf("20G81 display: present=%u swap=%u surface=%u route=%s", n, swap_id, surface_id,
            on_host ? "gpu-host" : "panel-link");
   }
@@ -4106,7 +4112,7 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
         // successful allocation alone does not count as a submitted frame.
         if (have && props.width == kPanelWidth && props.height == kPanelHeight &&
             !strcmp(identity::get().os_build, "20G81") && !strcmp(g_exe_path, "/usr/libexec/backboardd") &&
-            !said_before(r ? 0x20fb0051 : 0x20fb0061))
+            !said_before(r ? 0x20fb00b1 : 0x20fb00b2))
           logf("20G81 display: backboardd surface=%ux%u reply=%zu capacity=%llu status=%#x",
                kPanelWidth, kPanelHeight, so.size(),
                static_cast<unsigned long long>(ool_addr && ool_out ? ool_out : inband_out),

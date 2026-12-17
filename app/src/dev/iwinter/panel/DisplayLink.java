@@ -120,6 +120,17 @@ final class DisplayLink {
         if (view != null) view.post(view::onLayerShown);
     }
 
+    // Hide and bitmap travel over separate sockets. The bitmap may already
+    // have been discarded while the previous GPU layer was still visible.
+    private static void onLayerHidden() {
+        PanelView view = owner;
+        if (view != null) view.post(view::checkPanelAfterHandoff);
+    }
+
+    static synchronized boolean needsPanel(PanelView view) {
+        return LOADED && owner == view && !onScreenNative();
+    }
+
     /** How many pictures a second the layer gets at most: what it asks the screen to refresh at. */
     static synchronized void frameRate(PanelView view, float hz) {
         if (view == owner) setFrameRate(hz);

@@ -231,6 +231,11 @@ final class PanelLink {
         keyPair(PAGE_KEYBOARD, USAGE_RETURN, true, USAGE_RETURN, false);
     }
 
+    // IDNP keeps GPU mirroring off, requesting just one rescan for this client.
+    void refreshPanel() {
+        send(packet(NO_PICTURES).putInt(1).putInt(1).putInt(0).putInt(0));
+    }
+
     /** The ring/silent switch's position: at ring, or at silent. Each new server is told it. */
     void ringer(boolean ring) {
         if (ringerSet && ringer == ring) return;

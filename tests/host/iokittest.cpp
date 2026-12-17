@@ -1307,20 +1307,30 @@ static void test_phone_framebuffer() {
     g_run_host_threads = true;
     gpu::excluded = false;
     gpu::test_phone_gpu = true;
-    for (unsigned i = 0; i < 3; ++i) {
-      const auto surface = kSwapSurfBase + (i != 0);
+    // Two accepted GPU frames, a declined GPU present, then another
+    // software frame and a GPU frame. The old layer must hide exactly once.
+    const uint32_t gpu_id = kSwapSurfBase + 1;
+    const uint32_t surfaces[] = {kSwapSurfBase, gpu_id, gpu_id, kSwapSurfBase, kSwapSurfBase, gpu_id};
+    unsigned next = 0;
+    for (unsigned i = 0; i < std::size(surfaces); ++i) {
+      const auto surface = surfaces[i];
       word(0x50, 43 + i);
       word(0x54, surface);
       if (submit(state)) _exit(1);
       std::unique_lock<std::mutex> lock(g_swap_test_lock);
       if (!g_swap_test_cv.wait_for(lock, std::chrono::seconds(3),
-                                  [&] { return gpu::phone_requests.size() > i; })) _exit(2);
-      if (gpu::phone_requests[i] != surface) _exit(3);
+                                  [&] { return gpu::phone_requests.size() > next; })) _exit(2);
+      if (gpu::phone_requests[next++] != surface) _exit(3);
+      if (i == 3) {
+        if (!g_swap_test_cv.wait_for(lock, std::chrono::seconds(3),
+                                    [&] { return gpu::phone_requests.size() > next; })) _exit(4);
+        if (gpu::phone_requests[next++] != 0) _exit(5);
+      }
     }
     _exit(0);
   }
   int status = 0;
-  expect("20G81 async GPU path: logo, GPU surface and same-ID update",
+  expect("20G81 GPU, same-ID update, panel handoff with one hide, GPU again",
          child > 0 && waitpid(child, &status, 0) == child && status == 0, 1);
   // Backboardd opts in on a dedicated notification port. No swap is
   // needed to start its clock, including immediately after panel wake.

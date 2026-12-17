@@ -29,6 +29,8 @@ final class BootDiagnostics {
         pause();
         Dialogs.Builder builder = Dialogs.builder(a).setTitle(R.string.diag_title)
                 .setMessage("").setPositiveButton(android.R.string.ok, null);
+        if (a instanceof MainActivity && Device.current(a) == Device.PHONE16)
+            builder.setNegativeButton(R.string.logs_text, (d, which) -> LogShare.preview(a, null));
         SharedPreferences history = history(a);
         String previous = history.getString("previous", null);
         if (previous != null) builder.setNeutralButton(R.string.boot_previous, (d, which) ->
@@ -98,7 +100,8 @@ final class BootDiagnostics {
                     b.fps < 0 ? "—" : Long.toString(b.fps),
                     b.sampled < 0 ? "—" : seconds(now, b.sampled),
                     b.launched < 0 ? "—" : b.serviceGpu ? a.getString(R.string.diag_service_gpu)
-                            : b.appsGpu ? a.getString(R.string.winter_gpu16_apps) : b.gpu ? "GPU" : "CPU",
+                            : b.appsGpu ? a.getString(R.string.winter_gpu16_apps)
+                            : b.redraw16 ? a.getString(R.string.winter_gpu16_redraw) : b.gpu ? "GPU" : "CPU",
                     b.displayHz > 0 ? Integer.toString(b.displayHz) : "—");
             BootStats.Waiting waiting = b.waiting(now);
             if (b.metalFailed())

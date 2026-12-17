@@ -125,6 +125,7 @@ public class GpuDriverTest {
         File job = new File(home, "fwprep-job.log"), kernel = new File(home, "ikernel.log");
         File registry = new File(home, "fwprep-registry.log");
         File marker = new File(home, "root/private/var/mobile/Library/Caches/iwinter-home-visible");
+        File startup = new File(marker.getParentFile(), "iwinter-home-ready");
         try {
             Files.writeString(host.toPath(), "pipeline refused\n");
             Files.writeString(probe.toPath(), "old probe\n");
@@ -178,11 +179,19 @@ public class GpuDriverTest {
             b.avoidInPlace = true;
             b.picture(1750);
             b.sample(1800, 3, 120);
+            Files.createDirectories(marker.getParentFile().toPath());
+            Files.createFile(startup.toPath());
+            b.panelFrame(false);
+            StringBuilder away = new StringBuilder();
+            LogShare.appendPhone16(away, home, b);
+            if (away.indexOf("home_signal=marker_only frames_after_home=unknown") < 0
+                    || away.indexOf("finished=true") < 0 || away.indexOf("home_visible_event=false") < 0
+                    || away.indexOf("bitmap_copies=0 ignored_behind_gpu=1") < 0 || b.ready >= 0)
+                throw new AssertionError("incorrect background startup report " + away);
             b.signal16(1900, 1, 3, 0);
             b.resume(2200, 25);
             b.sample(2300, 26, 120);
             b.sample(2400, 26, 120);
-            Files.createDirectories(marker.getParentFile().toPath());
             Files.createFile(marker.toPath());
             StringBuilder gpu = new StringBuilder();
             LogShare.appendPhone16(gpu, home, b);
@@ -210,7 +219,7 @@ public class GpuDriverTest {
                     throw new AssertionError("100 line limit");
             }
         } finally {
-            for (File f : new File[]{host, probe, job, registry, kernel}) Files.deleteIfExists(f.toPath());
+            for (File f : new File[]{host, probe, job, registry, kernel, startup}) Files.deleteIfExists(f.toPath());
             for (File f = marker; !f.equals(home); f = f.getParentFile()) {
                 if (f.isDirectory() && f.list().length != 0) break;
                 Files.deleteIfExists(f.toPath());

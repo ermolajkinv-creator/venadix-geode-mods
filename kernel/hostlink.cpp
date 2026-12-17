@@ -113,6 +113,7 @@ struct PanelClient {
   int fd;
   bool gone = false;  // its connection ended (under g_lock)
   bool host_shown = true;  // it takes the pictures the GPU's host shows itself too (under g_lock)
+  bool refresh = false;    // one requested scan even if pixels repeat, per client under g_lock
   bool wants_cursor = false;  // opted into 'IDCB'/'IDCP' via 'IDCU' (under g_lock)
 };
 std::atomic<InputSink> g_sink{nullptr};
@@ -200,6 +201,10 @@ void* touch_main(void* arg) {
     } else if (magic == kNoPicturesMagic) {
       pthread_mutex_lock(&g_lock);
       client->host_shown = w[0] == 0;
+      if (w[0] == 1 && w[1] == 1 && !w[2] && !w[3]) {
+        client->refresh = true;
+        pthread_cond_broadcast(&g_cond);
+      }
       pthread_mutex_unlock(&g_lock);
       continue;
     } else if (magic == kCursorOptInMagic) {
@@ -352,11 +357,11 @@ void* serve_client(void* arg) {
                            client.wants_cursor && sent_cursor_pos != g_cursor_pos_seq;
       if (gone || power_changed || sensor || cursor_img || cursor_pos_changed) break;
 
-      if (g_changes == seen) {
+      if (!client.refresh && g_changes == seen) {
         pthread_cond_wait(&g_cond, &g_lock);
         continue;
       }
-      if (!client.host_shown && g_changes - seen == g_host_changes - seen_host) {
+      if (!client.refresh && !client.host_shown && g_changes - seen == g_host_changes - seen_host) {
         seen = g_changes;
         seen_host = g_host_changes;
         continue;
@@ -374,6 +379,12 @@ void* serve_client(void* arg) {
       }
       seen = g_changes;
       seen_host = g_host_changes;
+      // Only consume the request when actually scanning. Power, sensor
+      // and cursor messages and frame pacing may all precede it.
+      if (client.refresh) {
+        sent_hash = 0;
+        client.refresh = false;
+      }
       break;
     }
     if (power_changed) {

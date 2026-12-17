@@ -3,6 +3,7 @@
 #include "../../kernel/hostlink.h"
 #include <sys/socket.h>
 #include <sys/un.h>
+#include <poll.h>
 #include <unistd.h>
 #include <algorithm>
 #include <cstdio>
@@ -79,5 +80,23 @@ int main(int argc, char** argv) {
   }
   changed();
   receive_frame(fd, 0xffffffff);
+  // The client has discarded the white bitmap after the GPU took over.
+  // The GPU now hides, but the fallback pixels are identical to the last
+  // ones sent. Only this client's explicit IDNP refresh should repeat them.
+  uint32_t refresh[] = {0x504e4449, 1, 1, 0, 0};
+  if (send(fd, refresh, sizeof refresh, MSG_NOSIGNAL) != sizeof refresh) return 10;
+  receive_frame(fd, 0xffffffff);
+  changed();
+  pollfd check{fd, POLLIN, 0};
+  if (poll(&check, 1, 150) != 0) return 11;
+  {
+    std::lock_guard<std::mutex> hold(pixels_lock);
+    std::fill(pixels.begin(), pixels.end(), 0x00445566);
+  }
+  changed(true);
+  if (poll(&check, 1, 150) != 0) return 12;
+  changed();
+  receive_frame(fd, 0xff665544);
+  puts("ok   one-shot panel refresh preserves deduplication and GPU filtering");
   close(fd);
 }

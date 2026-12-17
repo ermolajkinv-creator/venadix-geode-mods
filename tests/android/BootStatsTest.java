@@ -254,7 +254,36 @@ public class BootStatsTest {
         expect(other, 40000, null);
     }
 
+    private static void panelHandoff() {
+        BootStats b = new BootStats(0, 10);
+        b.watchFrames();
+        b.launched = 100;
+        b.gpu = true;
+        b.connection(2473);
+        b.sample(3843, 14, 120);
+        b.disconnect();
+        if (b.requestPanel(14, false, true)) throw new AssertionError("stopped link");
+        b.resume(12000, 14);
+        b.connection(12010);
+        if (b.requestPanel(10, false, true) || b.requestPanel(14, true, true)
+                || b.requestPanel(14, false, false) || !b.requestPanel(14, false, true))
+            throw new AssertionError("incorrect handoff decision");
+        b.panelFrame(false);
+        if (b.panelRefreshes != 1 || b.panelIgnored != 1 || b.observedFrames != 4 || b.last != 3843)
+            throw new AssertionError("request or ignored bitmap counted as a frame");
+        b.panelFrame(true);
+        b.sample(12500, 15, 120);
+        if (b.panelCopies != 1 || b.observedFrames != 5 || b.last != 12500)
+            throw new AssertionError("missing fallback");
+        b.gpu = false;
+        if (b.requestPanel(14, false, true)) throw new AssertionError("CPU only");
+        b.gpu = true;
+        b.failed = true;
+        if (b.requestPanel(14, false, true)) throw new AssertionError("boot ended");
+    }
+
     public static void main(String[] args) {
+        panelHandoff();
         slowBoot();
         firstPicture();
         mixedFrameOffer();

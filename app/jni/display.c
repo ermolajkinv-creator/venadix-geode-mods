@@ -73,7 +73,7 @@ static int32_t g_transform = ANATIVEWINDOW_TRANSFORM_IDENTITY;
 static int g_shown = 1;                       // the panel is on
 static int g_has_surface;                     // Android currently gave us a Surface (even if layer setup failed)
 static float g_alpha = 0;                     // how much the layer shows (Java's boot animation is under it)
-static int64_t g_frames;                      // frames the host has sent, all told
+static int64_t g_frames;                      // buffer transactions submitted, excluding superseded packets
 static int g_client = -1;                     // the host's connection
 static uint32_t g_generation;                 // of g_client
 static int g_on_screen;                       // a frame of this client's is the layer's buffer
@@ -103,6 +103,7 @@ static JavaVM* g_vm;
 static jclass g_display_link;
 static jmethodID g_on_frame_size;
 static jmethodID g_on_layer_shown;
+static jmethodID g_on_layer_hidden;
 
 static int32_t transform_for_quarter_turns(int q) {
   switch (q & 3) {
@@ -797,6 +798,7 @@ static void serve(int fd) {
         g_layer_shown = 0;
         apply(NULL, 0, 0, -1, 0, 0);
         pthread_mutex_unlock(&g_lock);
+        tell_java(g_on_layer_hidden);
         continue;
       }
       int skip = superseded(fd);
@@ -807,9 +809,9 @@ static void serve(int fd) {
         if (g_buffers[i].buffer && g_buffers[i].id == id) b = &g_buffers[i];
       int resized = 0;
       const int had_frame = b && g_layer;
-      if (had_frame) ++g_frames;
       if (had_frame && !skip) {
         apply(b->buffer, b->width, b->height, fence, p.c, p.d);
+        ++g_frames;
         resized = g_size_changed;
         g_size_changed = 0;
         pthread_mutex_unlock(&g_lock);
@@ -983,6 +985,10 @@ JNIEXPORT void JNICALL Java_dev_iwinter_panel_DisplayLink_setSurface(JNIEnv* env
   if (g_on_layer_shown == NULL) {
     g_on_layer_shown = (*env)->GetStaticMethodID(env, cls, "onLayerShown", "()V");
     if (g_on_layer_shown == NULL) (*env)->ExceptionClear(env);
+  }
+  if (g_on_layer_hidden == NULL) {
+    g_on_layer_hidden = (*env)->GetStaticMethodID(env, cls, "onLayerHidden", "()V");
+    if (g_on_layer_hidden == NULL) (*env)->ExceptionClear(env);
   }
   pthread_mutex_lock(&g_lock);
   // The parent the layer lies on: the view's own control (Android 14's bridge from

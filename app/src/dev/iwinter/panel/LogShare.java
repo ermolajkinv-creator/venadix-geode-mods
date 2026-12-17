@@ -52,6 +52,32 @@ final class LogShare {
         });
     }
 
+    // Capture before the share sheet takes focus. In the panel's own dialog
+    // this keeps the GPU surface and the Home observer alive during the read.
+    static void preview(Activity activity, Runnable finished) {
+        android.content.Context app = activity.getApplicationContext();
+        new Thread(() -> {
+            String text = LogShare.excerpt(app);
+            activity.runOnUiThread(() -> {
+                if (finished != null) finished.run();
+                if (activity.isFinishing() || activity.isDestroyed()) return;
+                android.widget.EditText editor = new android.widget.EditText(activity);
+                editor.setMaxLines(10);
+                editor.setTextSize(13);
+                editor.setSaveEnabled(false);
+                editor.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                        | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                        | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+                editor.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(40000)});
+                editor.setText(text);
+                Dialogs.builder(activity).setTitle(R.string.logs_text).setMessage(R.string.logs_text_detail)
+                        .setView(editor).setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(R.string.exit_share, (d, w) ->
+                                LogShare.shareSummary(activity, editor.getText().toString())).show();
+            });
+        }, "log-preview").start();
+    }
+
     // A small, editable alternative to an archive. No logcat, crash reports or file listing.
     static String excerpt(Context c) {
         File home = Kernel.home(c);
@@ -76,6 +102,12 @@ final class LogShare {
     // on disk. Keep their files for the zip, never attribute them to a CPU boot.
     static void appendPhone16(StringBuilder text, File home, BootStats boot) {
         boolean launched = false, gpu = false;
+        // Settings can have the foreground while the guest finishes startup.
+        // Use the same on-disk snapshot for both lines. Do not invent a
+        // monotonic timestamp or credit frames from a stopped observer.
+        File mobile = new File(home, "root/private/var/mobile/Library");
+        File caches = new File(mobile, "Caches");
+        boolean finished = new File(caches, "iwinter-home-ready").isFile();
         if (boot != null) synchronized (boot) {
             launched = boot.waitsForFrame() && boot.launched >= 0;
             if (launched) {
@@ -88,9 +120,13 @@ final class LogShare {
                         .append(" first_frame=").append(elapsed(boot.first, boot.start))
                         .append(" observed_frames=").append(boot.observedFrames)
                         .append(" last_frame=").append(elapsed(boot.last, boot.start)).append('\n');
+                text.append("20G81 panel: bitmap_copies=").append(boot.panelCopies)
+                        .append(" ignored_behind_gpu=").append(boot.panelIgnored)
+                        .append(" refresh_requests=").append(boot.panelRefreshes).append('\n');
                 text.append("20G81 startup: geometry=").append(boot.geometry)
                         .append(" standard_retry=").append(boot.standardRetry)
-                        .append(" home_signal=").append(elapsed(boot.ready, boot.start))
+                        .append(" home_signal=").append(boot.ready < 0 && finished
+                                ? "marker_only" : elapsed(boot.ready, boot.start))
                         .append(" frames_after_home=").append(boot.framesAtSignal < 0 ? "unknown"
                                 : Long.toString(boot.observedFrames - boot.framesAtSignal))
                         .append(" sampled=").append(elapsed(boot.sampled, boot.start))
@@ -98,11 +134,9 @@ final class LogShare {
             }
         }
         if (launched) {
-            File mobile = new File(home, "root/private/var/mobile/Library");
-            File caches = new File(mobile, "Caches");
             text.append("20G81 SpringBoard: listening=")
                     .append(new File(caches, "iwinter-home-listening").isFile())
-                    .append(" finished=").append(new File(caches, "iwinter-home-ready").isFile())
+                    .append(" finished=").append(finished)
                     .append(" icon_state_present=").append(new File(mobile, "SpringBoard/IconState.plist").isFile())
                     .append(" home_visible_event=").append(new File(caches, "iwinter-home-visible").isFile())
                     .append('\n');

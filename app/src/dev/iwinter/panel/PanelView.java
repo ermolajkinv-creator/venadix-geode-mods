@@ -632,6 +632,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         }
         if (!hasExternal) {
             DisplayLink.surface(this, holder.getSurface());
+            checkPanelAfterHandoff();
             syncCursorLayer();
             placeLayer();
             applyRateNow();
@@ -654,6 +655,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
 
     @Override
     public void surfaceDestroyed(SurfaceHolder holder) {
+        removeCallbacks(recoverPanel);
         endFling();
         if (ticking) {
             ticking = false;
@@ -1454,9 +1456,30 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         layoutScreen(w, h);
     }
 
+    // Coalesce a reconnect, a new surface and a hide arriving together.
+    // Give the normal panel packet and the 100 ms settle scan first chance.
+    void checkPanelAfterHandoff() {
+        if (!phone16) return;
+        removeCallbacks(recoverPanel);
+        postDelayed(recoverPanel, 180);
+    }
+
+    private final Runnable recoverPanel = this::recoverMissingPanel;
+
+    private void recoverMissingPanel() {
+        boolean needsPanel = DisplayLink.needsPanel(this);
+        synchronized (lock) {
+            if (!connected || !surfaceReady || !panelOn || link == null || stats == null
+                    || stats != Kernel.stats || failed) return;
+            if (stats.requestPanel(DisplayLink.frames(), frame != null, needsPanel))
+                link.refreshPanel();
+        }
+    }
+
     /** Clears the CPU fallback bitmap and its staging buffer once the GPU layer has completed on screen. */
     void onLayerShown() {
         if (!DisplayLink.onScreen(this)) return;
+        removeCallbacks(recoverPanel);
         boolean hadFrame;
         synchronized (lock) {
             if (link != null) link.releaseFrameBuffer();
@@ -1585,7 +1608,9 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
             synchronized (lock) {
                 hadFrame = frame != null;
                 frame = null;
-                ++linkFrames;
+                if (phone16) {
+                    if (stats != null) stats.panelFrame(false);
+                } else ++linkFrames;
             }
             if (hadFrame) draw();
             return false;
@@ -1598,6 +1623,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
             }
             frame.copyPixelsFromBuffer(pixels);
             ++linkFrames;
+            if (phone16 && stats != null) stats.panelFrame(true);
         }
         if (resized) {
             int lw, lh;
@@ -1830,6 +1856,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
             int q;
             synchronized (lock) { q = quarterTurns; }
             source.setDisplayQuarterTurns(q);
+            if (phone16) post(this::checkPanelAfterHandoff);
             if (next != null) postDelayed(next, readyAtLatest);
         }
         if (!isConnected) {
