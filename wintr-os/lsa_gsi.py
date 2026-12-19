@@ -77,7 +77,11 @@ def compatibility(image, plan):
     tools = ('bwrap','adb') if disk else ('bwrap','adb','lpmake','lpdump')
     if not all(os.access('/usr/bin/'+tool,os.X_OK) for tool in tools):
         return plan('','Для запуска установи bubblewrap и android-tools.')
-    cpu = 'ARM64 · Программная эмуляция, загрузка займёт несколько минут.' if arch=='arm64' else 'x86_64 · KVM.'
+    cpu = 'x86_64 · KVM.'
+    if arch=='arm64':
+        cpu = 'ARM64 · Экспериментальный запуск. Загрузка может занять более 20 минут. Возможны перезапуски Android.'
+        if image.path==example('arm64'):
+            cpu = 'ARM64 · Эксперимент. В тесте этот образ не дошёл до рабочего стола. Для проверки выбери x86_64.'
     return plan('avd' if disk else 'gsi',f'Android 13 · {cpu} Без сети. Данные сеанса временные.'+
                 ('' if disk else ' Нужна совместимость с vendor и проверкой загрузки Android 13.'))
 
@@ -265,27 +269,140 @@ def assemble(root,path,folder,stop,progress,arch='x86_64'):
 
 # This supervisor and adb run inside the emulator's private user, PID and
 # network namespaces. No commands or file names come from a selected image.
-SUPERVISOR = """
-import os, subprocess, sys, time
-def adb(*args,timeout=4):
+SUPERVISOR = '''
+"""Supervisor in the emulator's private PID and network namespaces."""
+import subprocess
+import sys
+import time
+
+
+def adb(*args, timeout=6):
     try:
         p = subprocess.run(['/usr/bin/adb',*args],capture_output=True,timeout=timeout)
-        return p.stdout.strip() if not p.returncode else b''
+        return p.stdout.strip() if not p.returncode else None
     except subprocess.TimeoutExpired:
-        return b''
-adb('start-server')
-with open('/work/emulator.log','wb') as log:
-    p = subprocess.Popen(sys.argv[1:],stdin=subprocess.DEVNULL,stdout=log,stderr=log)
-    while p.poll() is None:
-        if adb('-s','emulator-5554','shell','getprop','sys.boot_completed') == b'1':
-            print('LSA_ANDROID_BOOTED',flush=True)
-            break
-        time.sleep(1.5)
-    sys.exit(p.wait())
-"""
+        return None
 
 
-def run(image,mode,folder,stop,progress,*,ram=None,cpus=2,headless=False,display=None):
+def guest(*args):
+    return adb('-s','emulator-5554',*args,timeout=15)
+
+
+def prop(name):
+    return guest('shell','getprop',name)
+
+
+def art_profile():
+    # The AOSP 13 ARM64 SDK's precompiled services.odex can crash under TCG.
+    # This transient ART setting is for an isolated, debuggable AVD only.
+    if prop('ro.debuggable')!=b'1' or prop('ro.build.version.sdk')!=b'33':
+        return
+    if prop('dalvik.vm.extra-opts')!=b'':
+        return
+    print('LSA_ART',flush=True)
+    try:
+        guest('root')
+        time.sleep(2)
+        guest('wait-for-device')
+        if guest('shell','id','-u')!=b'0':
+            return
+        try:
+            guest('shell','stop')
+            guest('shell','setprop','dalvik.vm.usejit','false')
+            guest('shell','setprop','dalvik.vm.extra-opts','-Xint')
+            return prop('dalvik.vm.extra-opts')==b'-Xint'
+        finally:
+            guest('shell','start')
+    finally:
+        guest('unroot')
+        time.sleep(2)
+        guest('wait-for-device')
+        if guest('shell','id','-u')!=b'2000':
+            print('LSA_ADB_ERROR',flush=True)
+            raise RuntimeError('Guest debugging session did not finish.')
+
+
+WATCHDOG = 'system_server_watchdog_timeout_ms'
+
+
+def allow_slow_boot():
+    # This applies to Android's main handler in the temporary AVD. Keep
+    # the watchdog running. Never copy a value supplied by an image into adb.
+    if guest('shell','service','check','settings')!=b'Service settings: found':
+        return None
+    old = guest('shell','settings','get','global',WATCHDOG)
+    if old not in (b'null',b'60000'):
+        return None
+    if guest('shell','settings','put','global',WATCHDOG,'480000')==b'':
+        return old
+
+
+def restore_wait(old):
+    if old==b'null':
+        guest('shell','settings','delete','global',WATCHDOG)
+    elif old==b'60000':
+        guest('shell','settings','put','global',WATCHDOG,'60000')
+
+
+def main():
+    adb('start-server')
+    slow = False
+    original = None
+    with open('/work/emulator.log','wb') as log:
+        command = sys.argv[1:]
+        interpret = command[0]=='--interpret'
+        if interpret:
+            command = command[1:]
+        p = subprocess.Popen(command,stdin=subprocess.DEVNULL,stdout=log,stderr=log)
+        arm = command[0].endswith(('qemu-system-aarch64','qemu-system-aarch64-headless'))
+        if arm:
+            while p.poll() is None and not prop('ro.build.version.release'):
+                time.sleep(2)
+            if p.poll() is None and prop('sys.boot_completed')!=b'1':
+                if interpret:
+                    slow = art_profile()
+                print('LSA_SERVICES',flush=True)
+        last_pid = None
+        restarts = 0
+        while p.poll() is None:
+            if prop('sys.boot_completed')==b'1':
+                restore_wait(original)
+                print('LSA_ANDROID_BOOTED',flush=True)
+                break
+            if arm:
+                pid = guest('shell','pidof','system_server')
+                if pid and pid.isdigit() and pid!=last_pid:
+                    if last_pid:
+                        restarts += 1
+                    if restarts>=3:
+                        print('LSA_CRASH_LOOP',flush=True)
+                        p.terminate()
+                        return 1
+                    last_pid = pid
+                    print('LSA_SYSTEM',flush=True)
+                if slow and pid and original is None:
+                    original = allow_slow_boot()
+                    if original is not None:
+                        print('LSA_SETTINGS',flush=True)
+            time.sleep(8 if arm else 1.5)
+        return p.wait()
+
+
+if __name__=='__main__':
+    sys.exit(main())
+'''
+
+
+def boot_status(state):
+    flags = os.pread(state.fileno(),512,0)
+    if b'LSA_ADB_ERROR' in flags:
+        raise RuntimeError('Не удалось завершить отладку внутри Android. Сеанс закрыт.')
+    if b'LSA_CRASH_LOOP' in flags:
+        raise ValueError('Системные службы Android перезапускаются. Проверь совместимость GSI.')
+    return flags
+
+
+def run(image,mode,folder,stop,progress,*,ram=None,cpus=2,headless=False,display=None,interpret=False):
     check(stop)
     if mode=='waydroid' and image.path==WAYDROID and not WAYDROID.is_symlink():
         subprocess.Popen(['/usr/local/bin/lsa','--gui','--home'],start_new_session=True)
@@ -325,8 +442,9 @@ def run(image,mode,folder,stop,progress,*,ram=None,cpus=2,headless=False,display
     args,emu,env = command(root,folder,ram,cpus,headless,arch)
     if disk:
         args += ['--ro-bind',str(disk),f'/sdk/{android}/system.img']
-    cmd = args+['/usr/bin/python3','-I','-c',SUPERVISOR,*emu]
-    timeout = 1200 if arch=='arm64' else 160
+    profile = ['--interpret'] if arch=='arm64' and interpret else []
+    cmd = args+['/usr/bin/python3','-I','-c',SUPERVISOR,*profile,*emu]
+    timeout = 3600 if arch=='arm64' else 160
     next_report = 0
     start = time.monotonic()
     ready = False
@@ -336,14 +454,19 @@ def run(image,mode,folder,stop,progress,*,ram=None,cpus=2,headless=False,display
                 while p.poll() is None:
                     if stop.wait(.35):
                         return
-                    if not ready and b'LSA_ANDROID_BOOTED' in os.pread(state.fileno(),512,0):
+                    flags = boot_status(state) if not ready else b''
+                    if b'LSA_ANDROID_BOOTED' in flags:
                         ready = True
                         progress('Android загрузился. Данные этого сеанса удалятся при закрытии.')
                     elapsed = int(time.monotonic()-start)
                     if not ready and elapsed>timeout:
                         raise ValueError(f'Нет ответа от Android за {timeout//60} мин. Проверь совместимость GSI с {arch}, vendor и проверкой загрузки Android 13.')
                     if not ready and elapsed>=next_report:
-                        progress(f'Загрузка Android · {elapsed//60:02}:{elapsed%60:02}. Окно может оставаться пустым.')
+                        phase = ('Применение настроек Android' if b'LSA_SETTINGS' in flags else
+                                 'Запуск системных служб' if b'LSA_SYSTEM' in flags else
+                                 'Инициализация Android' if b'LSA_SERVICES' in flags else
+                                 'Подготовка ART' if b'LSA_ART' in flags else 'Загрузка Android')
+                        progress(f'{phase} · {elapsed//60:02}:{elapsed%60:02}. Окно может оставаться пустым.')
                         next_report = elapsed+1
                     if shutil.disk_usage(folder).free<GIB:
                         raise ValueError('Эмулятор остановлен из-за нехватки места.')
@@ -355,6 +478,8 @@ def run(image,mode,folder,stop,progress,*,ram=None,cpus=2,headless=False,display
                     except subprocess.TimeoutExpired:
                         p.kill()
                         p.wait()
+            if not stop.is_set() and not ready:
+                ready = b'LSA_ANDROID_BOOTED' in boot_status(state)
             if not stop.is_set() and (not ready or p.returncode not in (0,-15,143)):
                 raise RuntimeError('Android завершился до подтверждения загрузки. Проверь совместимость образа и компонентов Android SDK.' if not ready
                                    else 'Эмулятор завершился с ошибкой. Временный сеанс закрыт.')

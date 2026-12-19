@@ -223,7 +223,7 @@ class Library(Gtk.Window):
         body.add(actions)
         details = styled(box(8),'card')
         self.title = label('Выбери образ локального диска','h2')
-        self.info = label('ARM64 и x86_64   ·   Android sparse, ZIP, GZ, XZ и ZST','mint',True)
+        self.info = label('ARM64 и x86_64   ·   Android sparse, ZIP, GZ, XZ, BZ2 и ZST','mint',True)
         self.about = label('LSA проверит структуру и архитектуру. Для GSI нужны совместимые компоненты Android.','sub',True)
         self.reason = label('Запуск выполняется вручную после проверки. Открывай образы из источников, которым доверяешь.','',True)
         self.hashline = label('','sub',True)
@@ -252,6 +252,11 @@ class Library(Gtk.Window):
         self.engine.set_ellipsize(Pango.EllipsizeMode.NONE)
         self.options.pack_end(self.engine,False,False,0)
         body.add(self.options)
+        self.interpret = Gtk.CheckButton.new_with_label('Совместимость ART · временный adb root внутри отладочного Android 13')
+        self.interpret.set_tooltip_text(
+            'Включает медленный интерпретатор через временный adb root только внутри '
+            'виртуального Android. Увеличивает время ожидания служб на период загрузки.')
+        body.add(self.interpret)
         bottom = box(10,True)
         self.spinner = Gtk.Spinner()
         bottom.add(self.spinner)
@@ -324,6 +329,8 @@ class Library(Gtk.Window):
             w.set_visible(android)
         kvm = os.access('/dev/kvm',os.R_OK|os.W_OK)
         pinned = android and cpu=='arm64'
+        self.interpret.set_visible(pinned)
+        self.interpret.set_sensitive(pinned and not busy)
         self.memory.set_sensitive(not pinned)
         self.memory.set_tooltip_text('Профиль Android ARM64 использует 2 ГиБ памяти.' if pinned else None)
         self.engine.set_text('TCG' if cpu=='arm64' else ('KVM' if kvm else 'TCG') if cpu else '')
@@ -461,6 +468,7 @@ class Library(Gtk.Window):
             summary = img.label if task.mode in ('gsi','waydroid') else '  ·  '.join(s for s in (img.label,img.note) if s)
             self.about.set_text(summary)
             cpu = gsi.sdk_disk(img) or img.arch
+            self.interpret.set_active(False)
             if boot_disk(img):
                 self.firmware.set_active(int(img.fs=='mbr' and cpu!='arm64'))
             elif task.mode in ('gsi','avd'):
@@ -516,6 +524,7 @@ class Library(Gtk.Window):
         uefi = self.firmware.get_active()==0
         arch = disk_cpu(self.image,self.choice())
         display = self.screen.get_active_text()
+        interpret = self.interpret.get_active()
         self.notice('Подготовка запуска…')
         def run(progress):
             self.unchanged()
@@ -525,7 +534,8 @@ class Library(Gtk.Window):
                     vm.run(self.image.path,self.image.kind,folder,self.stop,progress,
                            uefi=uefi,ram=ram,cpus=cpus,arch=arch)
                 else:
-                    gsi.run(self.image,self.mode,folder,self.stop,progress,ram=ram,cpus=cpus,display=display)
+                    gsi.run(self.image,self.mode,folder,self.stop,progress,ram=ram,cpus=cpus,
+                            display=display,interpret=interpret)
         self.do('run',run,lambda _: self.notice('Запрос передан в Waydroid.' if self.mode=='waydroid'
                                                else 'Сеанс завершён. Временные записи удалены.'))
 

@@ -1,4 +1,5 @@
 """Synthetic image fixtures only. Does not mount filesystems or boot guests."""
+import bz2
 import gzip
 import lzma
 import os
@@ -122,6 +123,33 @@ class Formats(unittest.TestCase):
         self.assertFalse(any(self.work.iterdir()))
         self.stop.clear()
         self.assertEqual(self.inspect().size,3*f.MIB+8)
+
+    def test_bz2_bounds_and_trailing_data(self):
+        body = b'ANDROID!' + bytes(3*f.MIB)
+        archive = bz2.compress(body)
+        for data in (archive[:-7],b'BZh9bad',archive+archive):
+            self.source.write_bytes(data)
+            with self.assertRaises(ValueError):
+                self.inspect()
+            self.assertFalse(any(self.work.iterdir()))
+        self.source.write_bytes(archive)
+        with patch.object(f,'LIMIT',f.MIB), self.assertRaises(ValueError):
+            self.inspect()
+        self.assertEqual(self.inspect().path.read_bytes(),body)
+        self.assertEqual(self.source.read_bytes(),archive)
+
+    def test_zip_disk_selection(self):
+        for name in ('x.iso','guest.qcow2','disk.RAW','other.simg'):
+            with zipfile.ZipFile(self.source,'w') as archive:
+                archive.writestr('folder/'+name,b'ANDROID!')
+                archive.writestr('system.img',b'ANDROID!')
+            with self.assertRaises(ValueError):
+                self.inspect()
+            self.assertFalse(any(self.work.iterdir()))
+        with zipfile.ZipFile(self.source,'w',zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr('test/live.ISO',bytes(32769)+b'CD001'+bytes(1000))
+            archive.writestr('README.md',b'text')
+        self.assertEqual(self.inspect().kind,'iso')
 
     def test_corruption(self):
         packed,_ = sparse()

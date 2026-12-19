@@ -13,7 +13,7 @@ import launcher_ui as ui
 from launcher_ui import GLib, Gtk, Pango
 
 PAGE = 32
-IMAGES = ('.gsi','.img','.iso','.raw','.qcow2','.xz','.gz','.zip','.simg','.zst')
+IMAGES = ('.gsi','.img','.iso','.raw','.qcow2','.xz','.gz','.zip','.simg','.zst','.bz2')
 
 
 def image_request(args):

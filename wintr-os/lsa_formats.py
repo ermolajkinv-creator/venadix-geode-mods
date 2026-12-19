@@ -1,6 +1,7 @@
 """Read-only image inspection and bounded decompression for Wintr LSA."""
 from contextlib import contextmanager
 from dataclasses import dataclass
+import bz2
 import lzma
 import os
 from pathlib import Path
@@ -25,6 +26,7 @@ SPARSE = b':\xff\x26\xed'
 XZ = b'\xfd7zXZ\x00'
 ZIP = b'PK\x03\x04'
 GZ = b'\x1f\x8b'
+BZ2 = b'BZh'
 
 
 @dataclass(frozen=True)
@@ -97,12 +99,12 @@ def unpack_zip(src, scratch, tick):
     with zipfile.ZipFile(ZipReader(src)) as archive:
         require(len(archive.infolist()) <= 1024, 'Слишком много записей в ZIP.')
         files = [m for m in archive.infolist()
-                 if not m.is_dir() and m.filename.lower().endswith(('.img', '.gsi'))]
+                 if not m.is_dir() and m.filename.lower().endswith(('.img','.gsi','.simg','.raw','.iso','.qcow2'))]
         # A GSI release may include device-specific vbmeta for manual flashing.
         # The virtual device always uses its own SDK metadata.
         if len(files)==2 and {Path(m.filename).name.lower() for m in files}=={'system.img','vbmeta.img'}:
             files = [m for m in files if Path(m.filename).name.lower()=='system.img']
-        require(len(files) == 1, 'Нужен ZIP с одним файлом IMG или GSI. Выбери образ отдельно.')
+        require(len(files) == 1, 'В ZIP нужен один образ IMG, GSI, SIMG, RAW, ISO или QCOW2.')
         m, = files
         require(not (m.flag_bits & 1) and m.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED),
                 'Поддерживаются ZIP без пароля с методами Store и Deflate.')
@@ -121,12 +123,14 @@ def unpack_zip(src, scratch, tick):
 
 
 def unpack_stream(src, magic, tick):
-    """Single gzip, xz or zstd stream. Limit the window and each output buffer."""
+    """Single gzip, bzip2, xz or zstd stream. Limit each output buffer."""
     if magic == ZST:
         require(zstd is not None, 'Для Zstandard нужен Python 3.14 с поддержкой zstd.')
         dec = zstd.ZstdDecompressor(options={zstd.DecompressionParameter.window_log_max:28})
     elif magic == XZ:
         dec = lzma.LZMADecompressor(lzma.FORMAT_XZ, memlimit=256*MIB)
+    elif magic == BZ2:
+        dec = bz2.BZ2Decompressor()
     else:
         dec = zlib.decompressobj(31)
     while not dec.eof:
@@ -140,9 +144,11 @@ def unpack_stream(src, magic, tick):
             require(data, 'Архив обрывается до конца потока.')
         try:
             yield dec.decompress(data, MIB)
+        except OSError as exc:
+            raise ValueError('Не удалось распаковать сжатый образ.') from exc
         except (zstd.ZstdError if zstd else ()) as exc:
             raise ValueError('Повреждённый архив Zstandard или слишком большое окно.') from exc
-    require(not dec.unused_data and not src.read(1), 'Нужен один поток XZ, ZST или GZ без дополнительных данных.')
+    require(not dec.unused_data and not src.read(1), 'Нужен один поток XZ, ZST, BZ2 или GZ без дополнительных данных.')
 
 
 def extract(src, magic, scratch, dest, tick, progress):
@@ -610,7 +616,7 @@ def prepare(source, scratch, stop, progress):
         path = source
         with regular(path) as src:
             start = os.pread(src.fileno(),6,0)
-            wrapper = next((w for w in (XZ,GZ,ZIP,ZST) if start.startswith(w)),None)
+            wrapper = next((w for w in (XZ,GZ,ZIP,ZST,BZ2) if start.startswith(w)),None)
             if wrapper:
                 with output('extracted.img') as out:
                     extract(src,wrapper,scratch,out,tick,progress)

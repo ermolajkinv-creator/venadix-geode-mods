@@ -58,12 +58,13 @@ class TestApps(unittest.TestCase):
 
     def test_direct_open_skips_scanning_and_preserves_dispatch(self):
         args = w.bridge.arguments('lsa', ['--gui', '--', 'sample.apk'])
-        with patch.object(w.GLib, 'idle_add') as schedule, patch.object(w, 'inventory') as scan:
+        # Other GTK windows can still enqueue callbacks from worker threads.
+        with patch.object(w.ui, 'GLib') as glib, patch.object(w, 'inventory') as scan:
             widget = w.FastLauncher('lsa', args)
             self.addCleanup(widget.destroy)
             scan.assert_not_called()
             self.assertFalse(widget.ready)
-            schedule.assert_called_once_with(widget.dispatch, args)
+            glib.idle_add.assert_called_once_with(widget.dispatch, args)
 
     def test_stale_response(self):
         win = self.make('lsa', [])
