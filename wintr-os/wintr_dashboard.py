@@ -37,6 +37,14 @@ STYLE = b"""
 """
 
 
+def image_launcher():
+    data = Path(os.getenv('XDG_DATA_HOME') or Path.home()/'.local/share')
+    for lib in (data/'wintr-desktop', Path('/usr/local/lib/wintr-desktop')):
+        if lib.is_absolute() and all((lib/file).is_file() for file in ('wintr_apps.py','lsa_images.py')):
+            return ('/usr/bin/python3','-I',str(lib/'wintr_apps.py'),'lsa')
+    return ()
+
+
 def box(vertical=False, spacing=8, style=None):
     item = Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL,
                    spacing=spacing)
@@ -535,8 +543,13 @@ class Dashboard:
         controls = box()
         self.reload_apps = button('Обновить', self.refresh_apps)
         controls.add(self.reload_apps)
-        for text, tool in [('Открыть LSA', 'lsa'), ('Открыть LSW', 'lsw')]:
-            command = Action(text, '', ('/usr/local/bin/' + tool, '--gui'))
+        lsa = image_launcher()
+        targets = [('Открыть LSA', (*(lsa or ('/usr/local/bin/lsa',)), '--gui'))]
+        if lsa:
+            targets.append(('Образы Android', (*lsa, '--images')))
+        targets.append(('Открыть LSW', ('/usr/local/bin/lsw','--gui')))
+        for text, argv in targets:
+            command = Action(text, '', argv)
             controls.add(button(text, lambda action=command: self.win.launch_action(action, self.status)))
         page.add(controls)
         self.app_labels = {}
@@ -615,9 +628,13 @@ class Dashboard:
         empty = label('Нет подходящих действий. Звезда закрепляет действие в начале списка.')
         empty.show()
         self.actions.set_placeholder(empty)
-        for catalog in (APPLICATIONS, PACKAGES):
+        lsa = image_launcher()
+        images = {'Android': [Action('Образы Android', 'LSA · GSI, IMG, ISO и QCOW2', (*lsa,'--images'))]} if lsa else {}
+        for catalog in (APPLICATIONS, images, PACKAGES):
             for group, actions in catalog.items():
                 for action in actions:
+                    if lsa and action.command==('lsa',):
+                        action = Action(action.title, action.detail, (*lsa,'--gui'))
                     item = Gtk.ListBoxRow()
                     item.action = action
                     item.keywords = ' '.join([group, action.title, action.detail, *action.command]).casefold()

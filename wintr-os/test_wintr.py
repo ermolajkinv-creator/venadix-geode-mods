@@ -112,6 +112,16 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(self.win.get_child().get_n_pages(), 5)
         self.assertEqual(len(self.d.stack.get_children()), 5)
 
+    def test_android_image_action(self):
+        import wintr_dashboard as dash
+        import wintrctrl
+        with patch.object(dash,'image_launcher',return_value=('/usr/local/bin/lsa',)):
+            win = wintrctrl.build('apps')
+            self.addCleanup(win.destroy)
+            rows = win.dashboard.actions.get_children()
+            images = next(r.action for r in rows if r.action.title=='Образы Android')
+            self.assertEqual(images.command,('/usr/local/bin/lsa','--images'))
+
     def test_alias_saved_and_removed(self):
         d = self.d
         d.prior = ''

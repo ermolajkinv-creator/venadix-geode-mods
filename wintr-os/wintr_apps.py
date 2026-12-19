@@ -1,15 +1,32 @@
 #!/usr/bin/python3 -I
 """Searchable LSA/LSW frontend for the Wintr OS 1.0 subsystem handlers."""
 from pathlib import Path
+import subprocess
 import sys
 import threading
 
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 sys.path.insert(0, '/usr/local/lib/wintr-subsystems')
 import bridge
 import launcher_ui as ui
 from launcher_ui import GLib, Gtk, Pango
 
 PAGE = 32
+IMAGES = ('.gsi','.img','.iso','.raw','.qcow2','.xz','.gz','.zip','.simg')
+
+
+def image_request(args):
+    if args and args[0] == '--images':
+        return args[1:]
+    positional = [a for a in args if a not in ('--gui','--')]
+    if len(positional)==1 and positional[0].lower().endswith(IMAGES) and not positional[0].startswith('--'):
+        return positional
+    return None
+
+
+def supports_images():
+    return (HERE/'lsa_images.py').is_file()
 
 
 def android_title(key):
@@ -48,7 +65,21 @@ class FastLauncher(ui.Launcher):
         self.entries = []
         self.ready = False
         super().__init__(mode, args)
+        if not self.windows and not self.direct and supports_images():
+            action = ui.button('Образы Android   ·   GSI, IMG и ISO', self.show_images)
+            action.set_tooltip_text('Проверить образ или открыть его в отдельной виртуальной машине')
+            self.controls.pack_start(action, False, False, 0)
+            self.controls.reorder_child(action, 2)
+            self.state.set_text('Перетащи APK или образ в это окно.')
+            self.set_default_size(580, 565)
         self.connect('destroy', self.closed)
+
+    def show_images(self, *files):
+        try:
+            subprocess.Popen(['/usr/bin/python3','-I',str(HERE/'wintr_apps.py'),
+                              'lsa','--images',*files], start_new_session=True)
+        except OSError as exc:
+            self.state.set_text(str(exc))
 
     def closed(self, *_):
         self.version += 1
@@ -151,6 +182,10 @@ class FastLauncher(ui.Launcher):
             self.run('--shortcut' if self.windows else '--launch', self.matches[0][0])
 
     def run(self, *args):
+        if (not self.windows and not self.busy and supports_images() and
+                len(args)==2 and args[0]=='--' and args[1].lower().endswith(IMAGES)):
+            self.show_images(args[1])
+            return
         if self.windows:
             try:
                 bridge.prefix(self.profiles.get_child().get_text().strip())
@@ -163,5 +198,10 @@ class FastLauncher(ui.Launcher):
 if __name__ == '__main__':
     if len(sys.argv) < 2 or sys.argv[1] not in ('lsa', 'lsw'):
         sys.exit('Укажи lsa или lsw.')
+    request = image_request(sys.argv[2:]) if sys.argv[1]=='lsa' else None
+    if request is not None and supports_images():
+        bridge.require_user()
+        import lsa_images
+        sys.exit(lsa_images.main(request))
     ui.Launcher = FastLauncher
     sys.exit(bridge.main(sys.argv[1], sys.argv[2:]))

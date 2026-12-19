@@ -11,6 +11,7 @@ HERE = Path(__file__).resolve().parent
 SOURCE_SHA = '86ba938de8755ccf02a7fd3061b847ab66009dc020a4327b7693a52f7ca50458'
 CTRL_SHA = '78486ebdeb37b3988a23954be76759acd5333ae78320395f46b30514056ec5ff'
 R2_SHA = '848e0d9b0ff555e5b4a9006a1b09068b4f5a1ff655685bd621328064b75a9c37'
+R3_SHA = '7c0e9d4b05fef906cd1b9de3f87520c3e0d9a59e65fcd5c2fb3888c0366beb51'
 STAMP = '2026121619290000'  # Matches archisosearchuuid in GRUB and Syslinux.
 ROOT = 'winter/root/usr/'
 
@@ -40,20 +41,25 @@ def desktop_payload(source):
     sys.path.insert(0,str(HERE))
     from desktop_update import RUNTIME, apps_entry, quick_entry
     from r3_update import SCRIPTS, entries
+    import r4_update as lsa
 
     lib = '/usr/local/lib/wintr-desktop'
     files = {ROOT+'local/lib/wintr-desktop/'+name: (HERE/name).read_bytes()
-             for name in (*RUNTIME,'desktop_update.py',*SCRIPTS)}
+             for name in (*RUNTIME,'desktop_update.py',*SCRIPTS,*lsa.SCRIPTS)}
     for tool in ('quick','boot','focus','media'):
         files[ROOT+'local/bin/wintr-'+tool] = (
             f'#!/bin/sh\nexec /usr/bin/python3 -I {lib}/wintr_{tool}.py "$@"\n').encode()
     desktop = ROOT+'local/share/applications/'
     files[desktop+'wintr-quick.desktop'] = quick_entry(lib).encode()
+    files[desktop+lsa.IMAGES_DESKTOP] = lsa.images_entry(lib).encode()
+    files[ROOT+'local/bin/lsa'] = lsa.wrapper(lib).encode()
+    files[ROOT+'local/lib/winteros/wintr_dashboard.py'] = (HERE/'wintr_dashboard.py').read_bytes()
     for name, text in entries(lib):
         files[desktop+name] = text.encode()
     for tool in ('lsa','lsw'):
         name = desktop+tool+'.desktop'
-        files[name] = apps_entry(content(source,name).decode(), lib, tool).encode()
+        data = apps_entry(content(source,name).decode(), lib, tool)
+        files[name] = (lsa.lsa_entry(data,lib) if tool=='lsa' else data).encode()
     return files
 
 
@@ -88,7 +94,7 @@ def payload(source):
 def build(source, output):
     if output.exists() or output.is_symlink() or output.suffix.lower() != '.iso':
         raise ValueError('Выбери новое имя файла .iso')
-    known = {7502168064: SOURCE_SHA, 7502233600: CTRL_SHA, 7502299136: R2_SHA}
+    known = {7502168064: SOURCE_SHA, 7502233600: CTRL_SHA, 7502299136: R2_SHA, 7502364672: R3_SHA}
     size = source.stat().st_size
     if size not in known or digest(source) != known[size]:
         raise ValueError('Нужен образ Wintr OS 1.0, указанный в README')
@@ -98,7 +104,7 @@ def build(source, output):
         result = stage/'new.iso'
         command = ['xorriso', '-abort_on', 'FAILURE', '-indev', str(source), '-outdev', str(result),
                    '-boot_image', 'any', 'replay', '-volume_date', 'uuid', STAMP,
-                   '-publisher', 'WINTR OS', '-application_id', 'WINTR OS 1.0 LIVE + DESKTOP R3']
+                   '-publisher', 'WINTR OS', '-application_id', 'WINTR OS 1.0 LIVE + DESKTOP R4']
         for name, data in files.items():
             src = stage/Path(name).name
             src.write_bytes(data)
