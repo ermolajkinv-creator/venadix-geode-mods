@@ -115,7 +115,7 @@ class WindowTests(unittest.TestCase):
     def test_android_image_action(self):
         import wintr_dashboard as dash
         import wintrctrl
-        with patch.object(dash,'image_launcher',return_value=('/usr/local/bin/lsa',)):
+        with patch.object(dash,'image_launcher',return_value=('/usr/local/bin/lsa',)), patch.object(dash.Dashboard,'refresh_apps'):
             win = wintrctrl.build('apps')
             self.addCleanup(win.destroy)
             rows = win.dashboard.actions.get_children()

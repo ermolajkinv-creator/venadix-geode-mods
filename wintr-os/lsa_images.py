@@ -84,15 +84,35 @@ class Plan:
     description: str
 
 
-def plan(image):
-    if image.kind=='disk' and gsi.sdk() and image.path==gsi.sdk()/gsi.ANDROID/'system.img':
+def boot_disk(image):
+    return (image is not None and image.kind in DISKS and
+            not image.note.startswith('Android Emulator') and not gsi.sdk_disk(image))
+
+
+def disk_cpu(image,choice='auto'):
+    if choice not in ('auto','arm64','x86_64'):
+        raise ValueError('Неизвестный тип процессора.')
+    if choice=='auto':
+        return 'arm64' if image.arch=='arm64' else 'x86_64'
+    return choice
+
+
+def plan(image,choice='auto'):
+    if gsi.sdk_disk(image):
         return gsi.compatibility(image,Plan)
     if image.kind in DISKS:
-        if image.arch.startswith('arm'):
-            return Plan('', 'Для этого диска нужна виртуальная машина ARM. Здесь установлен QEMU x86.')
+        if not boot_disk(image):
+            return Plan('','Это диск Android SDK. Открой установленный комплект кнопкой теста или выбери отдельный system.img.')
+        if image.arch=='arm':
+            return Plan('','Для диска ARM32 нет подходящего профиля.')
+        if disk_cpu(image,choice)=='arm64':
+            if not vm.arm_available():
+                return Plan('','Нужны QEMU для AArch64, qemu-img и прошивка edk2-aarch64.')
+            return Plan('disk','ARM64 · UEFI · Программная эмуляция. Нужен загрузчик BOOTAA64.EFI для QEMU virt. Без сети, записи временные.')
         if not Path(vm.QEMU).is_file():
             return Plan('', 'Для запуска дисков установи QEMU для x86 с графическим интерфейсом GTK.')
-        return Plan('disk','Загрузка x86 в отдельном окне без сети. Записи в гостевой системе удалятся после закрытия.')
+        hint = 'Архитектура не определена. Для ARM64 выбери процессор вручную. ' if choice=='auto' and image.arch=='unknown' else ''
+        return Plan('disk',hint+'Загрузка x86 в отдельном окне без сети. Записи в гостевой системе удалятся после закрытия.')
     if image.kind=='system':
         return gsi.compatibility(image, Plan)
     return Plan('', {
@@ -160,7 +180,7 @@ class Library(Gtk.Window):
         super().__init__(title='LSA · Образы Android')
         self.set_name('lsa-images')
         self.set_icon_name('lsa')
-        self.set_default_size(710,-1)
+        self.set_default_size(744,-1)
         self.set_position(Gtk.WindowPosition.CENTER)
         self.set_titlebar(Gtk.HeaderBar(title='LSA   /   Образы Android',show_close_button=True))
         self.temp = self.image = self.source = self.sig = self.task = None
@@ -191,32 +211,46 @@ class Library(Gtk.Window):
         self.history = Gtk.MenuButton(label='Недавние')
         self.populate()
         actions.add(self.history)
-        self.example = button('Тестовый Android',self.demo)
+        self.example = button('Тест x86_64',self.demo)
         self.example.set_tooltip_text('Открыть системный образ из установленного комплекта Android')
         actions.add(self.example)
+        self.arm_demo = button('Тест ARM64',lambda:self.demo('arm64'))
+        self.arm_demo.set_tooltip_text('Выбрать Android 13 ARM64 для программной эмуляции')
+        actions.add(self.arm_demo)
         self.checksum = button('SHA-256',self.hash_source)
         self.checksum.set_tooltip_text('Рассчитать контрольную сумму выбранного файла')
         actions.pack_end(self.checksum,False,False,0)
         body.add(actions)
         details = styled(box(8),'card')
         self.title = label('Выбери образ локального диска','h2')
-        self.info = label('Поддерживаются Android sparse, ZIP, GZ и XZ.','mint',True)
+        self.info = label('ARM64 и x86_64   ·   Android sparse, ZIP, GZ, XZ и ZST','mint',True)
         self.about = label('LSA проверит структуру и архитектуру. Для GSI нужны совместимые компоненты Android.','sub',True)
         self.reason = label('Запуск выполняется вручную после проверки. Открывай образы из источников, которым доверяешь.','',True)
         self.hashline = label('','sub',True)
         self.hashline.set_selectable(True)
         for obj in (self.title,self.info,self.about,self.reason,self.hashline):
             details.add(obj)
+        self.expected = Gtk.Entry(placeholder_text='Вставь SHA-256 или строку из файла контрольных сумм')
+        self.expected.set_max_length(2048)
+        self.expected.connect('changed',self.compare_hash)
+        details.add(self.expected)
         body.add(details)
         self.options = box(8,True)
         self.memory = combo(['2 ГиБ','3 ГиБ','4 ГиБ','6 ГиБ','8 ГиБ'],1)
         self.cores = combo(['2','4','6','8'],0)
         self.firmware = combo(['UEFI','BIOS'],0)
+        self.arch = combo(['Авто','x86_64','ARM64'],0)
+        self.arch.connect('changed',self.choose_cpu)
+        self.screen = combo(list(gsi.DISPLAYS),1)
+        self.screen_label = label('Экран','sub')
+        self.cpu_label = label('CPU','sub')
         self.fw_label = label('Загрузка','sub')
-        for w in (label('Память','sub'),self.memory,label('Ядра','sub'),self.cores,self.fw_label,self.firmware):
+        for w in (label('Память','sub'),self.memory,label('Ядра','sub'),self.cores,
+                  self.cpu_label,self.arch,self.fw_label,self.firmware,self.screen_label,self.screen):
             self.options.pack_start(w,False,False,0)
-        kvm = os.access('/dev/kvm',os.R_OK|os.W_OK)
-        self.options.pack_end(label('KVM' if kvm else 'Без KVM','mint'),False,False,0)
+        self.engine = label('','mint')
+        self.engine.set_ellipsize(Pango.EllipsizeMode.NONE)
+        self.options.pack_end(self.engine,False,False,0)
         body.add(self.options)
         bottom = box(10,True)
         self.spinner = Gtk.Spinner()
@@ -258,15 +292,43 @@ class Library(Gtk.Window):
             self.notice(str(exc),True)
         self.populate()
 
+    def choice(self):
+        return ('auto','x86_64','arm64')[self.arch.get_active()]
+
+    def choose_cpu(self,*_):
+        if self.task or not boot_disk(self.image):
+            return
+        task = plan(self.image,self.choice())
+        self.mode = task.mode
+        self.reason.set_text(task.description)
+        self.firmware.set_active(int(self.image.fs=='mbr' and disk_cpu(self.image,self.choice())!='arm64'))
+        self.notice('Готово к запуску' if self.mode else 'Запуск недоступен',not self.mode)
+        self.controls()
+
     def controls(self):
         busy = bool(self.task)
-        for w in (self.choose,self.history,self.example):
+        for w in (self.choose,self.history,self.example,self.arm_demo):
             w.set_sensitive(not busy)
         self.checksum.set_sensitive(not busy and self.image is not None)
         self.play.set_sensitive(not busy and bool(self.mode))
-        self.options.set_sensitive(not busy and self.mode in ('disk','gsi','avd'))
+        disk = boot_disk(self.image)
+        android = self.mode in ('gsi','avd')
+        cpu = disk_cpu(self.image,self.choice()) if disk else (
+            (gsi.sdk_disk(self.image) or self.image.arch) if android else '')
+        self.options.set_sensitive(not busy and (disk or android))
+        for w in (self.cpu_label,self.arch,self.fw_label,self.firmware):
+            w.set_visible(not android)
         for w in (self.firmware,self.fw_label):
-            w.set_sensitive(not busy and self.mode=='disk')
+            w.set_sensitive(disk and cpu!='arm64')
+        for w in (self.screen,self.screen_label):
+            w.set_visible(android)
+        kvm = os.access('/dev/kvm',os.R_OK|os.W_OK)
+        pinned = android and cpu=='arm64'
+        self.memory.set_sensitive(not pinned)
+        self.memory.set_tooltip_text('Профиль Android ARM64 использует 2 ГиБ памяти.' if pinned else None)
+        self.engine.set_text('TCG' if cpu=='arm64' else ('KVM' if kvm else 'TCG') if cpu else '')
+        self.expected.set_visible(bool(self.hashline.get_text()))
+        self.expected.set_sensitive(not busy)
         self.cancel.set_visible(busy)
         self.cancel.set_sensitive(busy and not self.stop.is_set())
         self.cancel.set_label('Остановить' if self.task=='run' else 'Отменить')
@@ -341,7 +403,7 @@ class Library(Gtk.Window):
         picker = Gtk.FileChooserDialog(title='Выбери образ Android или диск',transient_for=self,
                                        action=Gtk.FileChooserAction.OPEN)
         picker.add_buttons('Отмена',Gtk.ResponseType.CANCEL,'Открыть',Gtk.ResponseType.OK)
-        for title,patterns in [('Образы и архивы',('img','gsi','simg','iso','raw','qcow2','xz','gz','zip')),
+        for title,patterns in [('Образы и архивы',('img','gsi','simg','iso','raw','qcow2','xz','gz','zip','zst')),
                                ('Все файлы',('*',))]:
             flt = Gtk.FileFilter()
             flt.set_name(title)
@@ -362,12 +424,12 @@ class Library(Gtk.Window):
         elif not self.task:
             self.notice('Перетащи один локальный файл.',True)
 
-    def demo(self):
-        path = gsi.example()
+    def demo(self,arch='x86_64'):
+        path = gsi.example(arch)
         if path:
             self.load(path)
         else:
-            self.notice('В системе нет готового образа Android.',True)
+            self.notice(f'В системе нет готового образа Android {arch}.',True)
 
     def load(self, source):
         if self.task:
@@ -376,6 +438,8 @@ class Library(Gtk.Window):
         source = source.absolute()
         self.source = source
         self.image = None
+        self.arch.set_active(0)
+        self.expected.set_text('')
         self.mode = ''
         self.title.set_text(formats.clean(source.name))
         self.title.set_tooltip_text(str(source))
@@ -396,8 +460,13 @@ class Library(Gtk.Window):
                                img.arch if img.arch!='unknown' else '',img.fs,pretty(img.size)) if s))
             summary = img.label if task.mode in ('gsi','waydroid') else '  ·  '.join(s for s in (img.label,img.note) if s)
             self.about.set_text(summary)
-            if task.mode=='disk':
-                self.firmware.set_active(1 if img.fs=='mbr' else 0)
+            cpu = gsi.sdk_disk(img) or img.arch
+            if boot_disk(img):
+                self.firmware.set_active(int(img.fs=='mbr' and cpu!='arm64'))
+            elif task.mode in ('gsi','avd'):
+                self.memory.set_active(0 if cpu=='arm64' else 1)
+                self.screen.set_active(0 if cpu=='arm64' else 1)
+                self.cores.set_active(1 if cpu=='arm64' else 0)
             self.reason.set_text(task.description)
             self.notice('Проверка завершена' if self.mode else 'Запуск недоступен',not self.mode)
             self.play.set_label('Открыть Android' if self.mode=='waydroid' else 'Запустить')
@@ -413,6 +482,22 @@ class Library(Gtk.Window):
         if formats.stamp(self.source.lstat())!=self.original or formats.stamp(self.image.path.lstat())!=self.sig:
             raise ValueError('Файл изменился. Открой его заново.')
 
+    def compare_hash(self,*_):
+        if not self.hashline.get_text():
+            return
+        text = self.expected.get_text().strip()
+        if not text:
+            self.notice('Скопируй сумму или вставь ожидаемое значение для сверки.')
+            return
+        from wintr_verify import parse_hash
+        try:
+            self.unchanged()
+            match = parse_hash(text)==self.hashline.get_text().split()[-1]
+        except (ValueError,OSError) as exc:
+            self.notice(str(exc),True)
+        else:
+            self.notice('Сумма совпадает' if match else 'Сумма не совпадает',not match)
+
     def hash_source(self):
         self.notice('Вычисление контрольной суммы…')
         def check(progress):
@@ -420,7 +505,7 @@ class Library(Gtk.Window):
             return digest(self.source,self.stop,progress)
         def done(value):
             self.hashline.set_text('SHA-256   '+value)
-            self.notice('Контрольную сумму можно выделить и скопировать.')
+            self.compare_hash()
         self.do('hash',check,done)
 
     def launch(self):
@@ -429,6 +514,8 @@ class Library(Gtk.Window):
         ram = [2048,3072,4096,6144,8192][self.memory.get_active()]
         cpus = [2,4,6,8][self.cores.get_active()]
         uefi = self.firmware.get_active()==0
+        arch = disk_cpu(self.image,self.choice())
+        display = self.screen.get_active_text()
         self.notice('Подготовка запуска…')
         def run(progress):
             self.unchanged()
@@ -436,9 +523,9 @@ class Library(Gtk.Window):
                 folder = Path(tmp)
                 if self.mode=='disk':
                     vm.run(self.image.path,self.image.kind,folder,self.stop,progress,
-                           uefi=uefi,ram=ram,cpus=cpus)
+                           uefi=uefi,ram=ram,cpus=cpus,arch=arch)
                 else:
-                    gsi.run(self.image,self.mode,folder,self.stop,progress,ram=ram,cpus=cpus)
+                    gsi.run(self.image,self.mode,folder,self.stop,progress,ram=ram,cpus=cpus,display=display)
         self.do('run',run,lambda _: self.notice('Запрос передан в Waydroid.' if self.mode=='waydroid'
                                                else 'Сеанс завершён. Временные записи удалены.'))
 

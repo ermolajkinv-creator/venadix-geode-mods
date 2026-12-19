@@ -31,7 +31,7 @@ class Backend(unittest.TestCase):
         self.assertIsNone(apps.image_request(['--launch','abc.example.img']))
 
     def test_architecture(self):
-        for arch in ['arm','arm64','x86','unknown']:
+        for arch in ['arm','x86','unknown']:
             img=f.Image(self.home/'x86_64.img','system',arch,'Android',4096,'','ext4')
             self.assertFalse(ui.plan(img).mode)
         with patch.object(g,'sdk',return_value=None):

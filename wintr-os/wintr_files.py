@@ -118,5 +118,19 @@ def main():
     Gtk.main()
 
 
+def dispatch():
+    # Nautilus invokes Python with -I. Load only the installed sibling, never
+    # modules from the folder containing the selected file.
+    verifier = Path(__file__).resolve().with_name('wintr_verify.py')
+    if len(sys.argv) != 2 or verifier.is_symlink() or not verifier.is_file():
+        return main()
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('wintr_verify',verifier)
+    wintr_verify = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = wintr_verify
+    spec.loader.exec_module(wintr_verify)
+    return wintr_verify.main(Path(sys.argv[1]))
+
+
 if __name__ == '__main__':
-    main()
+    sys.exit(dispatch())

@@ -1,4 +1,4 @@
-"""Run an x86_64 system partition in a temporary Android 13 AVD."""
+"""Run an x86_64 or ARM64 system partition in a temporary Android 13 AVD."""
 import os
 from pathlib import Path
 import hashlib
@@ -8,6 +8,7 @@ import subprocess
 import time
 
 import lsa_formats as formats
+import lsa_arm as arm
 
 ANDROID = Path('system-images/android-33/default/x86_64')
 SDK = Path.home()/'.local/share/wintr-android-sdk'
@@ -17,50 +18,75 @@ NAME = 'Wintr_LSA'
 GIB = 1024**3
 
 
-def sdk():
+DISPLAYS = {'540 × 960':(540,960,240), '720 × 1280':(720,1280,320), '1080 × 1920':(1080,1920,480)}
+
+
+def platform_dir(arch):
+    if arch not in ('arm64','x86_64'):
+        raise ValueError('Выбери ARM64 или x86_64.')
+    return arm.ANDROID if arch=='arm64' else ANDROID
+
+
+def sdk(arch='x86_64'):
+    android = platform_dir(arch)
+    engine = arm.ENGINE if arch=='arm64' else 'emulator/emulator'
     for path in (SDK, Path.home()/'Android/Sdk', Path('/opt/android-sdk')):
-        if (os.access(path/'emulator/emulator',os.X_OK) and
-                all((path/ANDROID/f).is_file() for f in ('kernel-ranchu','system.img','ramdisk.img','vendor.img'))):
+        if (os.access(path/engine,os.X_OK) and
+                all((path/android/f).is_file() for f in ('kernel-ranchu','system.img','ramdisk.img','vendor.img'))):
             return path
     return None
 
 
-def example():
-    root = sdk()
+def sdk_disk(image):
+    if image.kind=='disk':
+        for arch in ('x86_64','arm64'):
+            root = sdk(arch)
+            if root and image.path==root/platform_dir(arch)/'system.img':
+                return arch
+    return None
+
+
+def example(arch='x86_64'):
+    root = sdk(arch)
     if root:
-        sample = root/'lsa/system.img'
+        sample = root/('lsa/arm64/system.img' if arch=='arm64' else 'lsa/system.img')
         if sample.is_file() and not sample.is_symlink():
             return sample
-        return root/ANDROID/'system.img'
-    return WAYDROID if WAYDROID.is_file() else None
+        return root/platform_dir(arch)/'system.img'
+    return WAYDROID if arch=='x86_64' and WAYDROID.is_file() else None
 
 
 def compatibility(image, plan):
-    root = sdk()
-    if root and image.path==root/ANDROID/'system.img':
-        return plan('avd','Диск Android SDK. Откроется отдельный Android 13 x86_64 без сети. Данные сеанса временные.')
     if image.path==WAYDROID and WAYDROID.is_file() and not WAYDROID.is_symlink():
         return plan('waydroid','Это установленная система Waydroid. Кнопка откроет твой обычный Android с его приложениями и данными.')
-    if image.arch.startswith('arm'):
-        return plan('','Для ARM нужен другой виртуальный процессор и комплект Android. Выбери GSI x86_64.')
-    if image.arch!='x86_64':
-        return plan('','Для запуска нужна подтверждённая архитектура x86_64. Проверь build.prop внутри system.img.')
-    if 'waydroid' in image.label.lower():
-        return plan('','Эта сборка рассчитана на Waydroid. Для отдельного запуска выбери GSI x86_64 или загрузочный диск.')
-    if image.fs!='ext4':
-        return plan('','Этот профиль принимает Android system.img в ext4.')
-    if image.size > MAX_SYSTEM or image.size%4096:
-        return plan('','Для этого профиля нужен размер до 3500 МиБ, кратный 4096 байтам.')
-    if not root:
-        return plan('','Нужны Android Emulator и Android 13 x86_64 (AOSP) в ~/Android/Sdk. Обычные диски можно запускать через QEMU.')
-    if not os.access('/dev/kvm',os.R_OK|os.W_OK) or not os.access(BWRAP,os.X_OK):
-        return plan('','Для запуска GSI требуются KVM и bubblewrap.')
-    if not all(os.access('/usr/bin/'+tool,os.X_OK) for tool in ('lpmake','lpdump','adb')):
-        return plan('','Установи android-tools с lpmake, lpdump и adb.')
-    return plan('gsi','Android 13 · x86_64 · Без сети. Данные сеанса временные. Нужна совместимость с ядром, vendor и проверкой загрузки Android 13.')
+    disk = sdk_disk(image)
+    arch = disk or image.arch
+    if arch not in ('x86_64','arm64'):
+        return plan('','Для Android нужен system.img с подтверждённой архитектурой ARM64 или x86_64.')
+    if not disk:
+        if 'waydroid' in image.label.lower():
+            return plan('','Эта сборка рассчитана на Waydroid. Выбери совместимую GSI или загрузочный диск.')
+        if image.kind!='system' or image.fs!='ext4':
+            return plan('','Этот профиль принимает Android system.img в ext4.')
+        if not 0<image.size<=MAX_SYSTEM or image.size%4096:
+            return plan('','Для этого профиля нужен размер до 3500 МиБ, кратный 4096 байтам.')
+    if not sdk(arch):
+        return plan('',f'Нужны Android Emulator с движком {arch} и Android 13 AOSP для этой архитектуры.')
+    if arch=='x86_64' and not os.access('/dev/kvm',os.R_OK|os.W_OK):
+        return plan('','Для Android x86_64 нужен доступ к KVM.')
+    tools = ('bwrap','adb') if disk else ('bwrap','adb','lpmake','lpdump')
+    if not all(os.access('/usr/bin/'+tool,os.X_OK) for tool in tools):
+        return plan('','Для запуска установи bubblewrap и android-tools.')
+    cpu = 'ARM64 · Программная эмуляция, загрузка займёт несколько минут.' if arch=='arm64' else 'x86_64 · KVM.'
+    return plan('avd' if disk else 'gsi',f'Android 13 · {cpu} Без сети. Данные сеанса временные.'+
+                ('' if disk else ' Нужна совместимость с vendor и проверкой загрузки Android 13.'))
 
 
-def avd(folder,ram,cpus):
+def avd(folder,ram,cpus,arch='x86_64',display=None):
+    if display is None:
+        display = '540 × 960' if arch=='arm64' else '720 × 1280'
+    width,height,density = DISPLAYS[display]
+    android = platform_dir(arch)
     home = folder/'home'
     data = home/'.android/avd'
     device = data/(NAME+'.avd')
@@ -70,11 +96,11 @@ def avd(folder,ram,cpus):
     (device/'config.ini').write_text(f"""AvdId={NAME}
 avd.ini.displayname=Wintr LSA
 avd.ini.encoding=UTF-8
-image.sysdir.1={ANDROID}/
+image.sysdir.1={android}/
 tag.id=default
 tag.display=Default
-abi.type=x86_64
-hw.cpu.arch=x86_64
+abi.type={android.name}
+hw.cpu.arch={arch}
 hw.cpu.ncore={cpus}
 hw.ramSize={ram}
 hw.keyboard=yes
@@ -83,9 +109,9 @@ hw.audioOutput=no
 hw.gps=no
 hw.camera.back=none
 hw.camera.front=none
-hw.lcd.height=1280
-hw.lcd.width=720
-hw.lcd.density=320
+hw.lcd.height={height}
+hw.lcd.width={width}
+hw.lcd.density={density}
 hw.gpu.enabled=yes
 hw.gpu.mode=swiftshader
 disk.dataPartition.size=3G
@@ -96,9 +122,14 @@ PlayStore.enabled=false
     # Keep Android tools in a separate home and network namespace, including adb.
     (home/'.android/advancedFeatures.ini').write_text('Vulkan = off\n')
     (home/'.android/emu-update-last-check.ini').touch()
+    qt = home/'.config/Android Open Source Project'
+    qt.mkdir(parents=True,mode=0o700)
+    # Display the software-emulation notice in LSA itself. Keep clipboard private.
+    (qt/'Emulator.conf').write_text('[set]\nclipboardSharing=false\nshowAvdArchWarning=false\n')
 
 
-def command(root,folder,ram,cpus,headless):
+def command(root,folder,ram,cpus,headless,arch='x86_64'):
+    android = platform_dir(arch)
     env = dict(PATH='/usr/bin:/sdk/platform-tools',HOME='/work/home',LANG='C.UTF-8',USER='wintr',
                ANDROID_HOME='/sdk',ANDROID_SDK_ROOT='/sdk',ANDROID_AVD_HOME='/work/home/.android/avd',
                ANDROID_EMULATOR_HOME='/work/home/.android',XDG_RUNTIME_DIR='/run/user',
@@ -108,11 +139,13 @@ def command(root,folder,ram,cpus,headless):
             '--ro-bind','/usr/bin','/usr/bin','--ro-bind','/usr/lib','/usr/lib',
             '--ro-bind','/usr/share','/usr/share','--symlink','usr/bin','bin','--symlink','usr/lib','lib',
             '--symlink','usr/lib','lib64','--symlink','lib','/usr/lib64',
-            '--dev','/dev','--dev-bind','/dev/kvm','/dev/kvm','--proc','/proc',
+            '--dev','/dev','--proc','/proc',
             '--tmpfs','/dev/shm','--tmpfs','/tmp','--dir','/run','--perms','0700','--dir','/run/user',
             '--ro-bind','/sys/devices/system/cpu','/sys/devices/system/cpu',
             '--ro-bind','/etc/fonts','/etc/fonts','--ro-bind','/etc/localtime','/etc/localtime',
             '--ro-bind',str(root),'/sdk','--bind',str(folder),'/work','--chdir','/work']
+    if arch=='x86_64':
+        args += ['--dev-bind','/dev/kvm','/dev/kvm']
     if not headless:
         display = os.environ.get('DISPLAY','')
         match = re.fullmatch(r':(\d{1,4})(?:\.\d+)?',display)
@@ -125,9 +158,11 @@ def command(root,folder,ram,cpus,headless):
         if auth.is_file():
             args += ['--ro-bind',str(auth),'/run/session.auth']
             env['XAUTHORITY']='/run/session.auth'
-    emulator = ['/sdk/emulator/emulator','-avd',NAME,'-sysdir',f'/sdk/{ANDROID}','-system',f'/sdk/{ANDROID}/system.img',
+    emulator = ['/sdk/emulator/emulator','-avd',NAME,'-sysdir',f'/sdk/{android}','-system',f'/sdk/{android}/system.img',
                 '-memory',str(ram),'-cores',str(cpus),'-gpu','swiftshader','-no-snapshot',
                 '-no-audio','-no-boot-anim','-no-metrics','-no-window' if headless else '-no-skin']
+    if arch=='arm64':
+        arm.configure(emulator,env,headless)
     return args,emulator,env
 
 
@@ -161,20 +196,20 @@ def transfer(src,dst,start,offset,length,stop):
         offset += sent
 
 
-def valid_base(src,stop):
+def valid_base(src,stop,expected=BASE_SHA):
     if os.fstat(src.fileno()).st_size!=DISK_SIZE:
         return False
     sha=hashlib.sha256()
     while part:=src.read(4*ALIGN):
         check(stop)
         sha.update(part)
-    return sha.hexdigest()==BASE_SHA
+    return sha.hexdigest()==expected
 
 
-def layout(folder,size):
+def layout(folder,size,parts=SOURCE):
     if not 0<size<=MAX_SYSTEM or size%4096:
         raise ValueError('Нужен образ ext4 размером до 3500 МиБ, кратным 4096 байтам.')
-    sizes = {k:v[1]*512 for k,v in SOURCE.items()}
+    sizes = {k:v[1]*512 for k,v in parts.items()}
     sizes['system'] = size
     lp = folder/'partitions.img'
     group = 'emulator_dynamic_partitions'
@@ -199,16 +234,18 @@ def layout(folder,size):
     return lp,offsets
 
 
-def assemble(root,path,folder,stop,progress):
+def assemble(root,path,folder,stop,progress,arch='x86_64'):
+    android = platform_dir(arch)
+    parts,sha = (arm.SOURCE,arm.BASE_SHA) if arch=='arm64' else (SOURCE,BASE_SHA)
     # lpmake only sees validated sizes. User bytes never become paths or commands.
     # Preserve the SDK disk's complete GPT, vbmeta, vendor, system_ext and product.
     progress('Проверка комплекта Android 13…')
-    with formats.regular(root/ANDROID/'system.img') as template, formats.regular(path) as source:
-        if not valid_base(template,stop):
-            raise ValueError('Нужна исходная сборка AOSP Android 13 x86_64, ревизия 2.')
+    with formats.regular(root/android/'system.img') as template, formats.regular(path) as source:
+        if not valid_base(template,stop,sha):
+            raise ValueError(f'Нужна исходная сборка AOSP Android 13 {arch}, ревизия 2.')
         progress('Сборка временного диска Android…')
         size = os.fstat(source.fileno()).st_size
-        lp,offsets = layout(folder,size)
+        lp,offsets = layout(folder,size,parts)
         output = folder/'android-disk.img'
         with lp.open('rb') as meta,output.open('xb') as disk:
             fd = disk.fileno()
@@ -217,7 +254,7 @@ def assemble(root,path,folder,stop,progress):
             end = SUPER_START+SUPER_SIZE
             transfer(template.fileno(),fd,end,end,DISK_SIZE-end,stop)
             transfer(meta.fileno(),fd,0,SUPER_START,ALIGN,stop)
-            for name,(sector,count) in SOURCE.items():
+            for name,(sector,count) in parts.items():
                 transfer(template.fileno(),fd,SUPER_START+sector*512,SUPER_START+offsets[name],count*512,stop)
             progress('Подключение выбранного system.img…')
             transfer(source.fileno(),fd,0,SUPER_START+offsets['system'],size,stop)
@@ -248,17 +285,27 @@ with open('/work/emulator.log','wb') as log:
 """
 
 
-def run(image,mode,folder,stop,progress,*,ram=3072,cpus=2,headless=False):
+def run(image,mode,folder,stop,progress,*,ram=None,cpus=2,headless=False,display=None):
     check(stop)
     if mode=='waydroid' and image.path==WAYDROID and not WAYDROID.is_symlink():
         subprocess.Popen(['/usr/local/bin/lsa','--gui','--home'],start_new_session=True)
         return
-    root = sdk()
+    arch = sdk_disk(image) if mode=='avd' else image.arch
+    android = platform_dir(arch)
+    root = sdk(arch)
+    if display is not None and display not in DISPLAYS:
+        raise ValueError('Неизвестный размер экрана Android.')
     if not root or mode not in ('gsi','avd') or os.geteuid()==0:
         raise ValueError('Для запуска нужен Android Emulator в обычной учётной записи.')
+    if ram is None:
+        ram = 2048 if arch=='arm64' else 3072
+    # Android Emulator maps goldfish_pstore at 0xff018000. With virt RAM
+    # starting at 0x40000000 a 3 GiB guest would overlap that device.
+    if arch=='arm64' and ram!=2048:
+        raise ValueError('Для Android ARM64 выбери 2 ГиБ памяти.')
     if ram not in (2048,3072,4096,6144,8192) or cpus not in (2,4,6,8):
         raise ValueError('Неверные параметры виртуальной машины.')
-    if not os.access('/dev/kvm',os.R_OK|os.W_OK):
+    if arch=='x86_64' and not os.access('/dev/kvm',os.R_OK|os.W_OK):
         raise ValueError('KVM недоступен.')
     mem = next(int(s.split()[1]) for s in Path('/proc/meminfo').read_text().splitlines() if s.startswith('MemAvailable:'))
     if mem < (ram+1536)*1024:
@@ -268,18 +315,19 @@ def run(image,mode,folder,stop,progress,*,ram=3072,cpus=2,headless=False):
         raise ValueError('Освободи ещё место для разделов и временных данных Android.')
     disk = None
     if mode=='gsi':
-        if image.kind!='system' or image.arch!='x86_64' or image.fs!='ext4':
-            raise ValueError('Выбери совместимую GSI x86_64 в формате ext4.')
-        disk = assemble(root,image.path,folder,stop,progress)
-    elif image.path!=root/ANDROID/'system.img':
+        if image.kind!='system' or image.fs!='ext4':
+            raise ValueError('Выбери совместимую GSI в формате ext4.')
+        disk = assemble(root,image.path,folder,stop,progress,arch)
+    elif image.path!=root/android/'system.img':
         raise ValueError('Путь не соответствует установленному образу SDK.')
     check(stop)
-    avd(folder,ram,cpus)
-    args,emu,env = command(root,folder,ram,cpus,headless)
+    avd(folder,ram,cpus,arch,display)
+    args,emu,env = command(root,folder,ram,cpus,headless,arch)
     if disk:
-        args += ['--ro-bind',str(disk),f'/sdk/{ANDROID}/system.img']
+        args += ['--ro-bind',str(disk),f'/sdk/{android}/system.img']
     cmd = args+['/usr/bin/python3','-I','-c',SUPERVISOR,*emu]
-    progress('Android запускается. Окно может оставаться пустым до минуты…')
+    timeout = 1200 if arch=='arm64' else 160
+    next_report = 0
     start = time.monotonic()
     ready = False
     with (folder/'status').open('w+b') as state, (folder/'errors').open('wb') as errors:
@@ -291,8 +339,12 @@ def run(image,mode,folder,stop,progress,*,ram=3072,cpus=2,headless=False):
                     if not ready and b'LSA_ANDROID_BOOTED' in os.pread(state.fileno(),512,0):
                         ready = True
                         progress('Android загрузился. Данные этого сеанса удалятся при закрытии.')
-                    if not ready and time.monotonic()-start>160:
-                        raise ValueError('Нет ответа от Android. Проверь совместимость GSI с x86_64, vendor и проверкой загрузки Android 13.')
+                    elapsed = int(time.monotonic()-start)
+                    if not ready and elapsed>timeout:
+                        raise ValueError(f'Нет ответа от Android за {timeout//60} мин. Проверь совместимость GSI с {arch}, vendor и проверкой загрузки Android 13.')
+                    if not ready and elapsed>=next_report:
+                        progress(f'Загрузка Android · {elapsed//60:02}:{elapsed%60:02}. Окно может оставаться пустым.')
+                        next_report = elapsed+1
                     if shutil.disk_usage(folder).free<GIB:
                         raise ValueError('Эмулятор остановлен из-за нехватки места.')
             finally:
@@ -304,5 +356,5 @@ def run(image,mode,folder,stop,progress,*,ram=3072,cpus=2,headless=False):
                         p.kill()
                         p.wait()
             if not stop.is_set() and (not ready or p.returncode not in (0,-15,143)):
-                raise RuntimeError('Android завершился до подтверждения загрузки. Проверь образ и поддержку KVM.' if not ready
+                raise RuntimeError('Android завершился до подтверждения загрузки. Проверь совместимость образа и компонентов Android SDK.' if not ready
                                    else 'Эмулятор завершился с ошибкой. Временный сеанс закрыт.')

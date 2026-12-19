@@ -1,4 +1,4 @@
-"""Run an x86 boot disk in a disposable, offline QEMU window on Wintr OS."""
+"""Run x86 and UEFI ARM64 boot disks in disposable offline QEMU windows."""
 from contextlib import ExitStack
 import fcntl
 import json
@@ -14,8 +14,37 @@ QEMU = '/usr/bin/qemu-system-x86_64'
 IMAGE = '/usr/bin/qemu-img'
 CODE = Path('/usr/share/edk2/x64/OVMF_CODE.4m.fd')
 VARS = CODE.with_name('OVMF_VARS.4m.fd')
+ARM_PREFIXES = (Path('/usr'), Path(os.environ.get('XDG_DATA_HOME') or
+                Path.home()/'.local/share')/'wintr-arm64/usr')
+ARM_MODULES = '/usr/lib/qemu'
 MiB = 1024**2
 GiB = 1024**3
+
+
+def arm_paths():
+    """Prefer a system install, then the optional per-user Arch kit."""
+    for root in ARM_PREFIXES:
+        binary = root/'bin/qemu-system-aarch64'
+        if not (binary.is_file() and os.access(binary,os.X_OK)):
+            continue
+        for prefix in ARM_PREFIXES:
+            for directory in ('edk2/aarch64','edk2/aa64','edk2-armvirt/aarch64'):
+                code = prefix/'share'/directory/'QEMU_EFI.fd'
+                variables = code.with_name('QEMU_VARS.fd')
+                if all(p.is_file() and os.access(p,os.R_OK) and p.stat().st_size==64*MiB
+                       for p in (code,variables)):
+                    roms = root/'share/qemu'
+                    return (str(binary),code,variables,
+                            str(roms) if (roms/'vgabios-virtio.bin').is_file() else '/usr/share/qemu')
+    raise RuntimeError('Для ARM64 установи qemu-system-aarch64 и edk2-aarch64.')
+
+
+def arm_available():
+    try:
+        arm_paths()
+        return os.access(IMAGE, os.X_OK)
+    except (OSError, RuntimeError):
+        return False
 
 
 def qcow_size(fd):
@@ -65,7 +94,7 @@ def private_copy(src, dst, folder, stop):
             offset += len(data)
 
 
-def parameters(kind, ram, cpus, uefi, headless):
+def parameters(kind, ram, cpus, uefi, headless, arch='x86_64'):
     if kind not in ('disk','iso','qcow2'):
         raise ValueError('Для запуска нужен загрузочный IMG, QCOW2 или ISO.')
     if type(ram) is not int or not 512 <= ram <= 8192:
@@ -74,15 +103,25 @@ def parameters(kind, ram, cpus, uefi, headless):
         raise ValueError('Выбери от 1 до 8 виртуальных процессоров.')
     if type(uefi) is not bool or type(headless) is not bool:
         raise ValueError('Неизвестный режим запуска.')
-    if not os.access(QEMU,os.X_OK) or not os.access(IMAGE,os.X_OK):
-        raise RuntimeError('Требуются qemu-system-x86_64 и qemu-img.')
-    if uefi and not (CODE.is_file() and VARS.is_file()):
+    if arch not in ('arm64','x86_64'):
+        raise ValueError('Выбери x86_64 или ARM64.')
+    engine = QEMU
+    if arch == 'arm64':
+        if not uefi:
+            raise ValueError('Для ARM64 доступен только UEFI.')
+        engine = arm_paths()[0]
+    elif uefi and not (CODE.is_file() and VARS.is_file()):
         raise RuntimeError('Не найдена прошивка OVMF. Установи edk2-ovmf или выбери BIOS.')
+    if not os.access(engine,os.X_OK) or not os.access(IMAGE,os.X_OK):
+        raise RuntimeError('Требуются QEMU и qemu-img.')
     for line in Path('/proc/meminfo').read_text().splitlines():
         if line.startswith('MemAvailable:') and int(line.split()[1]) < (ram + 1024)*1024:
             raise ValueError('Недостаточно свободной памяти. Уменьши память машины.')
     if not headless:
-        caps = subprocess.run([QEMU,'-display','help'], capture_output=True, timeout=5)
+        env = {'PATH':'/usr/bin'}
+        if arch == 'arm64':
+            env['QEMU_MODULE_DIR'] = ARM_MODULES
+        caps = subprocess.run([engine,'-display','help'], env=env, capture_output=True, timeout=5)
         if b'gtk' not in (caps.stdout + caps.stderr).splitlines():
             raise RuntimeError('Нет поддержки окон QEMU GTK. Нужен пакет qemu-ui-gtk.')
 
@@ -93,38 +132,54 @@ def block(name, driver, path, readonly=True, **extra):
     return ['-blockdev',json.dumps(node)]
 
 
-def command(kind, ram, cpus, uefi, headless, fds, limit):
+def command(kind, ram, cpus, uefi, headless, fds, limit, arch='x86_64'):
     display = 'none' if headless else 'gtk,gl=off,clipboard=off,grab-on-hover=off,zoom-to-fit=on'
-    cmd = ['/usr/bin/prlimit','--core=0',f'--fsize={limit}','--', QEMU,
-           '-no-user-config','-nodefaults','-name','Wintr LSA',
-           '-machine', 'q35,pflash0=code,pflash1=vars' if uefi else 'q35',
-           '-accel','kvm','-accel','tcg','-cpu','max','-m',str(ram),'-smp',str(cpus),
+    arm = arch == 'arm64'
+    if arm:
+        engine, code, _, roms = arm_paths()
+        board = ['-L',roms,'-machine','virt,gic-version=3,pflash0=code,pflash1=vars',
+                 '-accel','tcg,thread=multi','-device','virtio-gpu-pci,romfile=']
+    else:
+        engine, code = QEMU, CODE
+        board = ['-machine', 'q35,pflash0=code,pflash1=vars' if uefi else 'q35',
+                 '-accel','kvm','-accel','tcg','-device','VGA']
+    cmd = ['/usr/bin/prlimit','--core=0',f'--fsize={limit}','--', engine,
+           '-no-user-config','-nodefaults','-name','Wintr LSA',*board,
+           '-cpu','max','-m',str(ram),'-smp',str(cpus),
            '-nic','none','-monitor','none','-serial','none','-parallel','none',
            '-sandbox','on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny',
-           '-display',display,'-device','VGA','-device','qemu-xhci','-device','usb-tablet']
+           '-display',display,'-device','qemu-xhci','-device','usb-tablet']
+    if arm:
+        cmd += ['-device','usb-kbd']
     for number, fd in fds.items():
         cmd += ['-add-fd',f'fd={fd},set={number}']
     if uefi:
-        cmd += block('code','raw',str(CODE)) + block('vars','raw','/dev/fdset/2',False)
+        cmd += block('code','raw',str(code)) + block('vars','raw','/dev/fdset/2',False)
     if kind == 'qcow2':
         cmd += block('base','qcow2','/dev/fdset/1',backing=None)
     else:
         cmd += block('base','raw','/dev/fdset/1')
     if kind == 'iso':
-        cmd += ['-device','ide-cd,drive=base,bus=ide.0,bootindex=1']
+        if arm:
+            cmd += ['-device','virtio-scsi-pci,id=scsi0,romfile=',
+                    '-device','scsi-cd,bus=scsi0.0,drive=base,bootindex=1']
+        else:
+            cmd += ['-device','ide-cd,drive=base,bus=ide.0,bootindex=1']
     else:
         cmd += block('virtual','qcow2','/dev/fdset/3',False,backing='base')
-        cmd += ['-device','ide-hd,drive=virtual,bus=ide.0,bootindex=1']
+        cmd += ['-device','virtio-blk-pci,drive=virtual,bootindex=1,romfile=' if arm else
+                'ide-hd,drive=virtual,bus=ide.0,bootindex=1']
     return cmd
 
 
-def run(path, kind, scratch, stop, progress, *, uefi=True, ram=3072, cpus=2, headless=False):
+def run(path, kind, scratch, stop, progress, *, uefi=True, ram=3072, cpus=2, headless=False,
+        arch='x86_64'):
     """Block until QEMU exits, the window closes, or stop is set."""
     if stop.is_set():
         return
     if os.geteuid() == 0:
         raise PermissionError('Запускай LSA без sudo.')
-    parameters(kind,ram,cpus,uefi,headless)
+    parameters(kind,ram,cpus,uefi,headless,arch)
     with ExitStack() as stack:
         folder = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=scratch))).absolute()
 
@@ -155,7 +210,9 @@ def run(path, kind, scratch, stop, progress, *, uefi=True, ram=3072, cpus=2, hea
         fds = {1:source}
         if uefi:
             variables = temporary()
-            variables.write(VARS.read_bytes())
+            template = arm_paths()[2] if arch == 'arm64' else VARS
+            with template.open('rb') as nvram:
+                shutil.copyfileobj(nvram,variables,MiB)
             variables.flush()
             fds[2] = variables.fileno()
         limit = min(8*GiB, shutil.disk_usage(folder).free - GiB)
@@ -168,18 +225,21 @@ def run(path, kind, scratch, stop, progress, *, uefi=True, ram=3072, cpus=2, hea
                                     pass_fds=(fds[3],),capture_output=True, timeout=10)
             if result.returncode:
                 raise RuntimeError('Не удалось создать временный слой записи QEMU.')
-        cmd = command(kind,ram,cpus,uefi,headless,fds,limit)
+        cmd = command(kind,ram,cpus,uefi,headless,fds,limit,arch)
         env = {k:os.environ[k] for k in ('DISPLAY','WAYLAND_DISPLAY','XDG_RUNTIME_DIR','XAUTHORITY','LANG')
                if k in os.environ}
         env.update(HOME=str(folder), TMPDIR=str(folder), PATH='/usr/bin', NO_AT_BRIDGE='1',
                    GSETTINGS_BACKEND='memory', GIO_USE_VFS='local')
+        if arch == 'arm64':
+            env['QEMU_MODULE_DIR'] = ARM_MODULES
         if stop.is_set():
             return
         errors = temporary()
         with subprocess.Popen(cmd, cwd=folder, env=env, pass_fds=tuple(fds.values()),
                               stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=errors) as proc:
             try:
-                progress('QEMU · '+('UEFI' if uefi else 'BIOS')+' · Без сети. Изменения временные.')
+                mode = 'ARM64 · TCG · UEFI' if arch=='arm64' else ('UEFI' if uefi else 'BIOS')
+                progress('QEMU · '+mode+' · Без сети. Изменения временные.')
                 while proc.poll() is None:
                     if stop.wait(.2):
                         return
