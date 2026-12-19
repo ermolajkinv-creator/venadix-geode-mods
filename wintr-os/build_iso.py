@@ -9,6 +9,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 SOURCE_SHA = '86ba938de8755ccf02a7fd3061b847ab66009dc020a4327b7693a52f7ca50458'
+CTRL_SHA = '78486ebdeb37b3988a23954be76759acd5333ae78320395f46b30514056ec5ff'
 STAMP = '2026121619290000'  # Matches archisosearchuuid in GRUB and Syslinux.
 ROOT = 'winter/root/usr/'
 
@@ -31,6 +32,24 @@ def live_profile(live, core):
         if package not in lines:
             lines.append(package)
     return ('\n'.join(lines)+'\n').encode()
+
+
+def desktop_payload(source):
+    import sys
+    sys.path.insert(0,str(HERE))
+    from desktop_update import RUNTIME, apps_entry, quick_entry
+
+    lib = '/usr/local/lib/wintr-desktop'
+    files = {ROOT+'local/lib/wintr-desktop/'+name: (HERE/name).read_bytes()
+             for name in (*RUNTIME,'desktop_update.py')}
+    files[ROOT+'local/bin/wintr-quick'] = (
+        f'#!/bin/sh\nexec /usr/bin/python3 -I {lib}/wintr_quick.py "$@"\n').encode()
+    desktop = ROOT+'local/share/applications/'
+    files[desktop+'wintr-quick.desktop'] = quick_entry(lib).encode()
+    for tool in ('lsa','lsw'):
+        name = desktop+tool+'.desktop'
+        files[name] = apps_entry(content(source,name).decode(), lib, tool).encode()
+    return files
 
 
 def payload(source):
@@ -57,27 +76,33 @@ def payload(source):
         raise ValueError('Для конвертации изображений требуется python-pillow.') from exc""")
     compile(old, converter, 'exec')
     files[converter] = old.encode()
+    files.update(desktop_payload(source))
     return files
 
 
 def build(source, output):
     if output.exists() or output.is_symlink() or output.suffix.lower() != '.iso':
         raise ValueError('Выбери новое имя файла .iso')
-    if source.stat().st_size != 7502168064 or digest(source) != SOURCE_SHA:
-        raise ValueError('Нужен исходный образ Wintr OS 1.0, указанный в README')
-    files = payload(source)
+    known = {7502168064: SOURCE_SHA, 7502233600: CTRL_SHA}
+    size = source.stat().st_size
+    if size not in known or digest(source) != known[size]:
+        raise ValueError('Нужен образ Wintr OS 1.0, указанный в README')
+    files = payload(source) if known[size] == SOURCE_SHA else desktop_payload(source)
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         stage = Path(temp)
         result = stage/'new.iso'
         command = ['xorriso', '-abort_on', 'FAILURE', '-indev', str(source), '-outdev', str(result),
                    '-boot_image', 'any', 'replay', '-volume_date', 'uuid', STAMP,
-                   '-publisher', 'WINTR OS', '-application_id', 'WINTR OS 1.0 LIVE + WINTRCTRL']
+                   '-publisher', 'WINTR OS', '-application_id', 'WINTR OS 1.0 LIVE + DESKTOP R2']
         for name, data in files.items():
             src = stage/Path(name).name
             src.write_bytes(data)
             src.chmod(0o755 if '/bin/' in name else 0o644)
             command += ['-map', str(src), '/'+name, '-chown', '0', '/'+name, '--',
                         '-chgrp', '0', '/'+name, '--']
+        command += ['-chown','0','/winter/root/usr/local/lib/wintr-desktop','--',
+                    '-chgrp','0','/winter/root/usr/local/lib/wintr-desktop','--',
+                    '-chmod','0755','/winter/root/usr/local/lib/wintr-desktop','--']
         subprocess.run([*command, '-commit', '-end'], check=True)
         for name, data in files.items():
             if content(result, name) != data:
