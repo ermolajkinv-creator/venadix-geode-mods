@@ -1,0 +1,35 @@
+[Desktop Entry]
+Type=Application
+Name=WintrCtrl
+GenericName=Wintr OS Control Center
+GenericName[ru]=Центр управления Wintr OS
+Comment=System monitor, boot entries, updates and desktop tools
+Comment[ru]=Нагрузка, диски, обновления, приложения и рабочие столы
+Exec=wintrctrl
+StartupWMClass=WintrCtrl
+Icon=winteros
+Terminal=false
+Categories=Settings;
+Keywords=Wintr;CPU;RAM;UEFI;SSD;APK;EXE;Wine;Waydroid;AI;SHA256;
+Keywords[ru]=Wintr;нагрузка;температура;память;батарея;диски;разделы;UEFI;обновления;пакеты;избранное;ИИ;сеанс;
+Actions=Disks;Updates;Apps;Quick;
+
+[Desktop Action Disks]
+Name=Disks and UEFI
+Name[ru]=Диски и UEFI
+Exec=wintrctrl --overview=disks
+
+[Desktop Action Updates]
+Name=Updates
+Name[ru]=Обновления
+Exec=wintrctrl --overview=updates
+
+[Desktop Action Quick]
+Name=Quick launch
+Name[ru]=Быстрый запуск
+Exec=wintrctrl --overview=quick
+
+[Desktop Action Apps]
+Name=Android and Windows
+Name[ru]=Android и Windows
+Exec=wintrctrl --overview=apps
