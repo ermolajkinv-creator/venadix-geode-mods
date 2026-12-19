@@ -55,6 +55,28 @@ class DataTests(unittest.TestCase):
         with patch.object(info,'run',side_effect=['bad\ttitle\n','ok']):
             self.assertEqual(info.subsystem('lsw'), ('ok', []))
 
+    def test_live_includes_pillow_once(self):
+        from build_iso import live_profile
+        required = ('libyuv', 'libavif', 'libraqm', 'python-packaging', 'python-pillow')
+        core = ''.join(f'{name}-1.pkg.tar.zst\n' for name in required).encode()
+        with self.assertRaises(ValueError):
+            live_profile(b'', core.splitlines(keepends=True)[0])
+        base = b'wine-1.pkg.tar.zst\n'
+        fixed = live_profile(base, core)
+        self.assertEqual(fixed, base + core)
+        self.assertEqual(live_profile(fixed, core), fixed)
+
+    def test_iso_builder_keeps_existing_files(self):
+        from build_iso import build
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)/'test.iso'
+            path.write_bytes(b'keep')
+            with self.assertRaises(ValueError):
+                build(path, path)
+            self.assertEqual(path.read_bytes(), b'keep')
+            with self.assertRaises(ValueError):
+                build(path, path.parent/'another.iso')
+
     def test_corrupt_names(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp)/'names'

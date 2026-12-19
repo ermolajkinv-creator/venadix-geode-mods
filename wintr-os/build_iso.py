@@ -22,6 +22,17 @@ def content(iso, path):
     return subprocess.check_output(['bsdtar', '-xOf', str(iso), path])
 
 
+def live_profile(live, core):
+    # The base Live profile lacks Pillow. Take its signed dependency set from core.
+    names = ('libyuv-', 'libavif-', 'libraqm-', 'python-packaging-', 'python-pillow-')
+    lines = live.decode().splitlines()
+    for prefix in names:
+        package, = [line for line in core.decode().splitlines() if line.startswith(prefix)]
+        if package not in lines:
+            lines.append(package)
+    return ('\n'.join(lines)+'\n').encode()
+
+
 def payload(source):
     launcher = content(source, ROOT+'local/bin/winterctrl')
     if launcher.count(b'lib/winteros/center.py') != 1:
@@ -33,6 +44,19 @@ def payload(source):
     files[ROOT+'share/applications/winter-center.desktop'] = (HERE/'wintrctrl.desktop').read_bytes()
     welcome = ROOT+'local/bin/winterl'
     files[welcome] = content(source, welcome).replace(b"'WinterCtrl'", b"'WintrCtrl'")
+    live = 'winter/profiles/live.list'
+    files[live] = live_profile(content(source, live), content(source, 'winter/profiles/core.list'))
+    # Opening the monitor should still work if a minimal Live session lacks Pillow.
+    converter = ROOT+'local/lib/winteros/convert.py'
+    old = content(source, converter).decode()
+    old = old.replace('from PIL import Image, ImageOps\n', '')
+    old = old.replace('def pixels(source, max_side=None):', """def pixels(source, max_side=None):
+    try:
+        from PIL import Image, ImageOps
+    except ImportError as exc:
+        raise ValueError('Для конвертации изображений требуется python-pillow.') from exc""")
+    compile(old, converter, 'exec')
+    files[converter] = old.encode()
     return files
 
 
