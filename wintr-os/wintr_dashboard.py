@@ -45,6 +45,14 @@ def image_launcher():
     return ()
 
 
+def mouse_launcher():
+    data = Path(os.getenv('XDG_DATA_HOME') or Path.home()/'.local/share')
+    for lib in (data/'wintr-desktop',Path('/usr/local/lib/wintr-desktop')):
+        if lib.is_absolute() and (lib/'wintr_mouse.py').is_file():
+            return ('/usr/bin/python3','-I',str(lib/'wintr_mouse.py'))
+    return ()
+
+
 def box(vertical=False, spacing=8, style=None):
     item = Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL,
                    spacing=spacing)
@@ -630,7 +638,9 @@ class Dashboard:
         self.actions.set_placeholder(empty)
         lsa = image_launcher()
         images = {'Android': [Action('Образы Android', 'LSA · GSI, IMG, ISO и QCOW2', (*lsa,'--images'))]} if lsa else {}
-        for catalog in (APPLICATIONS, images, PACKAGES):
+        mouse = mouse_launcher()
+        devices = {'Устройства':[Action('Мышь Logitech', 'M750 L · заряд, DPI, кнопки и прокрутка',mouse)]} if mouse else {}
+        for catalog in (APPLICATIONS, devices, images, PACKAGES):
             for group, actions in catalog.items():
                 for action in actions:
                     if lsa and action.command==('lsa',):

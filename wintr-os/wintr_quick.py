@@ -22,7 +22,7 @@ EN = "`qwertyuiop[]asdfghjkl;'zxcvbnm,./"
 RU = 'ёйцукенгшщзхъфывапролджэячсмитьбю.'
 SWAP = (str.maketrans(EN, RU), str.maketrans(RU, EN))
 PIN = ['winter-center.desktop', 'org.gnome.Nautilus.desktop', 'firefox.desktop',
-       'org.wintr.Focus.desktop', 'wintr-boot.desktop',
+       'org.wintr.Focus.desktop', 'wintr-boot.desktop', 'wintr-mouse.desktop',
        'org.gnome.Terminal.desktop', 'org.gnome.Settings.desktop', 'lsa.desktop', 'lsw.desktop']
 ALIASES = {
     'winter-center.desktop': 'wintrctrl винтр центр управления',
@@ -35,6 +35,7 @@ ALIASES = {
     'wintr-disks.desktop': 'диски разделы uefi',
     'wintr-boot.desktop': 'винтр история загрузок старт время включения',
     'org.wintr.Focus.desktop': 'винтр фокус таймер помодоро',
+    'wintr-mouse.desktop': 'мышь мышка логитек прокрутка чувствительность кнопки игра работа logi signature plus m750 m750l dpi bolt',
 }
 PANELS = {'wifi':'Wi-Fi', 'display':'Дисплеи', 'power':'Питание', 'network':'Сеть',
           'bluetooth':'Bluetooth', 'sound':'Звук', 'background':'Оформление',
